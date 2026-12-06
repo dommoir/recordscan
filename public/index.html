@@ -4157,7 +4157,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 96";
+  var PAGE_BUILD = "6 Dec 2026, build 97";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6244,8 +6244,8 @@ html.standalone #splash { display:flex; }
         return '<div class="msg ' + (m.sys ? "sys" : m.me ? "me" : "them") + '"><span>' + esc(m.m) + "</span><small>" + esc(saleWhen(m.at)) + "</small></div>";
       }).join("") + "</div>" : '<p class="msg-empty">No messages yet.</p>';
     return '<div class="msg-panel"><div class="msg-head"><b>Messages</b><button class="ib" type="button" data-act="msgclose" aria-label="Close messages" title="Close">' + ico("x") + '</button></div>' +
-      '<div class="msg-quick">' + quickReplies(o).map(function (t, i) { return '<button class="chip" type="button" data-act="msgquick" data-i="' + i + '">' + esc(["Posting soon", "Packed up", o.trk ? "Posted + tracking" : "Posted"][i] || t) + "</button>"; }).join("") +
-      '<button class="chip withic" type="button" data-act="msgphoto" data-oid="' + esc(o.id) + '"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("camera") + "Condition photo</button></div>" +
+      '<div class="msg-quick">' + quickReplies(o).map(function (t, i) { return '<button class="chip" type="button" data-act="msgquick" data-i="' + i + '">' + esc(["Posting", "Packed", "Sent"][i] || t) + "</button>"; }).join("") +
+      '<button class="chip withic" type="button" data-act="msgphoto" data-oid="' + esc(o.id) + '" aria-label="Add a condition photo" title="Add a condition photo"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("camera") + "</button></div>" +
       '<textarea id="msgInput" class="msg-input" rows="3" maxlength="2000" placeholder="Write to ' + esc(o.b || "the buyer") + '">' + esc(msg.text) + "</textarea>" +
       '<small class="trk-note">' + esc(msg.err) + '</small><button class="btn primary withic" type="button" data-act="msgsend" data-oid="' + esc(o.id) + '"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("send") + (msg.busy ? "Sending..." : "Send to " + esc(o.b || "buyer")) + "</button>" + thread + "</div>";
   }
