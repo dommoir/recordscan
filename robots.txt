@@ -1,3 +1,0 @@
-# A private app. Please do not list or copy it.
-User-agent: *
-Disallow: /

@@ -10,7 +10,7 @@ RecordScan is free. If it saves you time, [buy the maker a coffee](https://buyme
 
 If this is on GitHub, the button below puts your own private copy on Netlify. It asks for your three settings (passphrase, Discogs token, Anthropic key) and does the rest. Nobody else gets access to your keys or your records.
 
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/YOUR-NAME/YOUR-REPO)
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/dommoir/recordscan)
 
 Replace YOUR-NAME/YOUR-REPO in that link with the GitHub address of this project. The steps below do the same thing by hand, with the zip.
 
