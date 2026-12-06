@@ -2,6 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<script>try{var t=localStorage.getItem("rs_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <script>try{if(window.navigator.standalone||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches))document.documentElement.className+=" standalone";}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
@@ -43,8 +44,10 @@
     --st-progress: #b7791f;
     color-scheme: light dark;
   }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       --bg: #12161b;
       --surface: #1b2128;
       --ink: #e8ebee;
@@ -58,9 +61,23 @@
       --vinyl-2: #161b21;
       --ok: #5fcf9a;
       --st-sold: #6db3ff;
-      --st-progress: #f2b84b;
-    }
+      --st-progress: #f2b84b;}
   }
+  :root[data-theme="dark"] {
+      --bg: #12161b;
+      --surface: #1b2128;
+      --ink: #e8ebee;
+      --muted: #9aa6b2;
+      --line: #2e3740;
+      --accent: #f0583f;
+      --accent-ink: #14100f;
+      --accent-soft: rgba(240, 88, 63, 0.16);
+      --accent-edge: rgba(240, 88, 63, 0.42);
+      --vinyl: #0b0e11;
+      --vinyl-2: #161b21;
+      --ok: #5fcf9a;
+      --st-sold: #6db3ff;
+      --st-progress: #f2b84b;}
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body {
@@ -375,7 +392,7 @@ strong, b, .result strong { font-weight:600; }
   --soft-surface: #f7f8f5;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #111719;
     --surface: #1d2529;
     --ink: #f2f3ef;
@@ -391,9 +408,25 @@ strong, b, .result strong { font-weight:600; }
     --st-sold: #6db3ff;
     --st-progress: #f2b84b;
     --shadow: 0 12px 26px rgba(0,0,0,.14);
-    --soft-surface: #242e32;
-  }
+    --soft-surface: #242e32;}
 }
+:root[data-theme="dark"] {
+    --bg: #111719;
+    --surface: #1d2529;
+    --ink: #f2f3ef;
+    --muted: #a2aeb1;
+    --line: #354044;
+    --accent: #ff7056;
+    --accent-ink: #171311;
+    --accent-soft: rgba(255,112,86,.13);
+    --accent-edge: rgba(255,112,86,.40);
+    --vinyl: #090e12;
+    --vinyl-2: #182025;
+    --ok: #7bdeb3;
+    --st-sold: #6db3ff;
+    --st-progress: #f2b84b;
+    --shadow: 0 12px 26px rgba(0,0,0,.14);
+    --soft-surface: #242e32;}
 body {
   padding: calc(env(safe-area-inset-top, 0px) + 20px) 18px calc(env(safe-area-inset-bottom, 0px) + 45px);
   line-height: 1.45;
@@ -724,8 +757,9 @@ body.selecting .result.hasd > span:last-child { padding-right:0; }
 /* Digital copy: green in light mode, blue in dark mode */
 :root { --dig:#1b7a4b; --dig-ink:#ffffff; --dig-rgb:27,122,75; --dig-chip:#ffffff; }
 @media (prefers-color-scheme: dark) {
-  :root { --dig:#7eb6ff; --dig-ink:#0d1624; --dig-rgb:106,168,255; --dig-chip:rgba(255,255,255,.05); }
+  :root:not([data-theme="light"]) { --dig:#7eb6ff; --dig-ink:#0d1624; --dig-rgb:106,168,255; --dig-chip:rgba(255,255,255,.05);}
 }
+:root[data-theme="dark"] { --dig:#7eb6ff; --dig-ink:#0d1624; --dig-rgb:106,168,255; --dig-chip:rgba(255,255,255,.05);}
 details.flags.digital { background:rgba(var(--dig-rgb), .2); border-color:rgba(var(--dig-rgb), .5); }
 .digital .flag-group { border-top-color:rgba(var(--dig-rgb), .5); }
 .digital .svc { border-color:rgba(var(--dig-rgb), .5); background:var(--dig-chip); }
@@ -778,6 +812,10 @@ details.flags.digital { background:rgba(var(--dig-rgb), .2); border-color:rgba(v
 .updbar[hidden] { display:none; }
 .updbar span { flex:1; min-width:0; }
 .updbar .ib { width:32px; height:32px; min-height:32px; flex:none; }
+.coffeebar .btn { text-decoration:none; flex:none; width:auto; white-space:nowrap; }
+.coffeeq { margin:-4px 0 10px; text-align:right; font-size:12px; }
+.coffeeq[hidden] { display:none; }
+.coffeeq .linkbtn { background:none; border:0; padding:4px 2px; color:var(--muted, inherit); opacity:.75; text-decoration:underline; font:inherit; cursor:pointer; }
 .tab .ico { width:22px; height:22px; vertical-align:middle; }
 .tabs { grid-template-columns:repeat(4, 1fr) !important; }
 .tab .tabbadge { position:absolute; top:2px; left:calc(50% + 7px); margin:0; }
@@ -1080,6 +1118,13 @@ html.standalone #splash { display:flex; }
     <button class="btn mini" id="updGo" type="button"></button>
     <button class="ib" id="updX" type="button" aria-label="Dismiss" title="Dismiss"></button>
   </div>
+
+  <div class="updbar coffeebar" id="coffeeBar" role="note" hidden>
+    <span>Free app. A coffee keeps it going.</span>
+    <a class="btn mini" id="coffeeGo" href="https://buymeacoffee.com/realhouseradio" target="_blank" rel="noopener">Buy a coffee</a>
+    <button class="ib" id="coffeeX" type="button" aria-label="Maybe later" title="Maybe later"></button>
+  </div>
+  <div class="coffeeq" id="coffeeQ" hidden><button class="linkbtn" id="coffeeDone" type="button">Already did, stop asking</button></div>
 
   <nav class="tabs" aria-label="Views">
     <button class="tab on" id="tabScan" type="button" aria-pressed="true" aria-label="Scan" title="Scan"></button>
@@ -4029,7 +4074,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 74";
+  var PAGE_BUILD = "6 Dec 2026, build 76";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4075,6 +4120,23 @@ html.standalone #splash { display:flex; }
     $("updBar").hidden = true;
     try { if (upd.info && upd.info.latest) localStorage.setItem("rs_upd_dismiss", "A newer RecordScan is available (build " + upd.info.latest + ")."); } catch (e) {}
   });
+
+  // Coffee prompt: on load 1 and every 10th load after, until the person says they have already given. Never blocks anything.
+  (function coffee() {
+    var n = 0, off = false;
+    try {
+      off = localStorage.getItem("rs_coffee_off") === "1";
+      n = (parseInt(localStorage.getItem("rs_loads"), 10) || 0) + 1;
+      localStorage.setItem("rs_loads", String(n));
+    } catch (e) { return; }
+    function hide() { $("coffeeBar").hidden = true; $("coffeeQ").hidden = true; }
+    $("coffeeX").innerHTML = ico("x");
+    $("coffeeX").addEventListener("click", hide);
+    $("coffeeGo").addEventListener("click", function () { setTimeout(hide, 300); });
+    $("coffeeDone").addEventListener("click", function () { try { localStorage.setItem("rs_coffee_off", "1"); } catch (e) {} hide(); });
+    if (off || n % 10 !== 1) return;
+    setTimeout(function () { $("coffeeBar").hidden = false; $("coffeeQ").hidden = false; }, 2500);
+  })();
 
   async function loadPrices() {
     try {
@@ -4885,6 +4947,34 @@ html.standalone #splash { display:flex; }
     return "This device";
   }
 
+  // Appearance: Auto follows the phone, Light and Dark override it. Saved per device.
+  function themeNow() { try { var t = localStorage.getItem("rs_theme"); return t === "light" || t === "dark" ? t : "auto"; } catch (e) { return "auto"; } }
+  function paintThemeColor() {
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute("content", getComputedStyle(document.body).backgroundColor);
+  }
+  function setTheme(v) {
+    var root = document.documentElement;
+    try { if (v === "light" || v === "dark") localStorage.setItem("rs_theme", v); else localStorage.removeItem("rs_theme"); } catch (e) {}
+    if (v === "light" || v === "dark") root.setAttribute("data-theme", v); else root.removeAttribute("data-theme");
+    paintThemeColor();
+    var seg = $("themeSeg");
+    if (seg) Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+      var on = b.getAttribute("data-v") === themeNow();
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function themeHtml() {
+    var cur = themeNow();
+    return '<div class="seg" id="themeSeg" role="group" aria-label="Appearance">' +
+      [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(function (o) {
+        return '<button class="seg-b' + (cur === o[0] ? " on" : "") + '" type="button" data-act="sectheme" data-v="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>';
+      }).join("") + '</div>' +
+      '<p class="coll-note">Auto follows your phone. Light and Dark stay put whatever the phone does.</p>';
+  }
+  window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").addEventListener && window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { if (themeNow() === "auto") paintThemeColor(); });
+  paintThemeColor();
+
   async function openSettings() {
     coll.sheet.r = null;
     $("sheetTitle").textContent = "Settings";
@@ -4898,6 +4988,7 @@ html.standalone #splash { display:flex; }
       (st.weak ? '<p class="status error" style="min-height:0">Your passphrase is short. Set a longer one (12 or more characters) in Netlify, under the ACCESS_PIN setting.</p>' : "") +
       '<div id="alertsBlock">' + alertsHtml() + '</div>' +
       '<div id="listingsBlock">' + listingsSettingsHtml() + '</div>' +
+      '<h4 class="coll-h" style="margin-top:14px">Appearance</h4>' + themeHtml() +
       '<h4 class="coll-h" style="margin-top:14px">Face ID unlock</h4>' +
       (keys.length ? keys.map(function (k) {
         return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(k.label || "Passkey") + '</strong> <span class="coll-note">added ' + esc(k.created || "") + '</span></p>' +
@@ -5035,6 +5126,7 @@ html.standalone #splash { display:flex; }
       return;
     }
 
+    if (act === "sectheme") { setTheme(el.getAttribute("data-v")); return; }
     if (act === "secbkdl") { downloadFile("/api/records.csv", "recordscan-backup-" + new Date().toISOString().slice(0, 10) + ".csv"); return; }
     if (act === "secbkpick") { var f = $("bkFile"); if (f) { f.value = ""; f.click(); } return; }
     if (act === "secbkadd") { bkApply("add", el); return; }
