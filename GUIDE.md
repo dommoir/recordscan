@@ -89,6 +89,8 @@ Get a phone alert when something sells on Discogs.
 
 ## If something goes wrong
 
+- **First, try Settings, then Check my setup.** It tests your Claude key and balance, your Discogs token, your passphrase and saving, and tells you which one is wrong and where to fix it.
+
 - **Blank page or stuck on the logo:** close the app fully and reopen it.
 - **"Failed to fetch" or no match found:** check your Claude balance is not empty and the keys were pasted with no spaces.
 - **Cannot sign in:** the passphrase is exactly what you put in ACCESS_PIN. To change it, go to Netlify, then your site, then Site configuration, then Environment variables.

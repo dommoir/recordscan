@@ -130,6 +130,61 @@ function parseLabelJson(text) {
   return out.artist || out.title || out.catno || out.barcode ? out : null;
 }
 
+// Turns Claude's refusals into something a person can act on. Empty when there is nothing better to say than Claude's own words.
+export function claudeProblem(status, data) {
+  const m = str(data && data.error && data.error.message || data && data.message);
+  if (/credit balance|billing/i.test(m)) return "Your Claude balance is empty. Add credit at platform.claude.com/settings/billing, then try again.";
+  if (status === 401) return "Claude did not accept your key. Check ANTHROPIC_API_KEY in Netlify, or make a new key at platform.claude.com/settings/keys.";
+  if (status === 403) return "Claude refused this key. Check it at platform.claude.com/settings/keys.";
+  if (status === 404) return `Claude does not know the model "${env("CLAUDE_MODEL", DEFAULT_MODEL)}". Remove CLAUDE_MODEL in Netlify, or set it to claude-haiku-5-5.`;
+  if (status === 429) return "Claude is rate limiting you. Wait a minute and try again.";
+  if (status === 529 || status >= 500) return "Claude is busy at the moment. Try again in a minute.";
+  return "";
+}
+
+// "Check my setup" in Settings: is each thing the app depends on working? Each check says what is wrong and where to fix it.
+export async function setupCheck() {
+  const claudeUrl = "https://platform.claude.com/settings/keys";
+  const pin = async () => {
+    const n = env("ACCESS_PIN").length;
+    return n >= 12 ? { ok: true, msg: "Your passphrase is long enough." }
+      : { ok: false, msg: n ? "Your passphrase is short. Use 12 or more characters." : "ACCESS_PIN is not set.", fix: { text: "Change ACCESS_PIN in Netlify", url: "https://app.netlify.com" } };
+  };
+  const discogs = async () => {
+    const fix = { text: "Make a Discogs token", url: "https://www.discogs.com/settings/developers" };
+    if (!env("DISCOGS_TOKEN")) return { ok: false, msg: "DISCOGS_TOKEN is not set in Netlify.", fix };
+    try {
+      const { status, data } = await httpJson("https://api.discogs.com/oauth/identity", { headers: discogsHeaders(), timeoutMs: 8000 });
+      if (status === 200 && data.username) return { ok: true, msg: "Connected to Discogs as " + data.username + "." };
+      if (status === 401) return { ok: false, msg: "Discogs did not accept DISCOGS_TOKEN. Make a new one and paste it into Netlify.", fix };
+      return { ok: false, msg: `Discogs answered with an error (${status}). Try again in a minute.` };
+    } catch (e) { return { ok: false, msg: "Could not reach Discogs. Try again in a minute." }; }
+  };
+  const claude = async () => {
+    if (!env("ANTHROPIC_API_KEY")) return { ok: false, msg: "ANTHROPIC_API_KEY is not set in Netlify.", fix: { text: "Make a Claude key", url: claudeUrl } };
+    const model = env("CLAUDE_MODEL", DEFAULT_MODEL);
+    try {
+      const { status, data } = await httpJson("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: { model, max_tokens: 1, messages: [{ role: "user", content: "Hi" }] },
+        timeoutMs: 12000,
+      });
+      if (status === 200) return { ok: true, msg: "Your Claude key works and has credit. Photos are read with " + model + "." };
+      const m = claudeProblem(status, data) || `Claude answered with an error (${status}).`;
+      const fix = /balance/i.test(m) ? { text: "Add Claude credit", url: "https://platform.claude.com/settings/billing" } : { text: "Check your Claude key", url: claudeUrl };
+      return { ok: false, msg: m, fix };
+    } catch (e) { return { ok: false, msg: "Could not reach Claude. Try again in a minute." }; }
+  };
+  const saving = async () => {
+    const note = await guardNote();
+    return note ? { ok: false, msg: "Records save, but two phones saving at the same moment could clash. The app may need updating." }
+      : { ok: true, msg: "Saving your records is working and protected." };
+  };
+  const [a, b, c, d] = await Promise.all([pin(), discogs(), claude(), saving()]);
+  return { checks: [{ id: "claude", label: "Claude (reads the photos)", ...c }, { id: "discogs", label: "Discogs", ...b }, { id: "pin", label: "Passphrase", ...a }, { id: "saving", label: "Saving", ...d }] };
+}
+
 async function readLabel(images) {
   if (!images || !images.length) throw new ApiError("No photo received.", 400);
   const content = images.slice(0, 4).map((b64) => ({
@@ -153,7 +208,7 @@ async function readLabel(images) {
   });
   if (status !== 200) {
     const msg = (data.error && data.error.message) || data.message || "Unknown error";
-    throw new ApiError(`Claude could not read the photo (${status}): ${msg}`);
+    throw new ApiError(claudeProblem(status, data) || `Claude could not read the photo (${status}): ${msg}`);
   }
   const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
   const parsed = parseLabelJson(text);
@@ -868,7 +923,7 @@ async function readTracking(image) {
   });
   if (status !== 200) {
     const msg = (data.error && data.error.message) || data.message || "Unknown error";
-    throw new ApiError(`Claude could not read the photo (${status}): ${msg}`);
+    throw new ApiError(claudeProblem(status, data) || `Claude could not read the photo (${status}): ${msg}`);
   }
   const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
   let raw = "";
@@ -994,7 +1049,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 81";
+const SERVER_BUILD = "6 Dec 2026, build 82";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2356,6 +2411,7 @@ const handle = async (req) => {
       if (route === "/sold") return reply(await soldView());
       if (route === "/digital") return reply({ map: await readDigital() });
       if (route === "/update") return reply(await updateInfo());
+      if (route === "/setup/check" && req.method === "POST") return reply(await setupCheck());
       if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD + (await guardNote()) });
       if (route === "/sales") return reply(salesView(await readSales(), await readLog()));
       if (route === "/listings") return reply(listingsView(await readListings()));
