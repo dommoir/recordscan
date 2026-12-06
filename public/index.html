@@ -2271,6 +2271,7 @@ html.standalone #splash { display:flex; }
     $("listNowPrice").hidden = !ln.mode;
     setLbl("saveBtn", ln.mode === "Draft" ? "Log and save draft" : ln.mode === "For Sale" ? "Log and list live" : "Log record");
     $("saveBtn").setAttribute("data-sig", "");
+    clearTimeout($("saveBtn")._t);
     var note = "";
     if (ln.mode) {
       var grade = DISCOGS_GRADE[$("condition").value], price = listNowPrice(), sleeve = listNowSleeve();
@@ -2324,9 +2325,9 @@ html.standalone #splash { display:flex; }
       var sig = "go" + listNowPrice();
       if (btn.getAttribute("data-sig") !== sig) {
         btn.setAttribute("data-sig", sig);
-        btn.textContent = "Tap again to log and list live at " + saleMoney(listNowPrice(), (d && d.currency) || "GBP");
+        setLbl("saveBtn", "Tap again to log and list live at " + saleMoney(listNowPrice(), (d && d.currency) || "GBP"));
         clearTimeout(btn._t);
-        btn._t = setTimeout(function () { btn.setAttribute("data-sig", ""); btn.textContent = "Log and list live"; }, 6000);
+        btn._t = setTimeout(renderListNow, 6000);
         return;
       }
       clearTimeout(btn._t);
@@ -4094,7 +4095,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 91";
+  var PAGE_BUILD = "6 Dec 2026, build 92";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
