@@ -441,6 +441,12 @@ Good to know:
 - After re-adding the Home Screen icon, alerts are off in the new copy. Open Settings, tap **Turn on alerts**, then **Send a test**.
 - Alerts are per phone. Turn them on in the app on each phone you want them on.
 
+## Condition photos in order messages
+
+On the Sales screen, the message box has a **Condition photo** button. It shrinks the photo, saves it on your own site under a long random address, and adds that link to your message. The buyer taps the link to see it. Discogs messages cannot carry attachments, so a link is the way.
+
+Anyone who has the link can open the photo, and nobody else can find it. Photos are deleted after 60 days, and the site keeps at most 300 at a time.
+
 ## Say hello (optional)
 
 Settings has a **Say hello to Dom** button. It is off unless you tap yes. If you count yourself in, your copy sends the maker, about once a day:

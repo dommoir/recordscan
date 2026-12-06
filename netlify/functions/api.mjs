@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 95";
+const SERVER_BUILD = "6 Dec 2026, build 96";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2448,6 +2448,58 @@ async function installsView() {
   };
 }
 
+// ---------------------------------------------------------------- condition photos
+// A photo for an order message. It is stored under a long random address, so anyone who has the link can open it and nobody else can find it.
+// The expiry is part of the address, so clearing out old ones needs only the list of names. Every photo goes after PHOTO_DAYS days.
+const PHOTO_DAYS = 60;
+const PHOTO_MAX = 300;
+const PHOTO_BYTES = 1500000;
+const PHOTO_ID = /^([0-9a-z]{6,9})x([0-9a-f]{32})$/;
+
+async function photoSweep() {
+  const now = Date.now();
+  const { blobs } = await store().list({ prefix: "photo:" });
+  let left = 0;
+  for (const b of blobs || []) {
+    const m = PHOTO_ID.exec(String(b.key).slice(6));
+    if (!m || parseInt(m[1], 36) < now) await store().delete(b.key).catch(() => {});
+    else left += 1;
+  }
+  return left;
+}
+
+async function photoSave(body, origin) {
+  const b64 = str(body.image).replace(/^data:image\/jpeg;base64,/, "");
+  if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new ApiError("That is not a photo.", 400);
+  const bytes = Buffer.from(b64, "base64");
+  if (bytes.length < 1000 || bytes.length > PHOTO_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+    throw new ApiError("That photo is too large or not a photo. Try another.", 400);
+  }
+  if ((await photoSweep()) >= PHOTO_MAX) throw new ApiError("There are too many photos saved at the moment. They clear out after " + PHOTO_DAYS + " days.", 429);
+  const id = (Date.now() + PHOTO_DAYS * 86400000).toString(36) + "x" + randomBytes(16).toString("hex");
+  await store().setJSON("photo:" + id, { b64 });
+  return { url: origin + "/api/p/" + id, days: PHOTO_DAYS };
+}
+
+async function photoServe(id) {
+  const m = PHOTO_ID.exec(String(id || ""));
+  const gone = new Response("Not found", { status: 404, headers: { "cache-control": "no-store", "x-robots-tag": "noindex" } });
+  if (!m) return gone;
+  if (parseInt(m[1], 36) < Date.now()) { await store().delete("photo:" + id).catch(() => {}); return gone; }
+  const d = await store().get("photo:" + id, { type: "json" }).catch(() => null);
+  if (!d || !d.b64) return gone;
+  return new Response(Buffer.from(d.b64, "base64"), {
+    status: 200,
+    headers: {
+      "content-type": "image/jpeg",
+      "cache-control": "public, max-age=3600",
+      "x-robots-tag": "noindex, nofollow",
+      "x-content-type-options": "nosniff",
+      "content-disposition": "inline",
+    },
+  });
+}
+
 const handle = async (req) => {
   const url = new URL(req.url);
   const route = url.pathname.replace(/^\/api/, "") || "/";
@@ -2487,8 +2539,11 @@ const handle = async (req) => {
     if (route === "/logout" && post) return reply({ ok: true }, 200, { "set-cookie": CLEAR_COOKIE });
     if (route === "/cron/sales" && (post || req.method === "GET")) return await cronSales(req, url);
     if (route === "/hello" && post) return reply(await helloCollect(await req.json().catch(() => ({}))));
+    if (route.startsWith("/p/") && req.method === "GET") return await photoServe(route.slice(3));
 
     if (!signedIn) return reply({ error: "Sign in needed" }, 401);
+
+    if (route === "/photo" && post) return reply(await photoSave(await req.json().catch(() => ({})), url.origin));
 
     if (route === "/auth/register-options" && post) return reply(registerOptions(doc, rp));
     if (route === "/auth/register" && post) return reply(await registerPasskey(doc, rp, await req.json().catch(() => ({}))));

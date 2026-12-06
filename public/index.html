@@ -1157,6 +1157,7 @@ html.standalone #splash { display:flex; }
           </div>
           <input id="file" type="file" accept="image/*" capture="environment" hidden>
           <input id="trkFile" type="file" accept="image/*" capture="environment" hidden>
+          <input id="msgPhoto" type="file" accept="image/*" hidden>
           <div class="thumbs" id="thumbs"></div>
           <div class="status" id="status" role="status" aria-live="polite"></div>
         </div>
@@ -1452,7 +1453,7 @@ html.standalone #splash { display:flex; }
     el.className = "status" + (kind ? " " + kind : "");
   }
   var toastTimer;
-  var ICO = {"refresh": "<path d=\"M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "chat": "<path d=\"M4 5h16v11H9l-5 4z\"/>", "edit": "<path d=\"M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z\"/>", "copy": "<rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 7.5V12l3 2\"/>", "send": "<path d=\"M4 12l16-8-6 16-3-7z\"/>", "tag": "<path d=\"M4 4h8l8 8-8 8-8-8z\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1\"/>", "x": "<path d=\"M6 6l12 12M18 6L6 18\"/>", "dl": "<path d=\"M12 4v11M7 11l5 5 5-5M5 20h14\"/>"};
+  var ICO = {"camera": "<path d=\"M5 8h2l1.5-2h7L17 8h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13\" r=\"3.2\"/>", "refresh": "<path d=\"M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "chat": "<path d=\"M4 5h16v11H9l-5 4z\"/>", "edit": "<path d=\"M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z\"/>", "copy": "<rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 7.5V12l3 2\"/>", "send": "<path d=\"M4 12l16-8-6 16-3-7z\"/>", "tag": "<path d=\"M4 4h8l8 8-8 8-8-8z\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1\"/>", "x": "<path d=\"M6 6l12 12M18 6L6 18\"/>", "dl": "<path d=\"M12 4v11M7 11l5 5 5-5M5 20h14\"/>"};
   function ico(n) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (ICO[n] || "") + "</svg>"; }
   ICO.ext = '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
   ICO.bin = '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>';
@@ -4156,7 +4157,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 95";
+  var PAGE_BUILD = "6 Dec 2026, build 96";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6243,9 +6244,10 @@ html.standalone #splash { display:flex; }
         return '<div class="msg ' + (m.sys ? "sys" : m.me ? "me" : "them") + '"><span>' + esc(m.m) + "</span><small>" + esc(saleWhen(m.at)) + "</small></div>";
       }).join("") + "</div>" : '<p class="msg-empty">No messages yet.</p>';
     return '<div class="msg-panel"><div class="msg-head"><b>Messages</b><button class="ib" type="button" data-act="msgclose" aria-label="Close messages" title="Close">' + ico("x") + '</button></div>' +
-      '<div class="msg-quick">' + quickReplies(o).map(function (t, i) { return '<button class="chip" type="button" data-act="msgquick" data-i="' + i + '">' + esc(["Posting soon", "Packed up", o.trk ? "Posted + tracking" : "Posted"][i] || t) + "</button>"; }).join("") + "</div>" +
+      '<div class="msg-quick">' + quickReplies(o).map(function (t, i) { return '<button class="chip" type="button" data-act="msgquick" data-i="' + i + '">' + esc(["Posting soon", "Packed up", o.trk ? "Posted + tracking" : "Posted"][i] || t) + "</button>"; }).join("") +
+      '<button class="chip withic" type="button" data-act="msgphoto" data-oid="' + esc(o.id) + '"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("camera") + "Condition photo</button></div>" +
       '<textarea id="msgInput" class="msg-input" rows="3" maxlength="2000" placeholder="Write to ' + esc(o.b || "the buyer") + '">' + esc(msg.text) + "</textarea>" +
-      '<small class="trk-note">' + esc(msg.err) + '</small><button class="btn primary withic" type="button" data-act="msgsend" data-oid="' + esc(o.id) + '"' + (msg.busy ? " disabled" : "") + '>' + ico("send") + (msg.busy ? "Sending..." : "Send to " + esc(o.b || "buyer")) + "</button>" + thread + "</div>";
+      '<small class="trk-note">' + esc(msg.err) + '</small><button class="btn primary withic" type="button" data-act="msgsend" data-oid="' + esc(o.id) + '"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("send") + (msg.busy ? "Sending..." : "Send to " + esc(o.b || "buyer")) + "</button>" + thread + "</div>";
   }
   function msgBtn(o) {
     return '<button class="ib msgbtn' + (o.act ? " hot" : "") + '" type="button" data-act="msgopen" data-oid="' + esc(o.id) + '" aria-label="' + (o.act ? "Messages, new" : "Messages") + '" title="Messages">' + ico("chat") + "</button>";
@@ -6263,6 +6265,24 @@ html.standalone #splash { display:flex; }
       msg.list = out.messages || [];
     } catch (e) { if (msg.open !== oid) return; msg.err = e.message || "Could not load the messages."; }
     msg.busy = false;
+    msgRepaint();
+  }
+  // A condition photo: shrink it, store it under a private link, and add the link to the message. The buyer taps the link to see it.
+  async function msgPhoto(file) {
+    if (!file || msg.busy || msg.up || !msg.open) return;
+    var oid = msg.open, el = $("msgInput");
+    msg.text = el ? el.value : msg.text;
+    msg.up = true; msg.err = "Uploading the photo...";
+    msgRepaint();
+    try {
+      var url = await fileToJpeg(file, 1600);
+      var out = await api("/api/photo", { image: url });
+      if (msg.open !== oid) return;
+      var line = "Condition photo: " + out.url;
+      msg.text = msg.text && msg.text.trim() ? msg.text.replace(/\s+$/, "") + "\n" + line : line;
+      msg.err = "Photo added. The link works for " + out.days + " days.";
+    } catch (e) { if (msg.open !== oid) return; msg.err = e.message || "Could not add that photo."; }
+    msg.up = false;
     msgRepaint();
   }
   async function msgSend(oid) {
@@ -6286,6 +6306,7 @@ html.standalone #splash { display:flex; }
     if (act === "msgopen") { if (msg.open === oid) { msg.open = ""; return msgRepaint(); } return msgOpen(oid); }
     if (act === "msgclose") { msg.open = ""; return msgRepaint(); }
     if (act === "msgsend") return msgSend(oid);
+    if (act === "msgphoto") { var pf = $("msgPhoto"); if (pf && !msg.busy && !msg.up) pf.click(); return; }
     if (act === "msgquick") {
       var o = orderOf(msg.open), q = o ? quickReplies(o)[Number(b.getAttribute("data-i"))] : "";
       if (!q) return;
@@ -7464,6 +7485,11 @@ html.standalone #splash { display:flex; }
   $("salesSeen").addEventListener("click", markSalesSeen);
   $("salesList").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "trkInput") trkTyped(ev.target.value); if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   $("pastWrap").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
+  $("msgPhoto").addEventListener("change", function (ev) {
+    var f = (ev.target.files || [])[0];
+    ev.target.value = "";
+    msgPhoto(f);
+  });
   $("trkFile").addEventListener("change", function (ev) {
     var f = (ev.target.files || [])[0];
     ev.target.value = "";
