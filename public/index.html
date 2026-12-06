@@ -2948,6 +2948,63 @@ html.standalone #splash { display:flex; }
     return parts.join(" / ");
   }
 
+  // ---------- Copy for Vinted: the title and description for one copy, ready to paste. Nothing is posted for you.
+  var VINTED_FLAGS = {
+    "Visual marks to vinyl": "Some visual marks on the vinyl", "Warped": "Warped", "Light surface noise": "Light surface noise when played",
+    "Label damaged": "Label is damaged", "Writing on label": "Writing on the label", "Label damaged or written on": "Label is damaged or written on",
+    "Sticker to sleeve": "Sticker on the sleeve", "Generic or no sleeve": "Generic or no sleeve", "Ringwear to sleeve": "Ringwear on the sleeve",
+    "Seam split": "Split seam on the sleeve", "Writing on sleeve": "Writing on the sleeve", "Cut-out or punched corner": "Cut-out or punched corner",
+    "Stain or water damage": "Stain or water damage on the sleeve"
+  };
+  function vintedText(r, x) {
+    var p = splitNotes(x.notes);
+    var fmt = String(r.f || "").split(",").map(function (t) { return t.trim(); }).filter(Boolean);
+    var title = [r.a, r.t].filter(Boolean).join(" - ");
+    var kind = fmt.filter(function (t) { return t !== "Vinyl" && !/rpm/i.test(t); }).join(" ");
+    var tail = [kind, r.y].filter(Boolean).join(", ");
+    if (tail) title += " (" + tail + ")";
+    var lines = [title, ""];
+    var lab = [r.l, r.c].filter(Boolean).join(" ");
+    if (lab) lines.push("Label: " + lab);
+    if (fmt.length) lines.push("Format: " + fmt.join(", "));
+    if (r.y) lines.push("Year: " + r.y);
+    if (lines.length > 2) lines.push("");
+    lines.push("Vinyl: " + (x.condition || "not graded yet"));
+    lines.push("Sleeve: " + (x.sleeve || "not graded yet"));
+    var notes = p.flags.map(function (f) { return VINTED_FLAGS[f] || f; });
+    if (p.text) notes.push(p.text);
+    if (notes.length) { lines.push(""); lines.push("Please note:"); notes.forEach(function (n) { lines.push("- " + n); }); }
+    lines.push("");
+    lines.push("Photos show the actual copy. Happy to send more.");
+    return { text: lines.join("\n"), price: Number(x.ask) || 0, graded: !!x.condition };
+  }
+  function copyToClipboard(text) {
+    function fallback() {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "absolute"; ta.style.left = "-9999px";
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return Promise.resolve(!!ok);
+      } catch (e) { return Promise.resolve(false); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function () { return true; }, fallback);
+    return fallback();
+  }
+  async function vintedCopy() {
+    var r = coll.sheet.r;
+    if (!r) return;
+    var rows = coll.log.filter(function (x) { return String(x.id) === String(r.id); });
+    if (!rows.length) { toast("Add a location first, so there is a copy to describe."); return; }
+    var v = vintedText(r, rows[0]);
+    var ok = await copyToClipboard(v.text);
+    if (!ok) { toast("Could not copy. Try again."); return; }
+    toast("Copied" + (rows.length > 1 ? " (copy 1 of " + rows.length + ")" : "") + ". " +
+      (v.price ? "Price to enter: " + money(v.price, rows[0].currency || state.currency) + "." : "Set an asking price for it.") +
+      (v.graded ? "" : " Condition is not graded yet."));
+  }
+
   function detailSummary(x) {
     var p = splitNotes(x.notes), bits = [gradeLine(x) || "No condition set"];
     if (Number(x.ask)) bits.push("Asking " + money(Number(x.ask), x.currency || state.currency));
@@ -2972,7 +3029,8 @@ html.standalone #splash { display:flex; }
         '<div class="line" style="margin-top:8px"><p class="copy-t coll-note" style="margin:0">' + esc(detailSummary(x)) + '</p>' +
         '<button class="ib" type="button" data-act="detedit" data-at="' + esc(x.at) + '" aria-label="Edit details" title="Edit details">' + ico("edit") + '</button></div>' +
         '<div class="detedit" hidden></div></div>';
-    }).join("") + '<button class="' + (updatePending(r).any ? "btn primary" : "btn") + '" type="button" data-act="push" data-sig="" style="margin-top:8px">Update on Discogs</button>' +
+    }).join("") + '<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px"><button class="' + (updatePending(r).any ? "btn primary" : "btn") + '" type="button" data-act="push" data-sig="" style="margin-top:0">Update on Discogs</button>' +
+      '<button class="btn withic" type="button" data-act="vinted" style="margin-top:0" aria-label="Copy a Vinted listing" title="Copy a Vinted listing">' + ico("copy") + 'Vinted</button></div>' +
       '<p class="coll-note" id="updHint" style="margin:6px 0 0">' + esc(updateHint(updatePending(r))) + '</p></div>';
   }
 
@@ -3482,6 +3540,7 @@ html.standalone #splash { display:flex; }
     if (act.indexOf("lst") === 0) return lstAction(el);
     if (act === "adopt") return openAssign([itemPayload(coll.sheet.r)], true);
     if (act === "push") return updateAction(el);
+    if (act === "vinted") return vintedCopy();
     if (act === "reprice") return repriceAction(el);
     if (act.indexOf("det") === 0) return detAction(el);
     if (act.indexOf("asg") === 0) return asgAction(el);
@@ -4097,7 +4156,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 93";
+  var PAGE_BUILD = "6 Dec 2026, build 94";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
