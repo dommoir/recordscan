@@ -1049,7 +1049,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 82";
+const SERVER_BUILD = "6 Dec 2026, build 83";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2411,7 +2411,6 @@ const handle = async (req) => {
       if (route === "/sold") return reply(await soldView());
       if (route === "/digital") return reply({ map: await readDigital() });
       if (route === "/update") return reply(await updateInfo());
-      if (route === "/setup/check" && req.method === "POST") return reply(await setupCheck());
       if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD + (await guardNote()) });
       if (route === "/sales") return reply(salesView(await readSales(), await readLog()));
       if (route === "/listings") return reply(listingsView(await readListings()));
@@ -2500,6 +2499,7 @@ const handle = async (req) => {
       if (route === "/log/update") return reply(await updateLogRow(body.id, body.at, body.location));
       if (route === "/log/plan") return reply(await updatePlan(body.id, body.at, body.plan));
       if (route === "/log/restore") return reply(await restoreLog(body));
+      if (route === "/setup/check") return reply(await setupCheck());
     }
     return reply({ error: "Not found" }, 404);
   } catch (e) {
