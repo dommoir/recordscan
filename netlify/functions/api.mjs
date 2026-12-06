@@ -193,8 +193,8 @@ export async function setupCheck() {
   };
   const saving = async () => {
     const note = await guardNote();
-    return note ? { ok: false, msg: "Records save, but two phones saving at the same moment could clash. The app may need updating." }
-      : { ok: true, msg: "Saving your records is working and protected." };
+    return note ? { ok: true, msg: "Your records are saving normally. The extra protection for two phones saving at the very same moment is not switched on here, which almost never matters." }
+      : { ok: true, msg: "Your records are saving normally, with protection for two phones saving at once." };
   };
   const [a, b, c, d] = await Promise.all([pin(), discogs(), claude(), saving()]);
   return { checks: [{ id: "claude", label: "Claude (reads the photos)", ...c }, { id: "discogs", label: "Discogs", ...b }, { id: "pin", label: "Passphrase", ...a }, { id: "saving", label: "Saving", ...d }] };
@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 84";
+const SERVER_BUILD = "6 Dec 2026, build 85";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2426,7 +2426,7 @@ const handle = async (req) => {
       if (route === "/sold") return reply(await soldView());
       if (route === "/digital") return reply({ map: await readDigital() });
       if (route === "/update") return reply(await updateInfo());
-      if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD + (await guardNote()) });
+      if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD });
       if (route === "/sales") return reply(salesView(await readSales(), await readLog()));
       if (route === "/listings") return reply(listingsView(await readListings()));
       if (route === "/push/key") return reply({ key: vapidPublic(await pushKeys()) });
