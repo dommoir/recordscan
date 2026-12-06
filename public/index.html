@@ -4157,7 +4157,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 100";
+  var PAGE_BUILD = "6 Dec 2026, build 101";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5297,7 +5297,7 @@ html.standalone #splash { display:flex; }
         '<p>Then open the Vinted app, add your own photos and post it yourself. RecordScan cannot post for you, because Vinted does not allow other apps to do that.</p>' +
         '<p>If a record is for sale on both Discogs and Vinted, take it down on the other one as soon as it sells.</p>') +
       box("camera", "Condition photos for buyers", '<p>On the Sales tab, open an order and tap the speech bubble. The camera button adds a photo of the record to your message as a link. The buyer taps the link to see it, which settles condition questions before they start.</p>' +
-        '<p>Anyone with the link can see the photo, nobody else can find it, and it is deleted after 60 days. Discogs messages cannot carry attachments, so a link is the way.</p>') +
+        '<p>The link is short and readable, made by the free is.gd service, so it does not show your site. Anyone with the link can see the photo, nobody else can find it, and it is deleted after 60 days. Discogs messages cannot carry attachments, so a link is the way.</p>') +
       box("check", "Settings, setup check and updates", '<p><b>Check my setup</b> in Settings tests your Claude key and balance, your Discogs token, your passphrase and saving, and says which one needs fixing.</p>' +
         '<p><b>Appearance</b> switches between automatic, light and dark.</p>' +
         '<p>When a newer version exists, a bar says so. Copies made with the Deploy button update themselves once a day. <b>Say hello to Dom</b> is optional: it shares a random ID, the app version, your time zone and a scan count, nothing about your records.</p>') +

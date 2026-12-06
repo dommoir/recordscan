@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 100";
+const SERVER_BUILD = "6 Dec 2026, build 101";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2468,6 +2468,28 @@ async function photoSweep() {
   return left;
 }
 
+// A short, readable link for the message, from the free is.gd service (no account or key): is.gd/condition_image_fish_482.
+// is.gd shares one set of names across everyone and never frees them, so each name gets a number, and another animal is tried if one is taken.
+// If the service is down or says no, the full link is used instead. PHOTO_SHORTEN=off turns this off.
+const PHOTO_WORDS = ["fish", "whale", "banana", "otter", "mango", "panda", "kiwi", "heron", "plum", "badger", "falcon", "lemon", "walrus", "pear", "gecko", "llama", "olive", "ferret", "cherry", "puffin", "turtle", "melon", "koala", "lobster", "peach", "moose", "fig", "dolphin", "cactus", "toucan", "apricot", "beaver", "quokka", "sparrow", "tulip", "squid", "coconut", "lynx", "pumpkin", "gull"];
+async function photoShorten(longUrl) {
+  if (env("PHOTO_SHORTEN").toLowerCase() === "off") return "";
+  for (let tries = 0; tries < 4; tries++) {
+    const word = PHOTO_WORDS[randomBytes(2).readUInt16BE() % PHOTO_WORDS.length];
+    const name = "condition_image_" + word + "_" + (100 + (randomBytes(2).readUInt16BE() % 900));
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 4000);
+      const res = await fetch("https://is.gd/create.php?format=json&url=" + encodeURIComponent(longUrl) + "&shorturl=" + name, { signal: ctl.signal });
+      clearTimeout(timer);
+      const d = await res.json().catch(() => ({}));
+      if (d && typeof d.shorturl === "string" && /^https:\/\/is\.gd\/[A-Za-z0-9_]+$/.test(d.shorturl)) return d.shorturl;
+      if (Number(d && d.errorcode) !== 2) return ""; // anything but "that name is taken": give up and use the full link
+    } catch { return ""; }
+  }
+  return "";
+}
+
 async function photoSave(body, origin) {
   const b64 = str(body.image).replace(/^data:image\/jpeg;base64,/, "");
   if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new ApiError("That is not a photo.", 400);
@@ -2478,7 +2500,9 @@ async function photoSave(body, origin) {
   if ((await photoSweep()) >= PHOTO_MAX) throw new ApiError("There are too many photos saved at the moment. They clear out after " + PHOTO_DAYS + " days.", 429);
   const id = (Date.now() + PHOTO_DAYS * 86400000).toString(36) + "x" + randomBytes(16).toString("hex");
   await store().setJSON("photo:" + id, { b64 });
-  return { url: origin + "/api/p/" + id, days: PHOTO_DAYS };
+  const full = origin + "/api/p/" + id;
+  const short = await photoShorten(full);
+  return { url: short || full, full, short: !!short, days: PHOTO_DAYS };
 }
 
 // What a buyer sees when they open a photo link after it has expired. The expiry is part of the address, so this works even after the photo itself is cleared out.

@@ -458,6 +458,8 @@ If a record is for sale on both sites, take it down on the other one as soon as 
 
 On the Sales screen, the message box has a **Condition photo** button. It shrinks the photo, saves it on your own site under a long random address, and adds that link to your message. The buyer taps the link to see it. Discogs messages cannot carry attachments, so a link is the way.
 
+The link is shortened by the free **is.gd** service so it reads like `is.gd/condition_image_fish_482` and does not show your site's address. is.gd is sent the photo's web address to make this, and nothing else. If is.gd is down, the app uses the full link instead. To turn shortening off, add an environment variable `PHOTO_SHORTEN` with the value `off` in Netlify.
+
 Anyone who has the link can open the photo, and nobody else can find it. Photos are deleted after 60 days, and the site keeps at most 300 at a time. After that, the link shows a cheeky "that photo is long gone" page instead of an error.
 
 ## Say hello (optional)
