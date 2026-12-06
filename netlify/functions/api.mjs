@@ -39,14 +39,14 @@ const reply = (data, status = 200, extra = {}) =>
 
 // ---------------------------------------------------------------- http helper
 
-// Is there a newer version? The original lives on GitHub; its public/version.json says which build is newest. Asked at most every six hours.
+// Is there a newer version? The original lives on GitHub; its public/version.json says which build is newest. Asked at most every thirty minutes.
 const UPDATE_REPO = "dommoir/recordscan";
 let updateCache = { at: 0, data: null };
 const buildNo = (t) => { const m = /build\s+(\d+)/i.exec(String(t || "")); return m ? Number(m[1]) : 0; };
 async function updateInfo() {
   const repo = env("UPDATE_REPO") || UPDATE_REPO;
   const out = { current: buildNo(SERVER_BUILD), latest: 0, notes: "", date: "", url: "https://github.com/" + repo, checked: false };
-  if (Date.now() - updateCache.at < 6 * 3600 * 1000 && updateCache.data) return { ...out, ...updateCache.data, current: out.current };
+  if (Date.now() - updateCache.at < 30 * 60 * 1000 && updateCache.data) return { ...out, ...updateCache.data, current: out.current };
   try {
     const res = await httpJson("https://raw.githubusercontent.com/" + repo + "/main/public/version.json", { timeoutMs: 6000 });
     if (res.status === 200 && res.data && Number(res.data.build) > 0) {
@@ -991,7 +991,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 79";
+const SERVER_BUILD = "6 Dec 2026, build 80";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {

@@ -4079,7 +4079,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 79";
+  var PAGE_BUILD = "6 Dec 2026, build 80";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4113,6 +4113,8 @@ html.standalone #splash { display:flex; }
       var u = await api("/api/update");
       upd.info = u;
       if (u && u.checked && u.latest > u.current) showUpdate("git", "A newer RecordScan is available (build " + u.latest + ").", "See what is new", u.url);
+      // The page open on this phone can be older than the server: say so, and offer Reload. This one wins over the GitHub bar.
+      if (u && u.current && upd.page && u.current > upd.page) showUpdate("page", "A new version is ready.", "Reload", "");
       return u;
     } catch (e) { return null; }
   }
@@ -7246,6 +7248,13 @@ html.standalone #splash { display:flex; }
   // A tapped alert opens the Sell tab, and the badge keeps itself fresh while the app is open
   window.addEventListener("hashchange", function () { if (window.location.hash === "#sell") showTab("sales"); });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") loadSales(true); });
+  // Coming back to the app (a home-screen app can sit open for days): look for a new version again, at most every ten minutes.
+  var lastVerCheck = Date.now();
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible" || Date.now() - lastVerCheck < 600000) return;
+    lastVerCheck = Date.now();
+    checkGitUpdate();
+  });
   window.setInterval(function () { if (document.visibilityState === "visible") loadSales(true); }, 180000);
   setTimeout(function () { checkGitUpdate(); loadSales(true); loadListings(); loadSold(); if (window.location.hash === "#sell") showTab("sales"); }, 1200);
   $("sellSeg").addEventListener("click", function (ev) {
