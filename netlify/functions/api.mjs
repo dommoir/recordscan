@@ -1,0 +1,2463 @@
+// RecordScan API - one Netlify Function that handles every /api/* route.
+// Keys come from Netlify environment variables and never reach the phone.
+// The record log lives in Netlify Blobs under the key "log".
+
+import { getStore } from "@netlify/blobs";
+import { makeVapidKeys, sendPush, validSubscription, vapidPublic, vapidSubject } from "./lib/webpush.mjs";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify as verifySignature } from "node:crypto";
+
+export const config = { path: "/api/*" };
+
+const UA = "RecordScan/1.0";
+
+const CSV_FIELDS = [
+  "logged_at", "location", "artist", "title", "label", "catno", "year",
+  "country", "format", "condition", "notes", "discogs_id", "discogs_url",
+  "lowest_price", "num_for_sale", "suggested_vgplus", "have", "want",
+  "currency", "in_discogs_collection", "status", "sold_at", "priced_at", "genres", "styles", "ask_price", "sleeve_condition",
+  "sold_order", "sold_date", "sold_price", "sold_currency", "sold_buyer", "sold_fee", "sold_track", "sold_edited", "sold_from", "sold_folder", "sold_history", "returned_at", "thumb",
+];
+
+class ApiError extends Error {
+  constructor(message, code = 502) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const env = (k, d = "") => process.env[k] || d;
+
+const reply = (data, status = 200, extra = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store", ...extra },
+  });
+
+// ---------------------------------------------------------------- http helper
+
+// Is there a newer version? The original lives on GitHub; its public/version.json says which build is newest. Asked at most every six hours.
+const UPDATE_REPO = "dommoir/recordscan";
+let updateCache = { at: 0, data: null };
+const buildNo = (t) => { const m = /build\s+(\d+)/i.exec(String(t || "")); return m ? Number(m[1]) : 0; };
+async function updateInfo() {
+  const repo = env("UPDATE_REPO") || UPDATE_REPO;
+  const out = { current: buildNo(SERVER_BUILD), latest: 0, notes: "", date: "", url: "https://github.com/" + repo, checked: false };
+  if (Date.now() - updateCache.at < 6 * 3600 * 1000 && updateCache.data) return { ...out, ...updateCache.data, current: out.current };
+  try {
+    const res = await httpJson("https://raw.githubusercontent.com/" + repo + "/main/public/version.json", { timeoutMs: 6000 });
+    if (res.status === 200 && res.data && Number(res.data.build) > 0) {
+      const data = { latest: Number(res.data.build), notes: str(res.data.notes).slice(0, 300), date: str(res.data.date).slice(0, 40), checked: true };
+      updateCache = { at: Date.now(), data };
+      return { ...out, ...data };
+    }
+  } catch { /* GitHub unreachable, or the file is not there yet: say nothing is known */ }
+  return out;
+}
+
+async function httpJson(url, { method = "GET", headers = {}, body, timeoutMs = 9000 } = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: ctrl.signal,
+    });
+    const text = await res.text();
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { message: text.slice(0, 300) };
+    }
+    return { status: res.status, data };
+  } catch (e) {
+    if (e.name === "AbortError") throw new ApiError("That took too long. Try again.");
+    throw new ApiError("Network error: " + e.message);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const discogsHeaders = (jsonBody = false) => {
+  const h = { "User-Agent": UA, Authorization: "Discogs token=" + env("DISCOGS_TOKEN") };
+  if (jsonBody) h["Content-Type"] = "application/json";
+  return h;
+};
+
+const cleanName = (n) => (n || "").replace(/\s\(\d+\)$/, "").trim();
+const str = (v) => (v === null || v === undefined ? "" : String(v).trim());
+
+// ---------------------------------------------------------------- label reading
+
+const READ_PROMPT =
+  "You are reading photos of a vinyl record (label and/or sleeve). " +
+  "Extract what is printed. Reply with JSON only, no prose, no code fences:\n" +
+  '{"kind": "", "barcode": "", "artist": "", "title": "", "label": "", "catno": "", "year": "", "country": "", "format": "", "notes": ""}\n' +
+  "Rules:\n" +
+  '- kind is what the photos mostly show: "label" (a record label), "barcode" (a barcode), "sleeve" (a cover or back cover) or "mixed" (more than one of these).\n' +
+  "- barcode is the number printed under the bars of a barcode, digits only with no spaces. Read every digit. If any digit is unclear, leave it as an empty string. Never guess a digit.\n" +
+  "- catno is the catalogue number printed on the label, exactly as written (keep letters, dashes and spaces).\n" +
+  "- title is the release title if shown, otherwise the A-side title.\n" +
+  "- Leave a field as an empty string if you cannot read it. Never guess.\n" +
+  "- notes: anything that helps identify the pressing (white label, promo, remix names, matrix or runout text).";
+
+// Reads Claude's reply. Copes with code fences, extra words around the JSON, and a reply that was cut off part way
+// (the fields that were finished are kept).
+function parseLabelJson(text) {
+  const a = text.indexOf("{");
+  const z = text.lastIndexOf("}");
+  if (a !== -1 && z > a) {
+    try {
+      const o = JSON.parse(text.slice(a, z + 1));
+      if (o && typeof o === "object") return o;
+    } catch {}
+  }
+  const out = {};
+  const re = /"(kind|barcode|artist|title|label|catno|year|country|format|notes)"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
+  let m;
+  while ((m = re.exec(text))) {
+    try { out[m[1]] = JSON.parse('"' + m[2] + '"'); } catch { out[m[1]] = m[2]; }
+  }
+  return out.artist || out.title || out.catno || out.barcode ? out : null;
+}
+
+async function readLabel(images) {
+  if (!images || !images.length) throw new ApiError("No photo received.", 400);
+  const content = images.slice(0, 4).map((b64) => ({
+    type: "image",
+    source: { type: "base64", media_type: "image/jpeg", data: b64 },
+  }));
+  content.push({ type: "text", text: READ_PROMPT });
+
+  const { status, data } = await httpJson("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": env("ANTHROPIC_API_KEY"),
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json",
+    },
+    body: {
+      model: env("CLAUDE_MODEL", "claude-sonnet-5-5"),
+      max_tokens: 2000,
+      messages: [{ role: "user", content }],
+    },
+  });
+  if (status !== 200) {
+    const msg = (data.error && data.error.message) || data.message || "Unknown error";
+    throw new ApiError(`Claude could not read the photo (${status}): ${msg}`);
+  }
+  const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+  const parsed = parseLabelJson(text);
+  if (!parsed) {
+    // Say why, so a repeat is easy to diagnose: no text at all usually means the reply ran out of room
+    const why = `${data.stop_reason || "no stop reason"}, ${text.length} characters`;
+    throw new ApiError(`Claude returned something unreadable (${why}). Try again, or try another photo.`);
+  }
+  const out = {};
+  for (const k of ["artist", "title", "label", "catno", "year", "country", "format", "notes"]) out[k] = str(parsed[k]);
+  const kind = str(parsed.kind).toLowerCase();
+  out.kind = ["label", "barcode", "sleeve", "mixed"].includes(kind) ? kind : "";
+  // The digits are checked, so a misread one is caught instead of searched for
+  out.barcode = cleanBarcode(parsed.barcode);
+  const seen = str(parsed.barcode).replace(/\D/g, "");
+  out.barcode_note = !out.barcode && seen.length >= 6 ? "A barcode was seen, but its digits did not check out, so it was not used. Retake it closer, or type the number." : "";
+  return out;
+}
+
+// ---------------------------------------------------------------- barcodes
+
+// The last digit of a barcode is a check digit: weighting the digits 3, 1, 3, 1 from the right makes the total a multiple of ten.
+// That catches a digit read wrongly from a photo (UPC-A is 12 digits, EAN-13 is 13, EAN-8 is 8).
+export function barcodeOk(d) {
+  if (!/^\d+$/.test(d) || ![8, 12, 13].includes(d.length)) return false;
+  const digits = d.split("").map(Number), check = digits.pop();
+  let sum = 0;
+  digits.reverse().forEach((n, i) => { sum += n * (i % 2 === 0 ? 3 : 1); });
+  return (10 - (sum % 10)) % 10 === check;
+}
+export function cleanBarcode(v) {
+  const d = str(v).replace(/\D/g, "");
+  return barcodeOk(d) ? d : "";
+}
+// A 12-digit UPC is the same as a 13-digit EAN with a 0 in front, and Discogs may hold either
+export function barcodeVariants(code) {
+  if (code.length === 12) return [code, "0" + code];
+  if (code.length === 13 && code[0] === "0") return [code, code.slice(1)];
+  return [code];
+}
+
+// ---------------------------------------------------------------- discogs
+
+const slim = (r) => ({
+  id: r.id,
+  title: r.title,
+  year: r.year,
+  country: r.country,
+  format: (r.format || []).slice(0, 3).join(", "),
+  label: (r.label || []).slice(0, 2).join(", "),
+  catno: r.catno,
+  thumb: r.thumb || r.cover_image || "",
+  cover: r.cover_image || "",
+});
+
+// The pictures of a release (front, back, label shots), for zooming. Only Discogs' own image hosts are passed on.
+const cleanImages = (list) => {
+  const out = [];
+  for (const i of Array.isArray(list) ? list : []) {
+    const u = str(i && (i.uri || i.uri150));
+    if (/^https:\/\/[a-z0-9.-]*\.discogs\.com\//i.test(u)) out.push({ u, t: str(i.type).slice(0, 12) });
+    if (out.length >= 8) break;
+  }
+  return out;
+};
+
+async function searchRaw(params) {
+  const q = new URLSearchParams({ ...params, type: "release", per_page: "8" });
+  const { status, data } = await httpJson("https://api.discogs.com/database/search?" + q, {
+    headers: discogsHeaders(),
+  });
+  if (status !== 200) throw new ApiError(`Discogs search failed (${status}): ${data.message || ""}`);
+  return data.results || [];
+}
+
+async function discogsSearch(f) {
+  const artist = str(f.artist);
+  const title = str(f.title);
+  const catno = str(f.catno);
+
+  // A barcode is the most exact way in. Try the barcode search, then the general search as a fallback. A failure here never stops the rest.
+  const typed = str(f.barcode).replace(/\D/g, "");
+  const code = cleanBarcode(f.barcode);
+  let bcRows = [];
+  if (code) {
+    const variants = barcodeVariants(code);
+    const quiet = (p) => searchRaw(p).catch(() => []);
+    bcRows = (await Promise.all(variants.map((v) => quiet({ barcode: v })))).flat();
+    if (!bcRows.length) bcRows = (await Promise.all(variants.map((v) => quiet({ q: v })))).flat();
+  }
+
+  const jobs = [];
+  if (catno) jobs.push(searchRaw({ catno }));
+  if (artist || title) {
+    const p = {};
+    if (artist) p.artist = artist;
+    if (title) p.release_title = title;
+    jobs.push(searchRaw(p));
+  }
+  const groups = await Promise.all(jobs);
+
+  const seen = new Set();
+  const results = [];
+  const add = (rows, bc) => {
+    for (const r of rows) {
+      if (!seen.has(r.id)) {
+        seen.add(r.id);
+        results.push(bc ? { ...slim(r), bc: true } : slim(r));
+      }
+    }
+  };
+  add(bcRows, true);
+  groups.forEach((g) => add(g, false));
+  if (!results.length && (artist || title)) add(await searchRaw({ q: `${artist} ${title}`.trim() }), false);
+  const hits = results.filter((r) => r.bc).length;
+  const barcode = code ? { code, hits } : null;
+  const note = !code && typed.length >= 6 ? "That barcode does not check out (a digit may be wrong), so it was not used." : "";
+  return { results: results.slice(0, 12), barcode, note };
+}
+
+async function discogsDetail(rid) {
+  const cur = env("CURRENCY", "GBP");
+  const [relRes, psRes] = await Promise.all([
+    httpJson(`https://api.discogs.com/releases/${rid}?curr_abbr=${cur}`, { headers: discogsHeaders() }),
+    // Price suggestions need seller settings on the Discogs account. Fail quietly.
+    httpJson(`https://api.discogs.com/marketplace/price_suggestions/${rid}`, { headers: discogsHeaders() }).catch(
+      () => ({ status: 0, data: {} })
+    ),
+  ]);
+  if (relRes.status !== 200)
+    throw new ApiError(`Discogs release lookup failed (${relRes.status}): ${relRes.data.message || ""}`);
+  const rel = relRes.data;
+
+  const formats = [];
+  for (const f of rel.formats || []) {
+    formats.push(f.name || "");
+    for (const d of f.descriptions || []) formats.push(d);
+  }
+  const labels = rel.labels || [];
+  const community = rel.community || {};
+
+  const out = {
+    id: rid,
+    url: rel.uri || "",
+    artist: (rel.artists || []).map((a) => cleanName(a.name)).join(", "),
+    title: rel.title || "",
+    year: rel.year || "",
+    country: rel.country || "",
+    label: labels.slice(0, 2).map((l) => cleanName(l.name)).join(", "),
+    catno: labels.slice(0, 2).map((l) => l.catno).filter(Boolean).join(", "),
+    format: formats.filter(Boolean).join(", "),
+    lowest_price: rel.lowest_price ?? null,
+    num_for_sale: rel.num_for_sale ?? null,
+    have: community.have ?? null,
+    want: community.want ?? null,
+    currency: cur,
+    suggested_vgplus: null,
+    thumb: rel.thumb || "",
+    images: cleanImages(rel.images),
+    genres: Array.isArray(rel.genres) ? rel.genres : [],
+    styles: Array.isArray(rel.styles) ? rel.styles : [],
+    videos: (Array.isArray(rel.videos) ? rel.videos : [])
+      .filter((v) => v && /^https?:\/\//i.test(String(v.uri || "")))
+      .slice(0, 8)
+      .map((v) => ({ uri: String(v.uri), title: String(v.title || "").slice(0, 120), duration: Number(v.duration) || 0 })),
+  };
+
+  if (psRes.status === 200 && psRes.data && typeof psRes.data === "object") {
+    for (const [key, val] of Object.entries(psRes.data)) {
+      if (key.includes("(VG+)") && val && typeof val.value === "number") {
+        out.suggested_vgplus = Math.round(val.value * 100) / 100;
+        out.suggested_currency = val.currency || cur;
+      }
+    }
+  }
+  return out;
+}
+
+let usernameCache = null;
+async function discogsUsername() {
+  if (!usernameCache) {
+    const { status, data } = await httpJson("https://api.discogs.com/oauth/identity", { headers: discogsHeaders() });
+    if (status !== 200) throw new ApiError(`Could not confirm your Discogs username (${status}).`);
+    usernameCache = data.username;
+  }
+  return usernameCache;
+}
+
+// Discogs keeps a condition and a notes field on each copy in your collection. These write to them.
+let fieldsCache = null;
+async function collectionFields() {
+  if (fieldsCache && Date.now() - fieldsCache.at < 3600000) return fieldsCache.list;
+  const user = await discogsUsername();
+  const { status, data } = await httpJson(`https://api.discogs.com/users/${user}/collection/fields`, { headers: discogsHeaders() });
+  if (status !== 200) throw new ApiError(`Could not read your Discogs collection fields (${status}).`);
+  fieldsCache = { at: Date.now(), list: data.fields || [] };
+  return fieldsCache.list;
+}
+
+// Our grades are shorter than Discogs's. Find the exact option Discogs offers for the same grade.
+function conditionOption(field, condition) {
+  if (!field || !Array.isArray(field.options)) return "";
+  if (condition === "Generic" || condition === "No cover") {
+    return field.options.find((o) => o.toLowerCase() === condition.toLowerCase()) || "";
+  }
+  const mapped = DISCOGS_CONDITION[condition];
+  if (!mapped) return "";
+  if (field.options.includes(mapped)) return mapped;
+  const abbr = (mapped.match(/\(([^)]*)\)/) || [])[1];
+  return abbr ? field.options.find((o) => o.includes("(" + abbr + ")")) || "" : "";
+}
+
+async function setInstanceFields(rid, iid, condition, sleeve, notes) {
+  const user = await discogsUsername();
+  const fields = await collectionFields();
+  const media = fields.find((f) => f.name === "Media Condition");
+  const sleeveField = fields.find((f) => f.name === "Sleeve Condition");
+  const notesField = fields.find((f) => f.name === "Notes");
+  const jobs = [];
+  const opt = conditionOption(media, condition);
+  const sopt = conditionOption(sleeveField, sleeve);
+  if (media && opt) jobs.push([media.id, opt]);
+  if (sleeveField && sopt) jobs.push([sleeveField.id, sopt]);
+  if (notesField && notes) jobs.push([notesField.id, notes]);
+  if (!jobs.length) return "none";
+  const done = await Promise.all(
+    jobs.map(([id, value]) =>
+      httpJson(`https://api.discogs.com/users/${user}/collection/folders/1/releases/${rid}/instances/${iid}/fields/${id}`, {
+        method: "POST", headers: discogsHeaders(true), body: { value },
+      }).then((r) => r.status === 200 || r.status === 204).catch(() => false)
+    )
+  );
+  const ok = done.filter(Boolean).length;
+  return ok === jobs.length ? "saved" : ok ? "partial" : "failed";
+}
+
+async function addToCollection(rid, extra = {}) {
+  const user = await discogsUsername();
+  const { status, data } = await httpJson(
+    `https://api.discogs.com/users/${user}/collection/folders/1/releases/${rid}`,
+    { method: "POST", headers: discogsHeaders(true), body: {} }
+  );
+  if (status !== 200 && status !== 201) return { status: `failed (${status})`, fields: "none" };
+  let fields = "none";
+  if ((extra.condition || extra.sleeve || extra.notes) && data && data.instance_id) {
+    try {
+      fields = await setInstanceFields(rid, data.instance_id, extra.condition, extra.sleeve, extra.notes);
+    } catch {
+      fields = "failed";
+    }
+  }
+  return { status: "added", fields };
+}
+
+// How many copies of a release are already in the Discogs collection (null if Discogs would not say)
+async function collectionCopies(rid) {
+  const user = await discogsUsername();
+  const { status, data } = await httpJson(`https://api.discogs.com/users/${user}/collection/releases/${rid}`, {
+    headers: discogsHeaders(),
+  });
+  if (status === 200) {
+    const n = data.pagination && typeof data.pagination.items === "number" ? data.pagination.items : (data.releases || []).length;
+    return n;
+  }
+  if (status === 404) return 0;
+  return null;
+}
+
+// Remove one copy from the Discogs collection. The folder is looked up from Discogs itself.
+async function removeCopy(rid, iid) {
+  if (!rid) throw new ApiError("Refresh the collection first, then try again.", 400);
+  const user = await discogsUsername();
+  const found = await httpJson(`https://api.discogs.com/users/${user}/collection/releases/${rid}`, {
+    headers: discogsHeaders(),
+  });
+  if (found.status !== 200) throw new ApiError(`Discogs could not find that release in your collection (${found.status}).`, 404);
+  const list = found.data.releases || [];
+  let inst;
+  if (iid) inst = list.find((x) => String(x.instance_id) === String(iid));
+  else if (list.length === 1) inst = list[0];
+  else throw new ApiError("Refresh the collection first, then try again.", 400);
+  if (!inst) throw new ApiError("That copy is no longer in your collection. Refresh the collection and try again.", 404);
+  const del = await httpJson(
+    `https://api.discogs.com/users/${user}/collection/folders/${inst.folder_id}/releases/${rid}/instances/${inst.instance_id}`,
+    { method: "DELETE", headers: discogsHeaders() }
+  );
+  if (del.status !== 204 && del.status !== 200) {
+    throw new ApiError(`Discogs would not remove it (${del.status}): ${del.data.message || ""}`);
+  }
+  return { removed: true };
+}
+
+// ---------------------------------------------------------------- the Sold folder on Discogs
+// A copy that sells is moved to a Sold folder instead of being removed, so it stays a record in your collection. A return moves it back.
+
+const readSoldFolder = async () => (await store().get("soldfolder", { type: "json" })) || null;
+const saveSoldFolder = (id) => store().setJSON("soldfolder", { id });
+
+// The Sold folder's number. Looked up from Discogs by name, made if it is not there, and remembered.
+async function soldFolderId(create, fresh) {
+  if (!fresh) { const c = await readSoldFolder(); if (c && c.id) return Number(c.id); }
+  const user = await discogsUsername();
+  const list = await httpJson(`https://api.discogs.com/users/${user}/collection/folders`, { headers: discogsHeaders() });
+  if (list.status !== 200) throw new ApiError(`Discogs would not list your folders (${list.status}).`);
+  const found = (list.data.folders || []).find((f) => str(f.name).toLowerCase() === "sold");
+  if (found) { await saveSoldFolder(found.id); return Number(found.id); }
+  if (!create) return 0;
+  const made = await httpJson(`https://api.discogs.com/users/${user}/collection/folders`, { method: "POST", headers: discogsHeaders(true), body: { name: "Sold" } });
+  if (made.status !== 200 && made.status !== 201) throw new ApiError(`Discogs would not make a Sold folder (${made.status}): ${(made.data && made.data.message) || ""}`);
+  await saveSoldFolder(made.data.id);
+  return Number(made.data.id);
+}
+
+// Move one copy to the Sold folder (to: "sold"), or to a folder by number. The copy's folder is looked up from Discogs itself.
+async function moveCopy(rid, iid, to) {
+  if (!rid) throw new ApiError("Refresh the collection first, then try again.", 400);
+  const user = await discogsUsername();
+  const found = await httpJson(`https://api.discogs.com/users/${user}/collection/releases/${rid}`, { headers: discogsHeaders() });
+  if (found.status !== 200) throw new ApiError(`Discogs could not find that release in your collection (${found.status}).`, 404);
+  const list = found.data.releases || [];
+  let inst;
+  if (iid) inst = list.find((x) => String(x.instance_id) === String(iid));
+  else if (list.length === 1) inst = list[0];
+  else throw new ApiError("Refresh the collection first, then try again.", 400);
+  if (!inst) throw new ApiError("That copy is no longer in your collection. Refresh the collection and try again.", 404);
+  const sold = to === "sold";
+  let folder = sold ? await soldFolderId(true) : Number(to) || 1;
+  const go = (f) => httpJson(`https://api.discogs.com/users/${user}/collection/folders/${inst.folder_id}/releases/${rid}/instances/${inst.instance_id}`, { method: "POST", headers: discogsHeaders(true), body: { folder_id: f } });
+  if (Number(inst.folder_id) === folder) return { ok: true, moved: false, folder, from: Number(inst.folder_id), soldFolder: sold ? folder : ((await readSoldFolder()) || {}).id || 0 };
+  let mv = await go(folder);
+  if (sold && (mv.status === 404 || mv.status === 400)) { folder = await soldFolderId(true, true); mv = await go(folder); }   // the remembered folder may have been deleted on Discogs
+  if (mv.status !== 204 && mv.status !== 200) throw new ApiError(`Discogs would not move it (${mv.status}): ${(mv.data && mv.data.message) || ""}`);
+  return { ok: true, moved: true, folder, from: Number(inst.folder_id), soldFolder: sold ? folder : ((await readSoldFolder()) || {}).id || 0 };
+}
+
+// ---------------------------------------------------------------- collection (read from Discogs)
+
+function collItem(r) {
+  const b = r.basic_information || {};
+  const lab = (b.labels || [])[0] || {};
+  const fmt = (b.formats || [])[0] || {};
+  return {
+    id: b.id || r.id,
+    iid: r.instance_id || 0,
+    a: (b.artists || []).map((x) => cleanName(x.name)).join(", "),
+    t: b.title || "",
+    y: b.year || "",
+    l: cleanName(lab.name || ""),
+    c: lab.catno || "",
+    f: [fmt.name, ...(fmt.descriptions || [])].filter(Boolean).join(", "),
+    th: b.thumb || "",
+    fo: r.folder_id || 0,
+    d: r.date_added || "",
+    g: Array.isArray(b.genres) ? b.genres : [],
+    s: Array.isArray(b.styles) ? b.styles : [],
+  };
+}
+
+async function collectionPage(page) {
+  const user = await discogsUsername();
+  const p = Math.max(1, parseInt(page, 10) || 1);
+  const { status, data } = await httpJson(
+    `https://api.discogs.com/users/${user}/collection/folders/0/releases?per_page=100&page=${p}&sort=added&sort_order=desc`,
+    { headers: discogsHeaders() }
+  );
+  if (status === 429) throw new ApiError("Discogs asked us to slow down.", 429);
+  if (status !== 200) throw new ApiError(`Discogs collection failed (${status}): ${data.message || ""}`);
+  const pg = data.pagination || {};
+  return {
+    page: pg.page || p,
+    pages: pg.pages || 1,
+    total: pg.items || 0,
+    items: (data.releases || []).map(collItem),
+  };
+}
+
+async function collectionValue() {
+  const user = await discogsUsername();
+  const { status, data } = await httpJson(`https://api.discogs.com/users/${user}/collection/value`, {
+    headers: discogsHeaders(),
+  });
+  if (status !== 200) throw new ApiError(`Discogs value lookup failed (${status}): ${data.message || ""}`);
+  return { minimum: data.minimum, median: data.median, maximum: data.maximum };
+}
+
+// ---------------------------------------------------------------- log (Netlify Blobs)
+
+// Strong consistency: every read sees the latest write. The default can serve a version up to a minute old,
+// which hides new entries and lets a quick second save overwrite the first.
+// Sold records stay in the log for the record, but drop out of counts, locations and duplicate checks.
+const isActive = (r) => r.status !== "sold";
+
+const store = () => getStore({ name: "recordscan", consistency: "strong" });
+
+// Saving without losing someone else's save. Every request reads the whole log and writes it back, so two saves at once used to overwrite each other.
+// Now a read remembers the version it saw, and the write only goes through if the log is still that version. If it is not, the whole request is run again
+// on the newer log (see the handler at the bottom). Anything already done on Discogs in that request is remembered with once(), so it is not done twice.
+class LogConflict extends Error {}
+const logCtx = new AsyncLocalStorage();
+const logTags = new WeakMap();   // the rows array -> the version it was read at
+
+async function once(key, fn) {
+  const c = logCtx.getStore();
+  if (!c) return fn();
+  if (!(key in c.memo)) c.memo[key] = await fn();
+  return c.memo[key];
+}
+
+async function readLog() {
+  const got = await store().getWithMetadata("log", { type: "json" });
+  const rows = got && Array.isArray(got.data) ? got.data : [];
+  const etag = got && got.etag ? got.etag : "";
+  logTags.set(rows, etag);
+  const c = logCtx.getStore();
+  if (c) c.etag = etag;
+  // Every copy needs its own key (release + logged_at). Old logs can hold two copies saved in the same minute: give the later ones their own second.
+  if (fixStamps(rows)) { try { await saveLog(rows); } catch (e) { if (!(e instanceof LogConflict)) throw e; } }
+  return rows;
+}
+
+async function saveLog(rows) {
+  const c = logCtx.getStore();
+  const etag = logTags.has(rows) ? logTags.get(rows) : c ? c.etag : undefined;
+  if (etag === undefined) { await store().setJSON("log", rows); return; }   // nothing was read first, so there is nothing to compare with
+  const res = await store().setJSON("log", rows, etag ? { onlyIfMatch: etag } : { onlyIfNew: true });
+  if (res && typeof res.modified === "boolean") {
+    if (!res.modified) throw new LogConflict("The log changed while saving.");
+    logTags.delete(rows);
+    if (c) c.etag = res.etag || undefined;
+    if (res.etag) logTags.set(rows, res.etag);
+  }
+}
+
+// Does this copy of @netlify/blobs honour conditional writes? Asked once. If not, saves still work but are not protected, and the page says so.
+let guardKnown = null;
+async function guardNote() {
+  if (guardKnown === null) {
+    try {
+      await store().setJSON("probe", { t: 1 }, { onlyIfNew: true });
+      const again = await store().setJSON("probe", { t: 1 }, { onlyIfNew: true });
+      guardKnown = !!(again && again.modified === false);
+    } catch { guardKnown = false; }
+  }
+  return guardKnown ? "" : " - save guard off";
+}
+
+// logged_at is how a copy is told apart, and it only has minutes. A second copy of the same release in the same minute gets the next free second.
+function uniqueStamp(rows, rid, stamp) {
+  const taken = new Set(rows.filter((r) => r.discogs_id === rid).map((r) => r.logged_at));
+  if (!taken.has(stamp)) return stamp;
+  for (let i = 0; i < 60; i++) {
+    const t = stamp.slice(0, 16) + ":" + String(i).padStart(2, "0");
+    if (!taken.has(t)) return t;
+  }
+  return stamp + "~" + randomBytes(2).toString("hex");
+}
+
+function fixStamps(rows) {
+  const seen = new Set();
+  let changed = false;
+  for (const r of rows) {
+    const k = r.discogs_id + "|" + r.logged_at;
+    if (r.discogs_id && seen.has(k)) {
+      r.logged_at = uniqueStamp(rows.filter((x) => x !== r), r.discogs_id, str(r.logged_at));
+      changed = true;
+    }
+    seen.add(r.discogs_id + "|" + r.logged_at);
+  }
+  return changed;
+}
+
+// Digital copy tracker. One status per release (not per copy), keyed by Discogs release id: { "123": { s: "have", r: "Beatport" } }.
+// No entry means No status.
+const DIG_STATUS = ["need", "have", "vinyl", "skip"];
+const DIG_SOURCE = ["Beatport", "Bandcamp", "Traxsource", "My rip", "Other"];
+const DIG_LABEL = { need: "Need", have: "Have", vinyl: "Vinyl only", skip: "Skip" };
+
+async function readDigital() {
+  const m = await store().get("digital", { type: "json" });
+  return m && typeof m === "object" && !Array.isArray(m) ? m : {};
+}
+
+async function setDigital(body) {
+  const ids = Array.isArray(body.ids) ? [...new Set(body.ids.map((x) => String(x)))].filter((x) => /^\d{1,12}$/.test(x)) : [];
+  if (!ids.length) throw new ApiError("No records chosen.", 400);
+  if (ids.length > 5000) throw new ApiError("That is too many records at once.", 400);
+  const status = str(body.status);
+  if (status && !DIG_STATUS.includes(status)) throw new ApiError("Unknown digital status.", 400);
+  const source = body.source === undefined || body.source === null ? undefined : str(body.source);
+  if (source && !DIG_SOURCE.includes(source)) throw new ApiError("Unknown source.", 400);
+  const map = await readDigital();
+  let changed = 0;
+  for (const id of ids) {
+    if (!status) {
+      if (map[id]) { delete map[id]; changed++; }
+      continue;
+    }
+    const cur = map[id] || {};
+    const next = { s: status };
+    if (status === "have") {
+      const src = source === undefined ? cur.r : source;
+      if (src) next.r = src;
+    }
+    if (cur.s !== next.s || cur.r !== next.r) { map[id] = next; changed++; }
+  }
+  await store().setJSON("digital", map);
+  return { ok: true, changed };
+}
+
+function ukStamp() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: false,
+  }).formatToParts(new Date());
+  const g = (t) => parts.find((p) => p.type === t).value;
+  return `${g("year")}-${g("month")}-${g("day")} ${g("hour")}:${g("minute")}`;
+}
+
+async function saveRow(p) {
+  const rel = p.release || {};
+  const rid = str(rel.id);
+  const blank = (v) => (v === null || v === undefined ? "" : v);
+
+  const row = {
+    logged_at: ukStamp(),
+    location: str(p.location),
+    artist: str(rel.artist),
+    title: str(rel.title),
+    label: str(rel.label),
+    catno: str(rel.catno),
+    year: blank(rel.year),
+    country: str(rel.country),
+    format: str(rel.format),
+    condition: str(p.condition),
+    sleeve_condition: SLEEVE_CONDITIONS.includes(str(p.sleeve_condition)) ? str(p.sleeve_condition) : "",
+    notes: str(p.notes),
+    ask_price: p.ask_price === undefined || p.ask_price === null || p.ask_price === "" ? "" : parsePrice(p.ask_price),
+    discogs_id: rid,
+    discogs_url: str(rel.url),
+    lowest_price: blank(rel.lowest_price),
+    num_for_sale: blank(rel.num_for_sale),
+    suggested_vgplus: blank(rel.suggested_vgplus),
+    have: blank(rel.have),
+    want: blank(rel.want),
+    currency: str(rel.currency),
+    in_discogs_collection: "",
+    status: "",
+    sold_at: "",
+    sold_order: "", sold_date: "", sold_price: "", sold_currency: "", sold_buyer: "", sold_fee: "", sold_track: "", sold_edited: "", sold_from: "", sold_folder: "", sold_history: "", returned_at: "", thumb: "",
+    priced_at: "",
+    genres: Array.isArray(rel.genres) ? rel.genres.join("; ") : str(rel.genres),
+    styles: Array.isArray(rel.styles) ? rel.styles.join("; ") : str(rel.styles),
+  };
+
+  row.priced_at = row.logged_at;
+
+  const rows = await readLog();
+  if (rid && !p.allow_duplicate) {
+    const existing = rows.filter((r) => r.discogs_id === rid && isActive(r));
+    if (existing.length) {
+      const where = [...new Set(existing.map((r) => r.location).filter(Boolean))].join(", ");
+      throw new ApiError(
+        `Already logged${where ? " at " + where : ""}. Tap "Log another copy" if you really have a second one.`,
+        409
+      );
+    }
+  }
+
+  let fieldsState = "none";
+  if (rid && p.add_to_discogs) {
+    try {
+      const have = p.allow_duplicate ? 0 : await once("have", () => collectionCopies(rid));
+      if (have > 0) {
+        row.in_discogs_collection = "already there";
+      } else {
+        const added = await once("add", () => addToCollection(rid, { condition: str(p.condition), sleeve: str(p.sleeve_condition), notes: commentsOf(p.notes) }));
+        row.in_discogs_collection = added.status;
+        fieldsState = added.fields;
+      }
+    } catch (e) {
+      row.in_discogs_collection = `failed (${e.message})`;
+    }
+  }
+
+  row.logged_at = uniqueStamp(rows, rid, row.logged_at);
+  row.priced_at = row.priced_at || row.logged_at;
+  rows.push(row);
+  await saveLog(rows);
+  const copies = rid ? rows.filter((r) => r.discogs_id === rid && isActive(r)).length : 0;
+  return { saved: true, total: rows.filter(isActive).length, copies, collection: row.in_discogs_collection, fields: fieldsState, id: rid, at: row.logged_at };
+}
+
+async function removeLogRow(id, at) {
+  const rows = await readLog();
+  const i = rows.findIndex((r) => r.discogs_id === String(id) && isActive(r) && (!at || r.logged_at === at));
+  if (i === -1) throw new ApiError("That log entry was not found.", 404);
+  rows.splice(i, 1);
+  await saveLog(rows);
+  return { removed: true, total: rows.filter(isActive).length };
+}
+
+// ---------------------------------------------------------------- locations: rename one, or take it off its records
+
+const tidyLoc = (v) => str(v).replace(/\s+/g, " ").trim();
+
+// A location is only the name written on records, so renaming it rewrites that name on every record that has it, sold ones too (where it lived).
+// If another spelling already exists the two would become one place, which is a merge and has to be asked for.
+async function renameLocation(from, to, merge) {
+  const a = tidyLoc(from), b = tidyLoc(to);
+  if (!a) throw new ApiError("Choose a location to rename.", 400);
+  if (!b) throw new ApiError("Type the new name.", 400);
+  if (b.length > 80) throw new ApiError("That is too long. Keep it under 80 characters.", 400);
+  if (a === b) throw new ApiError("That is already its name.", 400);
+  const rows = await readLog();
+  const mine = rows.filter((r) => str(r.location) === a);
+  if (!mine.length) throw new ApiError("No record has that location.", 404);
+  const clash = rows.filter((r) => isActive(r) && str(r.location) !== a && str(r.location).toLowerCase() === b.toLowerCase());
+  if (clash.length && !merge) {
+    throw new ApiError(`${str(clash[0].location)} already exists, with ${clash.length} ${clash.length === 1 ? "record" : "records"}. Renaming would merge the two.`, 409);
+  }
+  const target = clash.length ? str(clash[0].location) : b;   // the spelling that already exists wins, so a place is never written two ways
+  for (const r of mine) r.location = target;
+  for (const r of rows) if (str(r.sold_from) === a) r.sold_from = target;
+  await saveLog(rows);
+  return { renamed: mine.length, to: target, merged: clash.length > 0 };
+}
+
+// Deleting a location deletes no record: the records you still own just have no location. Sold records keep where they lived.
+async function deleteLocation(name) {
+  const a = tidyLoc(name);
+  if (!a) throw new ApiError("Choose a location to delete.", 400);
+  const rows = await readLog();
+  let cleared = 0;
+  for (const r of rows) if (isActive(r) && str(r.location) === a) { r.location = ""; cleared++; }
+  if (cleared) await saveLog(rows);
+  return { cleared };
+}
+
+// ---------------------------------------------------------------- postal tracking
+
+const s10Shape = (n) => /^[A-Z]{2}\d{9}[A-Z]{2}$/.test(n);
+// As printed, tidied: upper case, no spaces, dashes kept (one at a time, none at the ends). A Royal Mail style number is kept without any separators.
+export function cleanTracking(v) {
+  const t = str(v).toUpperCase().replace(/[^A-Z0-9-]/g, "").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  const bare = t.replace(/-/g, "");
+  return s10Shape(bare) ? bare : t;
+}
+const trackLength = (n) => n.replace(/-/g, "").length;
+
+// UPU S10: two letters, eight digits, a check digit, two letters for the country. Royal Mail tracked items use it, so a digit read wrongly
+// from a photo is caught. The check digit is 11 minus the weighted sum of the eight digits, taken mod 11 (10 becomes 0, 11 becomes 5).
+export function s10Ok(n) {
+  const m = /^[A-Z]{2}(\d{8})(\d)[A-Z]{2}$/.exec(n);
+  if (!m) return false;
+  const w = [8, 6, 4, 2, 3, 5, 9, 7];
+  const sum = m[1].split("").reduce((t, d, i) => t + Number(d) * w[i], 0);
+  let c = 11 - (sum % 11);
+  if (c === 10) c = 0;
+  else if (c === 11) c = 5;
+  return c === Number(m[2]);
+}
+
+// valid is true or false for an S10 number, and null for any other kind, which cannot be checked
+export function trackingInfo(raw) {
+  const number = cleanTracking(raw);
+  const s10 = s10Shape(number);
+  return { number, s10, valid: s10 ? s10Ok(number) : null, carrier: s10 && number.endsWith("GB") ? "Royal Mail" : "", length: trackLength(number) };
+}
+
+// Keeps a tracking number with an order, and with the records of that order that are already marked sold. Nothing is sent to Discogs.
+async function setTracking(oid, number, force) {
+  const doc = await readSales();
+  const o = doc.orders[str(oid)];
+  if (!o) throw new ApiError("That order was not found.", 404);
+  if (!str(number).trim()) {
+    delete o.trk;
+    delete o.trk_at;
+  } else {
+    const t = trackingInfo(number);
+    if (t.length < 8 || t.length > 30) throw new ApiError("A tracking number is 8 to 30 letters and digits.", 400);
+    if (t.s10 && !t.valid && !force) throw new ApiError("That does not check out, so a digit may be wrong. Check it against the label.", 400);
+    o.trk = t.number;
+    o.trk_at = ukStamp();
+  }
+  await saveSales(doc);
+  const rows = await readLog();
+  let updated = 0;
+  for (const r of rows) if (r.sold_order === str(oid)) { r.sold_track = o.trk || ""; updated++; }
+  if (updated) await saveLog(rows);
+  return { ok: true, order: { id: str(oid), trk: o.trk || "", trk_at: o.trk_at || "", ...trackingInfo(o.trk || "") }, updated };
+}
+
+// The label is not assumed to be Royal Mail. The tracking number is the one beside the word Tracking, or under the barcode, copied as printed.
+const TRACK_PROMPT =
+  "This is a photo of a postage label. Find its tracking number and reply with JSON only, no other text: " +
+  '{"tracking": ""}. The tracking number is the one printed beside the word Tracking (or Track), or in text under the barcode. ' +
+  "On the labels this is used on it is 16 letters and digits in groups separated by dashes. Copy it exactly as printed, keeping the dashes, with no spaces. " +
+  "Ignore every other number on the label: order numbers, customer references, postcodes, phone numbers, weights and dates. " +
+  "Read every character. If any character is unclear, or there is no tracking number, return an empty string. Never guess a character.";
+
+async function readTracking(image) {
+  if (!image) throw new ApiError("No photo received.", 400);
+  const { status, data } = await httpJson("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: {
+      model: env("CLAUDE_MODEL", "claude-sonnet-5-5"),
+      max_tokens: 300,
+      messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } }, { type: "text", text: TRACK_PROMPT }] }],
+    },
+  });
+  if (status !== 200) {
+    const msg = (data.error && data.error.message) || data.message || "Unknown error";
+    throw new ApiError(`Claude could not read the photo (${status}): ${msg}`);
+  }
+  const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+  let raw = "";
+  try { raw = str(JSON.parse(text.replace(/^```(?:json)?|```$/g, "").trim()).tracking); }
+  catch { const m = /"tracking"\s*:\s*"([^"]*)"/.exec(text); raw = m ? m[1] : ""; }
+  const t = trackingInfo(raw);
+  return {
+    ...t,
+    note: !t.number ? "No tracking number could be read. Retake it closer, or type it."
+      : t.s10 && !t.valid ? "A number was read, but it does not check out, so a character may be wrong. Check it against the label."
+      : !t.s10 ? `Read ${t.length} characters. Check them against the label.` : "",
+  };
+}
+
+// ---------------------------------------------------------------- prices and selling
+
+const planOf = (notes) => {
+  for (const t of str(notes).split(";")) {
+    const x = t.trim();
+    if (PLANS.includes(x)) return x;
+  }
+  return "";
+};
+const commentsOf = (notes) =>
+  str(notes).split(";").map((x) => x.trim()).filter(Boolean).filter((x) => !PLANS.includes(x)).join("; ");
+const priceOf = (r) => {
+  const v = Number(r.ask_price) || Number(r.suggested_vgplus) || Number(r.lowest_price) || 0;
+  return v ? v.toFixed(2) : "";
+};
+
+// The grades Discogs accepts in an inventory upload. Anything else is left blank for you to fill in.
+const DISCOGS_CONDITION = {
+  "Mint (M)": "Mint (M)",
+  "Near Mint (NM)": "Near Mint (NM or M-)",
+  "Very Good Plus (VG+)": "Very Good Plus (VG+)",
+  "Very Good (VG)": "Very Good (VG)",
+  "Good Plus (G+)": "Good Plus (G+)",
+  "Good (G)": "Good (G)",
+};
+
+function csvOf(columns, rows, bom = true) {
+  const esc = (v) => {
+    const t = v === null || v === undefined ? "" : String(v);
+    return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  // The byte order mark helps spreadsheets read accents, but the Discogs upload file goes without it so its first heading reads cleanly
+  return (bom ? "\uFEFF" : "") + [columns.join(","), ...rows.map((r) => columns.map((c) => esc(r[c])).join(","))].join("\r\n") + "\r\n";
+}
+
+async function sellCsv(plan) {
+  if (plan !== "List singly" && plan !== "Bulk lot") throw new ApiError("Choose List singly or Bulk lot.", 400);
+  const rows = (await readLog())
+    .filter((r) => isActive(r) && planOf(r.notes) === plan)
+    .sort((a, b) => Number(priceOf(b) || 0) - Number(priceOf(a) || 0));
+  if (plan === "List singly") {
+    const columns = ["release_id", "price", "media_condition", "sleeve_condition", "comments", "accept_offer", "location", "external_id", "weight", "format_quantity"];
+    const data = rows.filter((r) => r.discogs_id).map((r) => ({
+      release_id: r.discogs_id,
+      price: priceOf(r),
+      media_condition: DISCOGS_CONDITION[r.condition] || "",
+      sleeve_condition: DISCOGS_SLEEVE[r.sleeve_condition] || "",
+      comments: commentsOf(r.notes),
+      accept_offer: "", location: r.location, external_id: "", weight: "", format_quantity: "",
+    }));
+    return { csv: csvOf(columns, data, false), filename: "discogs-listings.csv" };
+  }
+  const columns = ["artist", "title", "label", "catno", "format", "genres", "styles", "condition", "sleeve_condition", "location", "estimate", "discogs_url"];
+  const data = rows.map((r) => ({
+    artist: r.artist, title: r.title, label: r.label, catno: r.catno, format: r.format, genres: r.genres, styles: r.styles, condition: r.condition, sleeve_condition: r.sleeve_condition,
+    location: r.location, estimate: priceOf(r), discogs_url: r.discogs_url,
+  }));
+  return { csv: csvOf(columns, data), filename: "bulk-lot.csv" };
+}
+
+// Refresh the price snapshot on every active log row for up to four releases.
+// Discogs allows about 60 calls a minute, so the page feeds these through slowly.
+async function refreshPrices(ids) {
+  const list = [...new Set((ids || []).map(String))].filter(Boolean).slice(0, 4);
+  if (!list.length) throw new ApiError("Nothing to refresh.", 400);
+  const cur = env("CURRENCY", "GBP");
+  const results = [];
+  let limited = false;
+  for (const rid of list) {
+    const [st, ps] = await Promise.all([
+      httpJson(`https://api.discogs.com/marketplace/stats/${rid}?curr_abbr=${cur}`, { headers: discogsHeaders() }).catch(() => ({ status: 0, data: {} })),
+      httpJson(`https://api.discogs.com/marketplace/price_suggestions/${rid}`, { headers: discogsHeaders() }).catch(() => ({ status: 0, data: {} })),
+    ]);
+    if (st.status === 429 || ps.status === 429) { limited = true; break; }
+    const out = { id: rid, ok: st.status === 200 };
+    if (out.ok) {
+      const lp = st.data.lowest_price;
+      out.lowest = lp && typeof lp === "object" ? lp.value : (typeof lp === "number" ? lp : "");
+      out.num = st.data.num_for_sale ?? 0;
+      out.suggested = null;
+      if (ps.status === 200 && ps.data && typeof ps.data === "object") {
+        for (const [key, val] of Object.entries(ps.data)) {
+          if (key.includes("(VG+)") && val && typeof val.value === "number") out.suggested = Math.round(val.value * 100) / 100;
+        }
+      }
+    }
+    results.push(out);
+  }
+  const at = ukStamp();
+  if (results.some((r) => r.ok)) {
+    const rows = await readLog();
+    for (const r of results.filter((x) => x.ok)) {
+      for (const row of rows) {
+        if (row.discogs_id === r.id && isActive(row)) {
+          row.lowest_price = r.lowest;
+          row.num_for_sale = r.num;
+          if (r.suggested !== null) row.suggested_vgplus = r.suggested;
+          row.currency = cur;
+          row.priced_at = at;
+        }
+      }
+    }
+    await saveLog(rows);
+  }
+  return { results, limited, at };
+}
+
+// Collection-wide prices: the Discogs suggested prices for each release, kept apart from the log.
+// { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
+// Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
+// Shown at the foot of the app so you can see which deploy is live. Change it with each release.
+const SERVER_BUILD = "6 Dec 2026, build 74";
+
+const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
+async function readPrices() {
+  const m = await store().get("prices", { type: "json" });
+  return m && typeof m === "object" && !Array.isArray(m) ? m : {};
+}
+
+// Prices up to six releases, one Discogs call each. Discogs allows about 60 calls a minute, so the page feeds these through
+// one batch at a time. If Discogs says slow down, the rest are left for the page to send again.
+async function collectPrices(ids) {
+  const list = [...new Set((ids || []).map(String))].filter((x) => /^\d{1,12}$/.test(x)).slice(0, 6);
+  if (!list.length) throw new ApiError("Nothing to price.", 400);
+  const pace = Number(env("PRICE_PACE_MS", "1100"));
+  const cur = env("CURRENCY", "GBP");
+  const results = [];
+  let limited = false;
+  for (const rid of list) {
+    const ps = await httpJson(`https://api.discogs.com/marketplace/price_suggestions/${rid}`, { headers: discogsHeaders() }).catch(() => ({ status: 0, data: {} }));
+    if (ps.status === 429) { limited = true; break; }
+    const g = PRICE_GRADES.map(() => 0);
+    if (ps.status === 200 && ps.data && typeof ps.data === "object") {
+      for (const [key, val] of Object.entries(ps.data)) {
+        const i = PRICE_GRADES.findIndex((t) => key.includes(t));
+        if (i !== -1 && val && typeof val.value === "number") g[i] = Math.round(val.value * 100) / 100;
+      }
+    }
+    // Discogs has no suggestion for some releases. Fall back to the lowest listing, so they are not left blank.
+    let l = 0;
+    if (!g.some((v) => v > 0)) {
+      if (pace > 0) await new Promise((r) => setTimeout(r, pace));
+      const st = await httpJson(`https://api.discogs.com/marketplace/stats/${rid}?curr_abbr=${cur}`, { headers: discogsHeaders() }).catch(() => ({ status: 0, data: {} }));
+      if (st.status === 429) { limited = true; break; }
+      const lp = st.data && st.data.lowest_price;
+      const lv = lp && typeof lp === "object" ? Number(lp.value) : Number(lp);
+      if (st.status === 200 && lv > 0) l = Math.round(lv * 100) / 100;
+    }
+    results.push({ id: rid, s: g[2], g, l });
+    if (pace > 0) await new Promise((r) => setTimeout(r, pace));
+  }
+  const at = Date.now();
+  if (results.length) {
+    const map = await readPrices();
+    for (const r of results) map[r.id] = { s: r.s, g: r.g, l: r.l, t: at };
+    await store().setJSON("prices", map);
+  }
+  return { results, limited, at };
+}
+
+// Fill in genres and styles on log rows that do not have them yet. Never overwrites what is there.
+async function saveTags(tags) {
+  if (!tags || typeof tags !== "object") throw new ApiError("Nothing to save.", 400);
+  const ids = Object.keys(tags).slice(0, 5000);
+  if (!ids.length) return { updated: 0 };
+  const rows = await readLog();
+  let updated = 0;
+  for (const row of rows) {
+    const t = ids.includes(row.discogs_id) ? tags[row.discogs_id] : null;
+    if (!t || str(row.genres) || str(row.styles)) continue;
+    const g = (Array.isArray(t.g) ? t.g : []).map(str).filter(Boolean).join("; ");
+    const st = (Array.isArray(t.s) ? t.s : []).map(str).filter(Boolean).join("; ");
+    if (g || st) { row.genres = g; row.styles = st; updated++; }
+  }
+  if (updated) await saveLog(rows);
+  return { updated };
+}
+
+// Write the condition and notes in the log onto the matching copies in the Discogs collection.
+// It overwrites what is there, because the caller chose these records. Empty values are never cleared.
+async function pushToDiscogs(items) {
+  const list = (Array.isArray(items) ? items : []).slice(0, 3);
+  if (!list.length) throw new ApiError("Nothing to update.", 400);
+  const user = await discogsUsername();
+  const fields = await collectionFields();
+  const media = fields.find((f) => f.name === "Media Condition");
+  const sleeveField = fields.find((f) => f.name === "Sleeve Condition");
+  const notesField = fields.find((f) => f.name === "Notes");
+  const rows = await readLog();
+  const results = [];
+  let calls = 1, limited = false;
+
+  for (let i = 0; i < list.length && !limited; i++) {
+    const it = list[i] || {};
+    const rid = str(it.id);
+    const row = rows.find((r) => r.discogs_id === rid && r.logged_at === str(it.at) && isActive(r));
+    if (!row) { results.push({ i, id: rid, status: "no log entry" }); continue; }
+    const jobs = [];
+    const cond = conditionOption(media, row.condition);
+    const notes = commentsOf(row.notes);
+    const scond = conditionOption(sleeveField, row.sleeve_condition);
+    if (media && cond) jobs.push([media.id, cond]);
+    if (sleeveField && scond) jobs.push([sleeveField.id, scond]);
+    if (notesField && notes) jobs.push([notesField.id, notes]);
+    if (!jobs.length) { results.push({ i, id: rid, status: "nothing to write" }); continue; }
+
+    let iid = it.iid ? String(it.iid) : "";
+    let fid = it.fid ? String(it.fid) : "";
+    if (!iid || !fid) {
+      const found = await httpJson(`https://api.discogs.com/users/${user}/collection/releases/${rid}`, { headers: discogsHeaders() });
+      calls++;
+      if (found.status === 429) { limited = true; break; }
+      const copies = found.data.releases || [];
+      const inst = iid ? copies.find((x) => String(x.instance_id) === iid) : copies.length === 1 ? copies[0] : null;
+      if (!inst) { results.push({ i, id: rid, status: "copy not found" }); continue; }
+      iid = String(inst.instance_id);
+      fid = String(inst.folder_id);
+    }
+    const done = await Promise.all(jobs.map(([fieldId, value]) =>
+      httpJson(`https://api.discogs.com/users/${user}/collection/folders/${fid}/releases/${rid}/instances/${iid}/fields/${fieldId}`, {
+        method: "POST", headers: discogsHeaders(true), body: { value },
+      }).catch(() => ({ status: 0 }))
+    ));
+    calls += jobs.length;
+    if (done.some((d) => d.status === 429)) { limited = true; break; }
+    const ok = done.filter((d) => d.status === 200 || d.status === 204).length;
+    results.push({ i, id: rid, status: ok === jobs.length ? "saved" : ok ? "partial" : "failed" });
+  }
+  return { results, calls, limited };
+}
+
+// Which sale does a sold record belong to? The oldest order that has this release, was placed after the record was logged
+// (and not after it was marked sold), and still has an item of that release no other sold record has claimed.
+// An order the caller names is tried first. Returns the order and the item, or null.
+export function claimSale(rows, orders, row, prefer) {
+  const rel = String(row.discogs_id || "");
+  if (!rel) return null;
+  const from = String(row.logged_at || "").slice(0, 10);
+  const to = String(row.sold_at || "9999").slice(0, 10);
+  const list = orders
+    .filter((o) => isLive(o) && String(o.n).slice(0, 10) >= from && String(o.n).slice(0, 10) <= to)
+    .sort((a, b) => (a.id === prefer ? -1 : b.id === prefer ? 1 : String(a.n).localeCompare(String(b.n))));
+  for (const o of list) {
+    const items = Array.isArray(o.it) && o.it.length ? o.it.filter((i) => i.r === rel) : (o.rel || []).filter((r) => r === rel).map((r) => ({ r }));
+    // Claimed by another sold copy, or by a copy that was sold on this order and then returned (kept in its history, this record's own included)
+    const claimed = rows.filter((x) => x !== row && x.sold_order === o.id && x.discogs_id === rel).length +
+      rows.reduce((t, x) => t + (x.discogs_id === rel ? parseHistory(x.sold_history).filter((h) => h && h.order === o.id).length : 0), 0);
+    if (items.length > claimed) return { order: o, item: items[claimed] };
+  }
+  return null;
+}
+
+// The fee Discogs charged for the order, shared out by price. Blank when it is not known.
+function feeShare(o, item) {
+  const total = (o.it || []).reduce((t, i) => t + (Number(i.p) || 0), 0);
+  return o.fee && item.p && total > 0 ? ((o.fee * item.p) / total).toFixed(2) : "";
+}
+
+export function applySale(row, claim) {
+  const { order: o, item } = claim;
+  row.sold_order = o.id;
+  row.sold_date = String(o.n).slice(0, 10);
+  row.sold_price = item.p ? Number(item.p).toFixed(2) : "";
+  row.sold_currency = o.c || "";
+  row.sold_buyer = o.b || "";
+  row.sold_fee = feeShare(o, item);
+  row.sold_track = o.trk || "";
+}
+
+const ordersOf = (doc) => Object.entries(doc.orders).map(([id, o]) => ({ id, ...o }));
+
+// A record that sells goes to this location. Where it lived is kept in sold_from.
+const SOLD_LOC = "Sold";
+
+// Only a Discogs picture is kept, so the Collection list can still show the cover of a record that has gone
+const safeThumb = (v) => (/^https:\/\/[a-z0-9.-]+\.discogs\.com\//i.test(str(v)) && str(v).length <= 400 ? str(v) : "");
+
+async function markSold(id, at, order, thumb, folder) {
+  const rows = await readLog();
+  const row = rows.find((r) => r.discogs_id === String(id) && isActive(r) && (!at || r.logged_at === at));
+  if (!row) throw new ApiError("That log entry was not found.", 404);
+  row.status = "sold";
+  row.sold_at = ukStamp();
+  row.sold_from = str(row.location);
+  row.sold_folder = str(folder).replace(/[^0-9]/g, "");
+  row.location = SOLD_LOC;
+  if (safeThumb(thumb)) row.thumb = safeThumb(thumb);
+  const claim = claimSale(rows, ordersOf(await readSales()), row, str(order));
+  if (claim) applySale(row, claim);
+  await saveLog(rows);
+  return { sold: true, total: rows.filter(isActive).length, sale: claim ? { order: claim.order.id, price: row.sold_price, date: row.sold_date } : null };
+}
+
+// Records marked sold before sales were recorded, or with no matching order at the time: try again now
+async function backfillSold() {
+  const rows = await readLog();
+  const orders = ordersOf(await readSales());
+  let filled = 0;
+  for (const row of rows) {
+    if (row.status !== "sold" || row.sold_order) continue;
+    const claim = claimSale(rows, orders, row, "");
+    if (claim) { applySale(row, claim); filled++; }
+  }
+  if (filled) await saveLog(rows);
+  return { filled, remaining: rows.filter((r) => r.status === "sold" && !r.sold_order).length };
+}
+
+// Several sold records at once: move them to a location, set or clear their sale price, or delete them. Records are named by release and by when they
+// were logged, because one release can be sold more than once. The grade and notes are never touched.
+async function bulkSold(body) {
+  const list = (Array.isArray(body.items) ? body.items : []).slice(0, 600);
+  if (!list.length) throw new ApiError("Nothing selected.", 400);
+  const rows = await readLog();
+  const sel = [...new Set(list.map((it) => rows.find((r) => r.status === "sold" && r.discogs_id === str(it && it.id) && r.logged_at === str(it && it.at))).filter(Boolean))];
+  if (!sel.length) throw new ApiError("Those sold records were not found.", 404);
+  if (body.delete) {
+    const gone = new Set(sel);
+    await saveLog(rows.filter((r) => !gone.has(r)));
+    return { deleted: sel.length };
+  }
+  const loc = body.location === undefined ? "" : tidyLoc(body.location);
+  const rawPrice = body.price === undefined ? "" : str(body.price).trim();
+  const clear = !!body.clearPrice;
+  if (!loc && !rawPrice && !clear) throw new ApiError("Choose a location or a price.", 400);
+  if (rawPrice && clear) throw new ApiError("Choose one: set a price, or clear it.", 400);
+  if (loc.length > 80) throw new ApiError("That is too long. Keep it under 80 characters.", 400);
+  if (rawPrice && !/\d/.test(rawPrice)) throw new ApiError("Enter a price like 12.50.", 400);
+  const price = rawPrice ? parsePrice(rawPrice) : "";
+  const stamp = ukStamp();
+  for (const r of sel) {
+    if (loc) r.location = loc;
+    if (rawPrice) { r.sold_price = price; if (price && !r.sold_currency) r.sold_currency = str(r.currency) || "GBP"; }
+    if (clear) r.sold_price = "";
+    r.sold_edited = stamp;
+  }
+  await saveLog(rows);
+  const orders = (await readSales()).orders;
+  return { ok: true, count: sel.length, rows: sel.map((r) => soldRow(r, orders)) };
+}
+
+const parseHistory = (v) => { try { const a = JSON.parse(str(v) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+
+// A sold record that comes back. It is in stock again, in the place it lived, and the sale is kept on it as history. The Discogs copy is moved back
+// by the caller first. A record whose copy had been removed from Discogs (sold before the Sold folder) is added back to the collection here.
+async function returnSold(id, at, add) {
+  const rows = await readLog();
+  const row = rows.find((r) => r.status === "sold" && r.discogs_id === str(id) && (!at || r.logged_at === at));
+  if (!row) throw new ApiError("That sold record was not found.", 404);
+  if (add) {
+    const added = await once("readd", () => addToCollection(str(id)));
+    if (/^failed/.test(added.status)) throw new ApiError(`Discogs would not add it back to your collection (${added.status.replace(/^failed \(|\)$/g, "")}).`);
+  }
+  const stamp = ukStamp();
+  const hist = parseHistory(row.sold_history);
+  hist.push({ at: row.sold_at, order: row.sold_order, date: row.sold_date, price: row.sold_price, currency: row.sold_currency, buyer: row.sold_buyer, fee: row.sold_fee, track: row.sold_track, from: row.sold_from, returned: stamp });
+  row.sold_history = JSON.stringify(hist.slice(-10));
+  row.location = str(row.sold_from);
+  for (const k of ["sold_at", "sold_order", "sold_date", "sold_price", "sold_currency", "sold_buyer", "sold_fee", "sold_track", "sold_edited", "sold_from", "sold_folder"]) row[k] = "";
+  row.status = "";
+  row.returned_at = stamp;
+  await saveLog(rows);
+  return { ok: true, location: row.location, history: hist.length, returned: stamp };
+}
+
+// Deleting a sold record from the log, for good. Only a sold entry can be deleted this way, never one you still own.
+async function deleteSold(id, at) {
+  const rows = await readLog();
+  const i = rows.findIndex((r) => r.status === "sold" && r.discogs_id === String(id) && (!at || r.logged_at === at));
+  if (i === -1) throw new ApiError("That sold record was not found.", 404);
+  rows.splice(i, 1);
+  await saveLog(rows);
+  return { deleted: true, sold: rows.filter((r) => r.status === "sold").length };
+}
+
+// One sold record as the page sees it: what it was, where it lived, how it was graded, and the sale
+function soldRow(r, orders) {
+  const o = r.sold_order && orders[r.sold_order] ? orders[r.sold_order] : null;
+  return {
+    id: r.discogs_id, at: r.logged_at, artist: r.artist, title: r.title, location: r.location, condition: r.condition, sleeve: r.sleeve_condition || "", notes: r.notes || "",
+    label: r.label || "", catno: r.catno || "", year: r.year || "", format: r.format || "", genres: r.genres || "", styles: r.styles || "", thumb: r.thumb || "",
+    marked: r.sold_at, order: r.sold_order || "", date: r.sold_date || "", price: r.sold_price || "", currency: r.sold_currency || r.currency || "GBP",
+    buyer: r.sold_buyer || "", fee: r.sold_fee || "", track: r.sold_track || "", edited: r.sold_edited || "", from: r.sold_from || "", folderFrom: r.sold_folder || "", history: parseHistory(r.sold_history),
+    ost: o ? o.st : "", stage: o ? stageOf(o.st) : "",
+  };
+}
+
+// Everything marked as sold, newest sale first
+async function soldView() {
+  const rows = (await readLog()).filter((r) => r.status === "sold");
+  const orders = (await readSales()).orders;
+  const out = rows
+    .map((r) => soldRow(r, orders))
+    .sort((a, b) => String(b.date || b.marked).localeCompare(String(a.date || a.marked)));
+  return { rows: out, missing: out.filter((r) => !r.order).length, folder: ((await readSoldFolder()) || {}).id || 0 };
+}
+
+// Changing what a sold record sold for, or where it lived. The grade and notes are not touched: they stay as they were at the sale, in case of a dispute.
+// A price from Discogs is replaced, so the time of the change is kept.
+async function editSold(body) {
+  const id = str(body.id), at = str(body.at);
+  const rows = await readLog();
+  const row = rows.find((r) => r.status === "sold" && r.discogs_id === id && (!at || r.logged_at === at));
+  if (!row) throw new ApiError("That sold record was not found.", 404);
+  if (body.price === undefined && body.location === undefined) throw new ApiError("Nothing to change.", 400);
+  if (body.price !== undefined) {
+    // An empty box clears the price. Anything else has to contain a number, so a slip of the keyboard cannot wipe a sale price.
+    if (str(body.price).trim() && !/\d/.test(str(body.price))) throw new ApiError("Enter a price like 12.50.", 400);
+    row.sold_price = parsePrice(body.price);
+    if (row.sold_price && !row.sold_currency) row.sold_currency = str(row.currency) || "GBP";
+  }
+  if (body.location !== undefined) {
+    const loc = tidyLoc(body.location);
+    if (loc.length > 80) throw new ApiError("That is too long. Keep it under 80 characters.", 400);
+    row.location = loc;
+  }
+  row.sold_edited = ukStamp();
+  await saveLog(rows);
+  return { ok: true, row: soldRow(row, (await readSales()).orders) };
+}
+
+const PLANS = ["Keep", "List singly", "Bulk lot"];
+const VINYL_FLAGS = ["Visual marks to vinyl", "Warped", "Light surface noise", "Label damaged or written on"];
+const SLEEVE_FLAGS = ["Sticker to sleeve", "Generic or no sleeve", "Ringwear to sleeve", "Seam split", "Writing on sleeve", "Cut-out or punched corner", "Stain or water damage"];
+const CONDITIONS = ["Mint (M)", "Near Mint (NM)", "Very Good Plus (VG+)", "Very Good (VG)", "Good Plus (G+)", "Good (G)", "Fair or Poor"];
+const SLEEVE_CONDITIONS = [...CONDITIONS, "Generic", "No cover"];
+const DISCOGS_SLEEVE = { ...DISCOGS_CONDITION, Generic: "Generic", "No cover": "No Cover" };
+
+const parsePrice = (v) => {
+  const t = str(v).replace(",", ".").replace(/[^0-9.]/g, "");
+  if (t === "") return "";
+  const n = Number(t);
+  if (!isFinite(n) || n < 0 || n > 100000) throw new ApiError("Enter a price like 12.50.", 400);
+  return n ? n.toFixed(2) : "";
+};
+
+// Condition, flags, notes and asking price for one log entry. The plan is left as it is.
+async function updateDetails(id, at, condition, flags, text, ask, sleeve) {
+  const cond = str(condition);
+  if (cond && !CONDITIONS.includes(cond)) throw new ApiError("Choose a condition from the list.", 400);
+  const slv = str(sleeve);
+  if (slv && !SLEEVE_CONDITIONS.includes(slv)) throw new ApiError("Choose a sleeve condition from the list.", 400);
+  const allowed = new Set([...VINYL_FLAGS, ...SLEEVE_FLAGS]);
+  const fl = (Array.isArray(flags) ? flags : []).map(str).filter((f) => allowed.has(f));
+  const txt = str(text).replace(/;/g, ",").slice(0, 300);
+  const price = parsePrice(ask);
+  const rows = await readLog();
+  const row = rows.find((r) => r.discogs_id === String(id) && r.logged_at === at && isActive(r));
+  if (!row) throw new ApiError("That log entry was not found.", 404);
+  row.notes = [planOf(row.notes), ...fl, txt].filter(Boolean).join("; ");
+  row.condition = cond;
+  row.sleeve_condition = slv;
+  row.ask_price = price;
+  await saveLog(rows);
+  return { updated: true, notes: row.notes, condition: row.condition, sleeve: row.sleeve_condition, ask: row.ask_price };
+}
+
+// Set a location and/or plan on many records at once.
+// Records already in the log are updated. Records that are only in the Discogs collection are added to the log,
+// but only when a location is given, because a log entry needs somewhere to live.
+async function assignLog(items, location, plan, price) {
+  const list = (Array.isArray(items) ? items : []).slice(0, 600);
+  const loc = str(location);
+  const pl = str(plan);
+  if (!list.length) throw new ApiError("Nothing selected.", 400);
+  const pm = price && price.mode ? str(price.mode) : "";
+  if (pm && !["suggested", "lowest", "fixed", "clear"].includes(pm)) throw new ApiError("Choose a price option from the list.", 400);
+  const fixed = pm === "fixed" ? parsePrice(price.value) : "";
+  if (pm === "fixed" && !fixed) throw new ApiError("Enter a price like 12.50.", 400);
+  if (!loc && !pl && !pm) throw new ApiError("Choose a location, a plan or a price.", 400);
+  if (loc.length > 80) throw new ApiError("That location is too long.", 400);
+  if (pl && !PLANS.includes(pl)) throw new ApiError("Choose Keep, List singly or Bulk lot.", 400);
+
+  const rows = await readLog();
+  const stamp = ukStamp();
+  const swapPlan = (notes) =>
+    [pl, ...str(notes).split(";").map((x) => x.trim()).filter(Boolean).filter((x) => !PLANS.includes(x))].join("; ");
+  let created = 0, updated = 0, skipped = 0;
+
+  for (const it of list) {
+    const rid = str(it && it.id);
+    if (!rid) continue;
+    const mine = rows.filter((r) => r.discogs_id === rid && isActive(r));
+    if (mine.length) {
+      for (const row of mine) {
+        if (loc) row.location = loc;
+        if (pl) row.notes = swapPlan(row.notes);
+        if (pm === "clear") row.ask_price = "";
+        else if (pm === "fixed") row.ask_price = fixed;
+        else if (pm === "suggested" && Number(row.suggested_vgplus)) row.ask_price = Number(row.suggested_vgplus).toFixed(2);
+        else if (pm === "lowest" && Number(row.lowest_price)) row.ask_price = Number(row.lowest_price).toFixed(2);
+      }
+      updated++;
+    } else if (loc) {
+      const row = Object.fromEntries(CSV_FIELDS.map((k) => [k, ""]));
+      Object.assign(row, {
+        logged_at: uniqueStamp(rows, rid, stamp), location: loc, notes: pl || "Keep", ask_price: pm === "fixed" ? fixed : "",
+        artist: str(it.artist), title: str(it.title), label: str(it.label), catno: str(it.catno),
+        year: it.year === undefined || it.year === null ? "" : it.year, format: str(it.format),
+        discogs_id: rid, discogs_url: str(it.url), in_discogs_collection: "already there",
+        genres: str(it.genres), styles: str(it.styles),
+      });
+      rows.push(row);
+      created++;
+    } else {
+      skipped++;
+    }
+  }
+  if (created || updated) await saveLog(rows);
+  return { created, updated, skipped };
+}
+
+// The plan lives at the front of the notes ("Keep; Warped; ..."). Swap it, keep everything else.
+async function updatePlan(id, at, plan) {
+  if (!PLANS.includes(plan)) throw new ApiError("Choose Keep, List singly or Bulk lot.", 400);
+  const rows = await readLog();
+  const row = rows.find((r) => r.discogs_id === String(id) && r.logged_at === at && isActive(r));
+  if (!row) throw new ApiError("That log entry was not found.", 404);
+  const rest = str(row.notes).split(";").map((x) => x.trim()).filter(Boolean).filter((x) => !PLANS.includes(x));
+  row.notes = [plan, ...rest].join("; ");
+  await saveLog(rows);
+  return { updated: true, plan, notes: row.notes };
+}
+
+async function updateLogRow(id, at, location) {
+  const loc = str(location);
+  if (!loc) throw new ApiError("Enter a location.", 400);
+  if (loc.length > 80) throw new ApiError("That location is too long.", 400);
+  const rows = await readLog();
+  const row = rows.find((r) => r.discogs_id === String(id) && r.logged_at === at && isActive(r));
+  if (!row) throw new ApiError("That log entry was not found.", 404);
+  const known = new Set(rows.filter(isActive).map((r) => r.location).filter(Boolean));
+  if (!known.has(loc)) throw new ApiError("Choose one of your existing locations.", 400);
+  row.location = loc;
+  await saveLog(rows);
+  return { updated: true, location: loc };
+}
+
+async function undoLast() {
+  const rows = await readLog();
+  if (!rows.length) throw new ApiError("Nothing to undo.", 404);
+  const removed = rows.pop();
+  await saveLog(rows);
+  return { undone: `${removed.artist} - ${removed.title}`.trim(), total: rows.length };
+}
+
+function toCsv(rows, extra = []) {
+  const esc = (v) => {
+    const s = v === null || v === undefined ? "" : String(v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const fields = CSV_FIELDS.concat(extra);
+  const lines = [fields.join(",")];
+  for (const r of rows) lines.push(fields.map((k) => esc(r[k])).join(","));
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
+
+// Read a CSV back into rows of cells. Handles quotes, doubled quotes, commas and line breaks inside quotes.
+function parseCsv(text) {
+  const out = [];
+  let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); cell = ""; out.push(row); row = [];
+    } else cell += ch;
+  }
+  if (cell !== "" || row.length) { row.push(cell); out.push(row); }
+  return out;
+}
+
+// Put a backup (the records.csv the app exports) back. preview: only count. add: put back the records the log is missing, touching nothing else.
+// replace: make the log exactly the file, after keeping the current log aside under "log-before-restore".
+async function restoreLog(body) {
+  const text = str(body.csv).replace(/^\uFEFF/, "");
+  if (!text.trim()) throw new ApiError("That file is empty.", 400);
+  const table = parseCsv(text);
+  const head = (table.shift() || []).map((h) => h.trim());
+  if (!head.includes("logged_at") || !head.includes("discogs_id")) throw new ApiError("That does not look like a RecordScan backup. Use the file from Download backup.", 400);
+  const incoming = table
+    .filter((cells) => cells.some((c) => c !== ""))
+    .map((cells) => {
+      const o = Object.fromEntries(CSV_FIELDS.map((k) => [k, ""]));
+      head.forEach((h, i) => { if (CSV_FIELDS.includes(h)) o[h] = cells[i] === undefined ? "" : cells[i]; });
+      return o;
+    })
+    .filter((o) => o.logged_at);
+  if (!incoming.length) throw new ApiError("There are no records in that file.", 400);
+  const rows = await readLog();
+  const keyOf = (r) => str(r.discogs_id) + "|" + str(r.logged_at);
+  const have = new Set(rows.map(keyOf));
+  const inFile = new Set(incoming.map(keyOf));
+  const missing = incoming.filter((r) => !have.has(keyOf(r)));
+  const info = { file: incoming.length, have: rows.length, missing: missing.length, extra: rows.filter((r) => !inFile.has(keyOf(r))).length };
+  const mode = str(body.mode);
+  if (mode === "add") {
+    if (missing.length) { rows.push(...missing); await saveLog(rows); }
+    return { ...info, done: true, added: missing.length };
+  }
+  if (mode === "replace") {
+    await store().setJSON("log-before-restore", rows);
+    await saveLog(incoming);
+    return { ...info, done: true, replaced: incoming.length };
+  }
+  return info;
+}
+
+// ---------------------------------------------------------------- auth + routing
+
+// ---------------------------------------------------------------- sign-in: passphrase, passkeys, sessions
+// A passphrase (the ACCESS_PIN setting) gets you in, and can set up Face ID passkeys on a phone.
+// Either way you receive a signed session cookie that cannot be read by the page, expires, and can be revoked.
+
+const safeEq = (x, y) => {
+  const a = Buffer.from(String(x));
+  const b = Buffer.from(String(y));
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+const b64u = (buf) => Buffer.from(buf).toString("base64url");
+const unb64u = (v) => Buffer.from(String(v || ""), "base64url");
+const sha256 = (buf) => createHash("sha256").update(buf).digest();
+const SESSION_MS = 30 * 24 * 3600 * 1000;
+const LOCK_AFTER = 5;
+const LOCK_MS = 15 * 60 * 1000;
+
+// The signing secret, passkeys and wrong-guess counters live together in one private blob.
+async function authDoc() {
+  let doc = await store().get("auth", { type: "json" });
+  if (!doc || !doc.secret) {
+    doc = { secret: randomBytes(32).toString("hex"), epoch: 1, passkeys: [], fails: {}, used: [] };
+    await store().setJSON("auth", doc);
+    doc = (await store().get("auth", { type: "json" })) || doc;
+  }
+  doc.passkeys = doc.passkeys || [];
+  doc.fails = doc.fails || {};
+  doc.used = doc.used || [];
+  // Changing the passphrase in Netlify signs every phone out
+  const pm = mac(doc, "pin:" + env("ACCESS_PIN"));
+  if (doc.pinMac !== pm) {
+    if (doc.pinMac) doc.epoch = (doc.epoch || 1) + 1;
+    doc.pinMac = pm;
+    await saveAuth(doc);
+  }
+  return doc;
+}
+const saveAuth = (doc) => store().setJSON("auth", doc);
+
+const mac = (doc, data) => createHmac("sha256", doc.secret).update(data).digest("base64url");
+const signPayload = (doc, obj) => {
+  const p = b64u(JSON.stringify(obj));
+  return p + "." + mac(doc, p);
+};
+function readPayload(doc, token) {
+  const [p, m] = String(token || "").split(".");
+  if (!p || !m || !safeEq(m, mac(doc, p))) return null;
+  try {
+    const o = JSON.parse(unb64u(p).toString("utf8"));
+    return o && o.exp > Date.now() ? o : null;
+  } catch {
+    return null;
+  }
+}
+
+const sessionCookie = (doc) =>
+  `rs_session=${signPayload(doc, { k: "s", ep: doc.epoch, exp: Date.now() + SESSION_MS })}; Path=/; Max-Age=${SESSION_MS / 1000}; HttpOnly; Secure; SameSite=Lax`;
+const CLEAR_COOKIE = "rs_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
+
+function hasSession(req, doc) {
+  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)rs_session=([A-Za-z0-9_.-]+)/);
+  const o = m ? readPayload(doc, m[1]) : null;
+  return !!o && o.k === "s" && o.ep === doc.epoch;
+}
+
+const clientIp = (req) =>
+  req.headers.get("x-nf-client-connection-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+
+// Five wrong passphrases from one place locks that place out for 15 minutes, and every miss is slowed down.
+async function passphraseLogin(req, doc, body) {
+  const ip = clientIp(req);
+  const now = Date.now();
+  const f = doc.fails[ip];
+  if (f && f.until > now) {
+    throw new ApiError(`Too many wrong attempts. Try again in ${Math.ceil((f.until - now) / 60000)} minutes.`, 429);
+  }
+  if (safeEq(str(body.pin), env("ACCESS_PIN"))) {
+    if (f) {
+      delete doc.fails[ip];
+      await saveAuth(doc);
+    }
+    return;
+  }
+  const g = f && now - f.first < LOCK_MS ? f : { n: 0, first: now };
+  g.n++;
+  if (g.n >= LOCK_AFTER) g.until = now + LOCK_MS;
+  doc.fails[ip] = g;
+  for (const [k, v] of Object.entries(doc.fails)) if ((v.until || v.first) < now - 86400000) delete doc.fails[k];
+  await saveAuth(doc);
+  await new Promise((r) => setTimeout(r, 700));
+  throw new ApiError("That passphrase is not right.", 401);
+}
+
+// ---- passkeys (WebAuthn). Face ID or Touch ID signs a one-off challenge. No secret is ever shared.
+
+// Just enough CBOR to read what a passkey sends back
+function cbor(buf, start = 0) {
+  let o = start;
+  const read = () => {
+    const b = buf[o++];
+    const major = b >> 5, info = b & 31;
+    let n = info;
+    if (info === 24) n = buf[o++];
+    else if (info === 25) { n = buf.readUInt16BE(o); o += 2; }
+    else if (info === 26) { n = buf.readUInt32BE(o); o += 4; }
+    else if (info === 27) { n = Number(buf.readBigUInt64BE(o)); o += 8; }
+    else if (info > 27) throw new Error("Unsupported CBOR");
+    switch (major) {
+      case 0: return n;
+      case 1: return -1 - n;
+      case 2: { const v = buf.subarray(o, o + n); o += n; return v; }
+      case 3: { const v = buf.toString("utf8", o, o + n); o += n; return v; }
+      case 4: { const a = []; for (let i = 0; i < n; i++) a.push(read()); return a; }
+      case 5: { const m = new Map(); for (let i = 0; i < n; i++) { const k = read(); m.set(k, read()); } return m; }
+      case 7: return info === 20 ? false : info === 21 ? true : null;
+      default: throw new Error("Unsupported CBOR");
+    }
+  };
+  const value = read();
+  return { value, end: o };
+}
+
+function parseAuthData(ad) {
+  if (ad.length < 37) throw new ApiError("That passkey response was not readable.", 400);
+  const out = { rpIdHash: ad.subarray(0, 32), flags: ad[32], counter: ad.readUInt32BE(33) };
+  if (out.flags & 0x40) {
+    const len = ad.readUInt16BE(53);
+    out.credId = ad.subarray(55, 55 + len);
+    out.cose = cbor(ad, 55 + len).value;
+  }
+  return out;
+}
+
+function checkClientData(b64, type, challenge, origin) {
+  const raw = unb64u(b64);
+  let c;
+  try { c = JSON.parse(raw.toString("utf8")); } catch { throw new ApiError("That passkey response was not readable.", 400); }
+  if (c.type !== type || c.challenge !== challenge || c.origin !== origin) throw new ApiError("That sign-in did not check out.", 401);
+  return raw;
+}
+
+function challengeFrom(doc, token, kind) {
+  const o = readPayload(doc, token);
+  if (!o || o.k !== kind) throw new ApiError("That sign-in took too long. Try again.", 401);
+  if (doc.used.includes(o.c)) throw new ApiError("That sign-in was already used. Try again.", 401);
+  return o.c;
+}
+const markUsed = (doc, c) => { doc.used = [c, ...doc.used.filter((x) => x !== c)].slice(0, 60); };
+
+const ownerId = () => b64u(sha256("recordscan-owner").subarray(0, 16));
+
+function registerOptions(doc, rp) {
+  const c = b64u(randomBytes(32));
+  return {
+    token: signPayload(doc, { k: "reg", c, exp: Date.now() + 120000 }),
+    options: {
+      challenge: c,
+      rp: { name: "RecordScan", id: rp.id },
+      user: { id: ownerId(), name: "owner", displayName: "RecordScan" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      attestation: "none",
+      timeout: 60000,
+      excludeCredentials: doc.passkeys.map((k) => ({ type: "public-key", id: k.id })),
+    },
+  };
+}
+
+async function registerPasskey(doc, rp, body) {
+  const c = challengeFrom(doc, body.token, "reg");
+  checkClientData(body.clientDataJSON, "webauthn.create", c, rp.origin);
+  let att;
+  try { att = cbor(unb64u(body.attestationObject)).value; } catch { throw new ApiError("That passkey response was not readable.", 400); }
+  const ad = parseAuthData(att.get("authData"));
+  if (!safeEq(b64u(ad.rpIdHash), b64u(sha256(rp.id)))) throw new ApiError("That passkey is for a different site.", 401);
+  if (!(ad.flags & 0x01) || !(ad.flags & 0x04) || !(ad.flags & 0x40)) throw new ApiError("Face ID or a passcode is needed to set up a passkey.", 400);
+  const cose = ad.cose;
+  if (!(cose instanceof Map) || cose.get(1) !== 2 || cose.get(3) !== -7 || cose.get(-1) !== 1) {
+    throw new ApiError("This device uses a passkey type that is not supported.", 400);
+  }
+  const id = b64u(ad.credId);
+  if (id !== str(body.id)) throw new ApiError("That passkey did not match.", 400);
+  if (doc.passkeys.some((k) => k.id === id)) throw new ApiError("That passkey is already set up.", 409);
+  doc.passkeys.push({
+    id,
+    jwk: { kty: "EC", crv: "P-256", x: b64u(cose.get(-2)), y: b64u(cose.get(-3)) },
+    created: ukStamp(),
+    counter: ad.counter,
+    label: str(body.label).slice(0, 40) || "Passkey",
+  });
+  markUsed(doc, c);
+  await saveAuth(doc);
+  return { ok: true };
+}
+
+function loginOptions(doc, rp) {
+  if (!doc.passkeys.length) throw new ApiError("No Face ID unlock has been set up yet.", 400);
+  const c = b64u(randomBytes(32));
+  return {
+    token: signPayload(doc, { k: "login", c, exp: Date.now() + 120000 }),
+    options: {
+      challenge: c,
+      rpId: rp.id,
+      userVerification: "required",
+      timeout: 60000,
+      allowCredentials: doc.passkeys.map((k) => ({ type: "public-key", id: k.id })),
+    },
+  };
+}
+
+async function passkeyLogin(doc, rp, body) {
+  const c = challengeFrom(doc, body.token, "login");
+  const key = doc.passkeys.find((k) => k.id === str(body.id));
+  if (!key) throw new ApiError("That passkey is not recognised.", 401);
+  const raw = checkClientData(body.clientDataJSON, "webauthn.get", c, rp.origin);
+  const adBuf = unb64u(body.authenticatorData);
+  const ad = parseAuthData(adBuf);
+  if (!safeEq(b64u(ad.rpIdHash), b64u(sha256(rp.id)))) throw new ApiError("That passkey is for a different site.", 401);
+  if (!(ad.flags & 0x01) || !(ad.flags & 0x04)) throw new ApiError("Face ID or a passcode is needed.", 401);
+  let ok = false;
+  try {
+    ok = verifySignature("sha256", Buffer.concat([adBuf, sha256(raw)]), { key: createPublicKey({ key: key.jwk, format: "jwk" }), dsaEncoding: "der" }, unb64u(body.signature));
+  } catch { ok = false; }
+  if (!ok) throw new ApiError("That sign-in did not check out.", 401);
+  if (key.counter > 0 && ad.counter > 0 && ad.counter <= key.counter) throw new ApiError("That passkey looks copied, so it was refused.", 401);
+  key.counter = Math.max(key.counter || 0, ad.counter);
+  markUsed(doc, c);
+  await saveAuth(doc);
+}
+
+// ---------------------------------------------------------------- sales and phone alerts
+// Orders are read from Discogs, kept in their own blob, and counted as unseen until you open the Sales card.
+// An outside timer visits /api/cron/sales every few minutes, which runs this and sends a push for anything new.
+
+const MAX_ORDERS = 100;
+const MAX_SUBS = 10;
+
+async function readSales() {
+  const d = await store().get("sales", { type: "json" });
+  const doc = d && typeof d === "object" && !Array.isArray(d) ? d : {};
+  return { base: !!doc.base, at: Number(doc.at) || 0, cronAt: Number(doc.cronAt) || 0, orders: doc.orders && typeof doc.orders === "object" ? doc.orders : {} };
+}
+const saveSales = (doc) => store().setJSON("sales", doc);
+
+async function readPush() {
+  const d = await store().get("push", { type: "json" });
+  const doc = d && typeof d === "object" && !Array.isArray(d) ? d : {};
+  return { vapid: doc.vapid && doc.vapid.d ? doc.vapid : null, subs: Array.isArray(doc.subs) ? doc.subs : [] };
+}
+const savePush = (doc) => store().setJSON("push", doc);
+
+async function pushKeys() {
+  const doc = await readPush();
+  if (!doc.vapid) {
+    doc.vapid = makeVapidKeys();
+    await savePush(doc);
+  }
+  return doc.vapid;
+}
+
+// Where an order is up to, from Discogs' own status: sold (new, or waiting for payment), progress, shipped. x is an order that does not count:
+// cancelled in any of its spellings, refunded, or merged into another order (whose items would otherwise be counted twice).
+export function stageOf(st) {
+  const t = String(st || "").toLowerCase();
+  if (/^cancel|refund|merged/.test(t)) return "x";
+  if (/ship/.test(t)) return "shipped";
+  if (/progress/.test(t)) return "progress";
+  return "sold";
+}
+const isLive = (o) => stageOf(o.st) !== "x";
+const unseenCount = (doc) => Object.values(doc.orders).filter((o) => (isLive(o) && !o.seen && stageOf(o.st) !== "shipped") || o.act).length;
+
+// For each release that has sold since you logged it: how many copies are still in your log as active when Discogs says they have gone.
+// A copy marked as sold in the app, on or after the sale, is taken off that number. This is what turns the green marker on.
+export function owedFrom(orders, rows) {
+  const byRel = {};
+  for (const o of orders) {
+    if (!isLive(o)) continue;
+    for (const r of o.rel || []) (byRel[r] = byRel[r] || []).push(o);
+  }
+  const owed = {};
+  const soldInfo = {};
+  for (const [rel, list] of Object.entries(byRel)) {
+    const mine = rows.filter((x) => x.discogs_id === rel);
+    if (!mine.length) continue;
+    const firstLogged = mine.map((x) => String(x.logged_at)).sort()[0].slice(0, 10);
+    const eligible = list.filter((o) => String(o.n).slice(0, 10) >= firstLogged).sort((a, b) => String(a.n).localeCompare(String(b.n)));
+    if (!eligible.length) continue;
+    const firstSale = String(eligible[0].n).slice(0, 10);
+    // Copies already marked sold for these sales, and copies marked sold and then returned (kept in their history), so a return does not flag the sale again
+    const ids = new Set(eligible.map((o) => o.id));
+    const returned = mine.reduce((t, x) => t + parseHistory(x.sold_history).filter((h) => String(h.at || "").slice(0, 10) >= firstSale && (!h.order || ids.has(h.order))).length, 0);
+    const marked = mine.filter((x) => x.status === "sold" && String(x.sold_at || "").slice(0, 10) >= firstSale).length + returned;
+    const n = Math.min(Math.max(eligible.length - marked, 0), mine.filter(isActive).length);
+    if (n > 0) {
+      owed[rel] = n;
+      const last = eligible[eligible.length - 1];
+      soldInfo[rel] = { n: last.n, b: last.b, o: last.id, st: last.st, stage: stageOf(last.st) };
+    }
+  }
+  return { owed, soldInfo };
+}
+
+function salesView(doc, rows) {
+  const all = Object.entries(doc.orders).map(([id, o]) => ({ id, ...o }));
+  const orders = all.sort((a, b) => String(b.n).localeCompare(String(a.n))).slice(0, 30);
+  return { orders, unseen: unseenCount(doc), at: doc.at, base: doc.base, cron: !!env("CRON_KEY"), cronAt: doc.cronAt, ...(rows ? owedFrom(all, rows) : { owed: {}, soldInfo: {} }) };
+}
+
+function normaliseOrder(o) {
+  const items = Array.isArray(o.items) ? o.items : [];
+  const first = items[0] && items[0].release ? items[0].release : {};
+  return {
+    id: str(o.id),
+    st: str(o.status),
+    n: str(o.created),
+    d: (str(first.description) || "A record").slice(0, 120),
+    more: Math.max(items.length - 1, 0),
+    rel: items.map((i) => i && i.release && i.release.id).filter(Boolean).map(String).slice(0, 40),
+    // every record in the order, with its name, so the alert and the Sales card can list them all
+    it: items.slice(0, 40).map((i) => ({ r: str(i && i.release && i.release.id), d: (str(i && i.release && i.release.description) || "A record").slice(0, 90), p: Number(i && i.price && i.price.value) || 0 })),
+    fee: Number(o.fee && o.fee.value) || 0,
+    ship: Number(o.shipping && o.shipping.value) || 0,
+    v: Number(o.total && o.total.value) || 0,
+    c: str(o.total && o.total.currency) || "GBP",
+    b: str(o.buyer && o.buyer.username).slice(0, 60),
+    la: str(o.last_activity),
+  };
+}
+
+// Buyer messages. Discogs keeps the thread; the app reads it and replies through the same address.
+function normaliseMessages(data, buyer) {
+  const list = Array.isArray(data && data.messages) ? data.messages : [];
+  return list
+    .map((m) => {
+      const from = str(m && m.from && m.from.username);
+      return {
+        at: str(m && m.timestamp),
+        m: str(m && m.message).slice(0, 2000),
+        me: !!from && from.toLowerCase() !== str(buyer).toLowerCase(),
+        sys: str(m && m.type) !== "message",
+      };
+    })
+    .filter((m) => m.m)
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
+
+async function orderMessages(oid, text) {
+  const id = str(oid);
+  const doc = await readSales();
+  const o = doc.orders[id];
+  if (!o) throw new ApiError("That order was not found.", 404);
+  const url = "https://api.discogs.com/marketplace/orders/" + encodeURIComponent(id) + "/messages";
+  if (text !== undefined) {
+    const msg = str(text).trim();
+    if (!msg) throw new ApiError("Write a message first.", 400);
+    if (msg.length > 2000) throw new ApiError("That message is too long. Keep it under 2000 characters.", 400);
+    const sent = await httpJson(url, { method: "POST", headers: discogsHeaders(true), body: { message: msg } });
+    if (sent.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
+    if (sent.status < 200 || sent.status >= 300) throw new ApiError("Discogs did not take the message (" + sent.status + ").", 502);
+  }
+  const res = await httpJson(url + "?per_page=50", { headers: discogsHeaders() });
+  if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
+  if (res.status !== 200) throw new ApiError("Discogs did not send the messages (" + res.status + ").", 502);
+  // Looking at the thread, or writing in it, settles the new-activity marker. Our own message moves the order's activity time, so note the new one.
+  try {
+    const det = await httpJson("https://api.discogs.com/marketplace/orders/" + encodeURIComponent(id), { headers: discogsHeaders() });
+    if (det.status === 200 && det.data && det.data.last_activity) o.la = str(det.data.last_activity);
+  } catch {}
+  delete o.act;
+  await saveSales(doc);
+  return { ok: true, order: id, messages: normaliseMessages(res.data, o.b) };
+}
+
+async function fetchOrders() {
+  const res = await httpJson("https://api.discogs.com/marketplace/orders?sort=created&sort_order=desc&per_page=25", { headers: discogsHeaders() });
+  if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
+  if (res.status === 401 || res.status === 403) throw new ApiError("Discogs would not list your orders. Check DISCOGS_TOKEN belongs to your seller account.", 502);
+  if (res.status !== 200) throw new ApiError("Discogs did not send your orders (" + res.status + ").", 502);
+  return (Array.isArray(res.data && res.data.orders) ? res.data.orders : []).map(normaliseOrder).filter((o) => o.id);
+}
+
+const money = (v, c) => (c === "GBP" ? "£" : c + " ") + Number(v).toFixed(2);
+
+async function pushToPhones(message, opts) {
+  const mine = str(opts && opts.mine);
+  const doc = await readPush();
+  if (!doc.subs.length) return { sent: 0, removed: 0, results: [], registered: 0, meFound: mine ? false : null };
+  const keys = await pushKeys();
+  const subject = vapidSubject(env("VAPID_SUBJECT"), env("URL"));
+  let sent = 0;
+  const dead = new Set();
+  const results = [];
+  await Promise.all(
+    doc.subs.map(async (sub) => {
+      let host = "";
+      try { host = new URL(sub.endpoint).hostname; } catch { host = "unknown"; }
+      try {
+        const { status, reason } = await sendPush(sub, message, keys, subject, { ttl: opts && opts.ttl });
+        results.push({ host, status, reason, label: sub.label || "", me: !!mine && sub.endpoint === mine });
+        if (status >= 200 && status < 300) sent++;
+        else {
+          console.log("Push refused:", host, status, reason);
+          if (status === 404 || status === 410) dead.add(sub.endpoint);
+        }
+      } catch (e) {
+        // one phone failing must not stop the others
+        console.log("Push failed:", host, e && e.message);
+        results.push({ host, status: 0, reason: String((e && e.message) || "").slice(0, 160), label: sub.label || "", me: !!mine && sub.endpoint === mine });
+      }
+    }),
+  );
+  if (dead.size) {
+    const latest = await readPush();
+    latest.subs = latest.subs.filter((x) => !dead.has(x.endpoint));
+    await savePush(latest);
+  }
+  // me: whether the phone asking is one of the registered ones (a phone that is not will never get an alert)
+  return { sent, removed: dead.size, results, registered: doc.subs.length, meFound: !mine ? null : doc.subs.some((x) => x.endpoint === mine) };
+}
+
+// The names of the records in an order, one per line, as many as fit, then how many more
+function itemLines(o, max) {
+  const names = Array.isArray(o.it) && o.it.length ? o.it.map((i) => i.d) : [o.d].concat(Array(o.more || 0).fill(null)).filter((x, i) => i === 0 || x !== null);
+  const total = Array.isArray(o.it) && o.it.length ? o.it.length : 1 + (o.more || 0);
+  const shown = (Array.isArray(o.it) && o.it.length ? names : [o.d]).slice(0, max).map((d) => (d.length > 60 ? d.slice(0, 57) + "..." : d));
+  const rest = total - shown.length;
+  return rest > 0 ? shown.concat("+ " + rest + " more") : shown;
+}
+
+function saleMessage(fresh, unseen) {
+  if (fresh.length === 1) {
+    const o = fresh[0];
+    const count = 1 + (o.more || 0);
+    if (count === 1) return { title: "Sold: " + o.d, body: money(o.v, o.c) + (o.b ? " to " + o.b : ""), tag: "sale", url: "/#sell", count: unseen };
+    return {
+      title: count + " records sold" + (o.b ? " to " + o.b : ""),
+      body: itemLines(o, 5).concat(money(o.v, o.c) + " in all").join("\n"),
+      tag: "sale", url: "/#sell", count: unseen,
+    };
+  }
+  const total = fresh.reduce((t, o) => t + o.v, 0);
+  const records = fresh.reduce((t, o) => t + 1 + (o.more || 0), 0);
+  const lines = fresh.slice(0, 4).map((o) => (o.b || "A buyer") + ": " + (o.more ? 1 + o.more + " records" : o.d.length > 40 ? o.d.slice(0, 37) + "..." : o.d) + ", " + money(o.v, o.c));
+  if (fresh.length > 4) lines.push("+ " + (fresh.length - 4) + " more orders");
+  lines.push(money(total, fresh[0].c) + " in all");
+  return { title: fresh.length + " orders, " + records + " records sold", body: lines.join("\n"), tag: "sale", url: "/#sell", count: unseen };
+}
+
+// push: true from the schedule (phone is told), false from the page (you are already looking at it).
+// The first ever check only notes what is there, so old orders do not set off a flood.
+export async function runSalesCheck({ push = true } = {}) {
+  const doc = await readSales();
+  const got = await fetchOrders();
+  const baseline = !doc.base;
+  const fresh = [];
+  const msgFresh = [];
+  for (const o of got) {
+    const known = doc.orders[o.id];
+    if (known) {
+      // The order's activity time moved with nothing else new: the buyer has probably written. Orders that are over are left alone.
+      if (o.la && known.la !== undefined && known.la !== o.la && known.st === o.st) { known.act = true; if (push) msgFresh.push({ id: o.id, b: known.b || o.b }); }
+      if (o.la) known.la = o.la;
+      known.st = o.st;
+      if (!Array.isArray(known.it) || known.it.length < o.it.length || known.it.some((i) => i.p === undefined)) known.it = o.it;
+      if (known.fee === undefined) { known.fee = o.fee; known.ship = o.ship; }
+      if (!Array.isArray(known.rel) || known.rel.length < o.rel.length) known.rel = o.rel;
+      known.more = o.more;
+      continue;
+    }
+    const over = !isLive(o);   // cancelled or refunded before we saw it: keep it quietly so its messages can still be read
+    // pend: the page saw this order first (no push goes out from the page), so the next push-enabled check owes the phone an alert
+    const entry = { la: o.la, st: o.st, n: o.n, d: o.d, more: o.more, rel: o.rel, it: o.it, fee: o.fee, ship: o.ship, v: o.v, c: o.c, b: o.b, seen: baseline || over, notified: baseline || !push || over };
+    if (!baseline && !push && !over) entry.pend = true;
+    doc.orders[o.id] = entry;
+    if (!baseline && push && !over) fresh.push(entry);
+  }
+  if (push) {
+    for (const e of Object.values(doc.orders)) {
+      if (!e.pend) continue;
+      delete e.pend;
+      if (isLive(e) && !fresh.includes(e)) fresh.push(e);
+    }
+  }
+  const keep = Object.entries(doc.orders).sort((a, b) => String(b[1].n).localeCompare(String(a[1].n))).slice(0, MAX_ORDERS);
+  doc.orders = Object.fromEntries(keep);
+  doc.base = true;
+  doc.at = Date.now();
+  await saveSales(doc);
+  let sent = 0;
+  if (fresh.length) sent = (await pushToPhones(saleMessage(fresh, unseenCount(doc)))).sent;
+  for (const f of msgFresh.slice(0, 3)) {
+    let body = "Open the order to read it.";
+    try {
+      const r = await httpJson("https://api.discogs.com/marketplace/orders/" + encodeURIComponent(f.id) + "/messages?per_page=50", { headers: discogsHeaders() });
+      const last = normaliseMessages(r.data, f.b).filter((m) => !m.sys && !m.me).pop();
+      if (last) body = last.m.length > 120 ? last.m.slice(0, 117) + "..." : last.m;
+    } catch {}
+    sent += (await pushToPhones({ title: "Message from " + (f.b || "a buyer"), body, tag: "msg", url: "/#sell", count: unseenCount(doc) })).sent;
+  }
+  return { fresh: fresh.length, sent, ...salesView(doc, await readLog()) };
+}
+
+async function markSalesSeen() {
+  const doc = await readSales();
+  for (const o of Object.values(doc.orders)) o.seen = true;
+  await saveSales(doc);
+  return salesView(doc, await readLog());
+}
+
+async function addSubscription(sub) {
+  if (!validSubscription(sub)) throw new ApiError("That phone address was not accepted.", 400);
+  const doc = await readPush();
+  doc.subs = doc.subs.filter((x) => x.endpoint !== sub.endpoint);
+  // A short name for the device, so a test can say which one it reached
+  const label = str(sub.label).replace(/[^\w .+-]/g, "").trim().slice(0, 24);
+  doc.subs.unshift({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, label, at: Date.now() });
+  doc.subs = doc.subs.slice(0, MAX_SUBS);
+  await savePush(doc);
+  return { ok: true, count: doc.subs.length };
+}
+
+async function removeSubscription(endpoint) {
+  const doc = await readPush();
+  doc.subs = doc.subs.filter((x) => x.endpoint !== str(endpoint));
+  await savePush(doc);
+  return { ok: true, count: doc.subs.length };
+}
+
+// Devices registered before names existed, and never seen since. Every device that opens the app puts its name back, so a live one is not lost.
+async function pruneSubscriptions(keep) {
+  const doc = await readPush();
+  const before = doc.subs.length;
+  doc.subs = doc.subs.filter((x) => x.label || x.endpoint === str(keep));
+  await savePush(doc);
+  return { ok: true, removed: before - doc.subs.length, count: doc.subs.length };
+}
+
+// The ten-minute timer. A free outside service visits /api/cron/sales?key=... (or sends the key in an x-cron-key header).
+// It works on a drag-and-drop deploy, which cannot run Netlify scheduled functions. Off unless CRON_KEY is set.
+async function cronSales(req, url) {
+  const want = env("CRON_KEY");
+  if (!want) return reply({ error: "Not found" }, 404);
+  const got = req.headers.get("x-cron-key") || url.searchParams.get("key") || "";
+  if (!timingSafeEqual(sha256(Buffer.from(got)), sha256(Buffer.from(want)))) {
+    await new Promise((r) => setTimeout(r, 500));
+    return reply({ error: "Not allowed" }, 401);
+  }
+  const doc = await readSales();
+  // Never more than one Discogs check a minute, even if the key leaks
+  if (Date.now() - doc.cronAt < 60000) return reply({ ok: true, skipped: true });
+  doc.cronAt = Date.now();
+  await saveSales(doc);
+  const out = await runSalesCheck({ push: true });
+  return reply({ ok: true, fresh: out.fresh, sent: out.sent, unseen: out.unseen });
+}
+
+// ---------------------------------------------------------------- your Discogs listings
+// A cached copy of what you have for sale, so a record can be matched to its listing. Changing a price is guarded:
+// the live listing is read first, only the price is changed, and the result is read back to prove Discogs took it.
+
+const normaliseListing = (l) => ({
+  id: str(l.id),
+  rel: str(l.release && l.release.id),
+  v: Number(l.price && l.price.value) || 0,
+  c: str(l.price && l.price.currency) || "GBP",
+  cond: str(l.condition),
+  sl: str(l.sleeve_condition),
+  st: str(l.status),
+  at: str(l.posted),
+  d: str(l.release && l.release.description).slice(0, 100),
+  ext: str(l.external_id).slice(0, 60),
+});
+
+async function readListings() {
+  const d = await store().get("listings", { type: "json" });
+  return d && typeof d === "object" && !Array.isArray(d) ? { at: Number(d.at) || 0, items: d.items && typeof d.items === "object" ? d.items : {} } : { at: 0, items: {} };
+}
+
+function listingsView(doc) {
+  return { at: doc.at, count: Object.keys(doc.items).length, items: Object.values(doc.items) };
+}
+
+// One page of your inventory per call. The page runs For Sale and then Draft, and the new copy replaces the old only after the last page.
+// first: start a fresh copy. last: this is the final status in the run.
+async function syncListingsPage(page, statusIn, firstIn, lastIn) {
+  const n = Math.max(1, Math.min(Number(page) || 1, 200));
+  const status = statusIn === "Draft" ? "Draft" : "For Sale";
+  const first = firstIn !== undefined ? !!firstIn : status === "For Sale" && n === 1;
+  const last = lastIn !== undefined ? !!lastIn : true;
+  const user = await discogsUsername();
+  const res = await httpJson(`https://api.discogs.com/users/${user}/inventory?status=${encodeURIComponent(status)}&per_page=100&page=${n}&sort=listed&sort_order=desc`, { headers: discogsHeaders() });
+  if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
+  if (res.status === 401 || res.status === 403) throw new ApiError("Discogs would not list your inventory. Check DISCOGS_TOKEN belongs to your seller account.", 502);
+  const prior = first ? {} : ((await store().get("listings_build", { type: "json" })) || {});
+  if (res.status === 404) {
+    if (last) return { page: n, pages: 1, got: 0, done: true, ...(await finishListings(prior)) };
+    await store().setJSON("listings_build", prior);
+    return { page: n, pages: 1, got: 0, done: false };
+  }
+  if (res.status !== 200) throw new ApiError("Discogs did not send your listings (" + res.status + ").", 502);
+  const pages = Math.max(Number(res.data && res.data.pagination && res.data.pagination.pages) || 1, 1);
+  const got = (Array.isArray(res.data && res.data.listings) ? res.data.listings : []).map(normaliseListing).filter((l) => l.id);
+  const items = { ...prior };
+  for (const l of got) items[l.id] = l;
+  if (n >= pages && last) return { page: n, pages, got: got.length, done: true, ...(await finishListings(items)) };
+  await store().setJSON("listings_build", items);
+  return { page: n, pages, got: got.length, done: false };
+}
+
+async function finishListings(items) {
+  const old = (await readListings()).items;
+  for (const id of Object.keys(items)) {
+    if (!items[id].ext && old[id] && old[id].ext) items[id].ext = old[id].ext;
+  }
+  await store().setJSON("listings", { at: Date.now(), items });
+  await store().setJSON("listings_build", {});
+  return { count: Object.keys(items).length };
+}
+
+async function getListing(id) {
+  const res = await httpJson(`https://api.discogs.com/marketplace/listings/${id}`, { headers: discogsHeaders() });
+  if (res.status === 404) throw new ApiError("Discogs could not find that listing. It may have sold. Sync your listings.", 404);
+  if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
+  if (res.status === 401 || res.status === 403) throw new ApiError("Discogs would not let this token read that listing.", 502);
+  if (res.status !== 200 || !res.data || !res.data.price) throw new ApiError("Discogs did not send the listing (" + res.status + ").", 502);
+  return res.data;
+}
+
+const LISTING_GRADES = ["Mint (M)", "Near Mint (NM or M-)", "Very Good Plus (VG+)", "Very Good (VG)", "Good Plus (G+)", "Good (G)", "Fair (F)", "Poor (P)"];
+const SLEEVE_GRADES = [...LISTING_GRADES, "Generic", "Not Graded", "No Cover"];
+
+// Changes the price and/or grading of one live listing. Everything else goes back exactly as it is now, and the
+// result is read back from Discogs. Success is only reported if Discogs shows what was asked for.
+async function updateListing(idIn, change, relIn) {
+  const id = str(idIn);
+  if (!/^\d{1,12}$/.test(id)) throw new ApiError("That listing id is not valid.", 400);
+  const want = {};
+  if (change.price !== undefined && change.price !== null && change.price !== "") {
+    const price = Math.round(Number(change.price) * 100) / 100;
+    if (!Number.isFinite(price) || price <= 0 || price > 100000) throw new ApiError("Enter a price above zero, up to 100,000.", 400);
+    want.price = price;
+  }
+  if (change.condition !== undefined && change.condition !== null && change.condition !== "") {
+    if (!LISTING_GRADES.includes(change.condition)) throw new ApiError("That media grade is not one Discogs accepts.", 400);
+    want.condition = change.condition;
+  }
+  if (change.sleeve_condition !== undefined && change.sleeve_condition !== null && change.sleeve_condition !== "") {
+    if (!SLEEVE_GRADES.includes(change.sleeve_condition)) throw new ApiError("That sleeve grade is not one Discogs accepts.", 400);
+    want.sleeve_condition = change.sleeve_condition;
+  }
+  if (change.status !== undefined && change.status !== null && change.status !== "") {
+    if (change.status !== "Draft" && change.status !== "For Sale") throw new ApiError("Choose Draft or For Sale.", 400);
+    want.status = change.status;
+  }
+  // Comments (your flags and notes, as buyers read them) and the private location come from your own log row, never from the page
+  const fl = change.from_log && typeof change.from_log === "object" ? change.from_log : null;
+  const logFields = fl && Array.isArray(fl.fields) ? fl.fields.filter((f) => f === "comments" || f === "location") : [];
+  if (!Object.keys(want).length && !logFields.length) throw new ApiError("Nothing to change.", 400);
+
+  const cur = await getListing(id);
+  if (relIn && str(cur.release && cur.release.id) !== str(relIn)) throw new ApiError("That listing is for a different record. Sync your listings and try again.", 409);
+  if (logFields.length) {
+    const row = (await readLog()).find((r) => r.discogs_id === str(cur.release && cur.release.id) && r.logged_at === str(fl.at) && isActive(r));
+    if (!row) throw new ApiError("That log entry was not found.", 404);
+    if (logFields.includes("comments")) want.comments = commentsOf(row.notes).slice(0, 1000);
+    if (logFields.includes("location")) want.location = str(row.location).slice(0, 120);
+  }
+  if (cur.status !== "For Sale" && cur.status !== "Draft") throw new ApiError("That listing is " + (cur.status || "not for sale") + ", so it cannot be changed.", 409);
+  const was = Number(cur.price.value) || 0;
+
+  const body = { release_id: Number(cur.release && cur.release.id), condition: want.condition || cur.condition, price: want.price !== undefined ? want.price : was, status: want.status || cur.status };
+  if (want.sleeve_condition) body.sleeve_condition = want.sleeve_condition;
+  if (want.comments !== undefined) body.comments = want.comments;
+  if (want.location !== undefined) body.location = want.location;
+  for (const k of ["sleeve_condition", "comments", "allow_offers", "external_id", "location", "weight", "format_quantity"]) {
+    if (body[k] === undefined && cur[k] !== undefined && cur[k] !== null) body[k] = cur[k];
+  }
+  const res = await httpJson(`https://api.discogs.com/marketplace/listings/${id}`, { method: "POST", headers: discogsHeaders(true), body });
+  if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
+  if (res.status === 401 || res.status === 403) throw new ApiError("Discogs would not let this token change listings. It needs to belong to the seller account.", 502);
+  if (res.status === 404) throw new ApiError("Discogs could not find that listing. It may have sold. Sync your listings.", 404);
+  if (res.status !== 200 && res.status !== 204) throw new ApiError("Discogs refused the change" + (res.data && res.data.message ? ": " + String(res.data.message).slice(0, 160) : " (" + res.status + ")") + ".", 502);
+
+  const after = await getListing(id);
+  const now = Number(after.price.value) || 0;
+  if (want.price !== undefined && Math.abs(now - want.price) > 0.005) throw new ApiError("Discogs did not apply the new price. It still shows " + now.toFixed(2) + ".", 502);
+  if (want.condition && after.condition !== want.condition) throw new ApiError("Discogs did not apply the new media grade. It still shows " + str(after.condition) + ".", 502);
+  if (want.sleeve_condition && after.sleeve_condition !== want.sleeve_condition) throw new ApiError("Discogs did not apply the new sleeve grade. It still shows " + str(after.sleeve_condition) + ".", 502);
+  if (want.status && after.status !== want.status) throw new ApiError("Discogs did not change the status. It still shows " + str(after.status) + ".", 502);
+  if (want.comments !== undefined && str(after.comments).trim() !== want.comments.trim()) throw new ApiError("Discogs did not apply the new comments.", 502);
+  if (want.location !== undefined && str(after.location).trim() !== want.location.trim()) throw new ApiError("Discogs did not apply the new private location.", 502);
+
+  const doc = await readListings();
+  if (doc.items[id]) {
+    doc.items[id].v = now;
+    doc.items[id].cond = str(after.condition);
+    doc.items[id].sl = str(after.sleeve_condition);
+    doc.items[id].st = str(after.status);
+    await store().setJSON("listings", doc);
+  }
+  return {
+    ok: true, id, was, price: now, currency: str(after.price.currency) || "GBP",
+    condition: str(after.condition), sleeve_condition: str(after.sleeve_condition), status: str(after.status),
+    comments: str(after.comments), location: str(after.location),
+    wasCondition: str(cur.condition), wasSleeve: str(cur.sleeve_condition), wasStatus: str(cur.status),
+  };
+}
+
+// The older, price-only call
+async function setListingPrice(idIn, priceIn, relIn) {
+  if (priceIn === undefined || priceIn === null || priceIn === "") throw new ApiError("Enter a price above zero, up to 100,000.", 400);
+  return updateListing(idIn, { price: priceIn }, relIn);
+}
+
+// The reference a listing carries so it can be matched to its log row later
+const externalIdFor = (row) => "RS-" + str(row.discogs_id) + "-" + str(row.logged_at).replace(/\D/g, "").slice(0, 14);
+
+// Creates one listing from one log row, with the same fields the CSV would have carried: the price you set, else the suggested price,
+// else the lowest listing; the grades; your notes as comments; and the location. Draft stays private until you publish it on Discogs.
+async function createListingFromLog(idIn, atIn, statusIn) {
+  const status = statusIn === "For Sale" || statusIn === "Draft" ? statusIn : "";
+  if (!status) throw new ApiError("Choose Draft or For Sale.", 400);
+  const id = str(idIn);
+  if (!/^\d{1,12}$/.test(id)) throw new ApiError("That record id is not valid.", 400);
+  const rows = await readLog();
+  const row = rows.find((r) => r.discogs_id === id && isActive(r) && (!atIn || r.logged_at === str(atIn)));
+  if (!row) throw new ApiError("That record is not in your log.", 404);
+
+  const price = Number(priceOf(row));
+  if (!(price > 0)) throw new ApiError("That record has no price. Set an asking price first.", 422);
+  const condition = DISCOGS_CONDITION[row.condition];
+  if (!condition) throw new ApiError("Set a media condition before listing it. Fair or Poor and Not graded cannot be listed from here.", 422);
+  const external_id = externalIdFor(row);
+
+  const cache = await readListings();
+  if (Object.values(cache.items).some((l) => l.ext === external_id)) throw new ApiError("That copy is already listed on Discogs.", 409);
+
+  const body = { release_id: Number(id), condition, price, status, external_id };
+  const sleeve = DISCOGS_SLEEVE[row.sleeve_condition];
+  if (sleeve) body.sleeve_condition = sleeve;
+  const comments = commentsOf(row.notes).slice(0, 1000);
+  if (comments) body.comments = comments;
+  const location = str(row.location).slice(0, 120);
+  if (location) body.location = location;
+
+  const res = await httpJson("https://api.discogs.com/marketplace/listings", { method: "POST", headers: discogsHeaders(true), body });
+  if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
+  if (res.status === 401 || res.status === 403) throw new ApiError("Discogs would not let this token create listings. It needs to belong to the seller account.", 502);
+  if (res.status === 404) throw new ApiError("Discogs does not know that release.", 404);
+  if (res.status !== 200 && res.status !== 201) throw new ApiError("Discogs refused the listing" + (res.data && res.data.message ? ": " + String(res.data.message).slice(0, 160) : " (" + res.status + ")") + ".", 502);
+  const listingId = str(res.data && res.data.listing_id);
+  if (!listingId) throw new ApiError("Discogs did not say whether the listing was created. Sync your listings and check before trying again.", 502);
+
+  // Read it back. If that fails the listing still exists, so it is kept and reported as unchecked.
+  let after = null;
+  try { after = await getListing(listingId); } catch { after = null; }
+  const entry = {
+    id: listingId, rel: id, v: after ? Number(after.price.value) || price : price, c: after ? str(after.price.currency) || "GBP" : env("CURRENCY", "GBP"),
+    cond: after ? str(after.condition) : condition, sl: after ? str(after.sleeve_condition) : (sleeve || ""), st: after ? str(after.status) : status,
+    at: new Date().toISOString(), d: str(row.artist) + " - " + str(row.title), ext: external_id,
+  };
+  cache.items[listingId] = entry;
+  await store().setJSON("listings", { at: cache.at || Date.now(), items: cache.items });
+  if (after && (Math.abs(entry.v - price) > 0.005 || entry.st !== status)) {
+    throw new ApiError("Discogs created listing " + listingId + " but it shows " + entry.st + " at " + entry.v.toFixed(2) + ". Check it on Discogs.", 502);
+  }
+  return { ok: true, id: listingId, rel: id, price: entry.v, currency: entry.c, status: entry.st, verified: !!after, item: entry };
+}
+
+const handle = async (req) => {
+  const url = new URL(req.url);
+  const route = url.pathname.replace(/^\/api/, "") || "/";
+
+  if (!env("ACCESS_PIN")) {
+    return reply({ error: "Set ACCESS_PIN in your Netlify environment variables, then redeploy." }, 503);
+  }
+  // A page on another site must not be able to make requests as you
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    const origin = req.headers.get("origin");
+    if (origin && origin !== url.origin) return reply({ error: "Blocked." }, 403);
+  }
+
+  try {
+    const doc = await authDoc();
+    const signedIn = hasSession(req, doc);
+    const rp = { id: url.hostname, origin: url.origin };
+    const post = req.method === "POST";
+
+    if (route === "/auth/state" && req.method === "GET") {
+      return reply({
+        signedIn,
+        passkeys: doc.passkeys.length,
+        weak: signedIn ? env("ACCESS_PIN").length < 10 : undefined,
+        keys: signedIn ? doc.passkeys.map((k) => ({ id: k.id, created: k.created, label: k.label })) : undefined,
+      });
+    }
+    if (route === "/login" && post) {
+      await passphraseLogin(req, doc, await req.json().catch(() => ({})));
+      return reply({ ok: true }, 200, { "set-cookie": sessionCookie(doc) });
+    }
+    if (route === "/auth/login-options" && post) return reply(loginOptions(doc, rp));
+    if (route === "/auth/login" && post) {
+      await passkeyLogin(doc, rp, await req.json().catch(() => ({})));
+      return reply({ ok: true }, 200, { "set-cookie": sessionCookie(doc) });
+    }
+    if (route === "/logout" && post) return reply({ ok: true }, 200, { "set-cookie": CLEAR_COOKIE });
+    if (route === "/cron/sales" && (post || req.method === "GET")) return await cronSales(req, url);
+
+    if (!signedIn) return reply({ error: "Sign in needed" }, 401);
+
+    if (route === "/auth/register-options" && post) return reply(registerOptions(doc, rp));
+    if (route === "/auth/register" && post) return reply(await registerPasskey(doc, rp, await req.json().catch(() => ({}))));
+    if (route === "/auth/remove" && post) {
+      const body = await req.json().catch(() => ({}));
+      doc.passkeys = doc.passkeys.filter((k) => k.id !== str(body.id));
+      await saveAuth(doc);
+      return reply({ ok: true });
+    }
+    if (route === "/auth/signout-all" && post) {
+      doc.epoch = (doc.epoch || 1) + 1;
+      await saveAuth(doc);
+      return reply({ ok: true }, 200, { "set-cookie": CLEAR_COOKIE });
+    }
+
+    if (req.method === "GET") {
+      if (route === "/config") {
+        return reply({
+          currency: env("CURRENCY", "GBP"),
+          add_to_discogs_default: env("ADD_TO_DISCOGS_DEFAULT") === "true",
+          total: (await readLog()).filter(isActive).length,
+        });
+      }
+      if (route === "/locations") {
+        const counts = new Map();
+        for (const r of (await readLog()).filter(isActive)) {
+          const l = str(r.location);
+          if (l) counts.set(l, (counts.get(l) || 0) + 1);
+        }
+        const locations = [...counts.entries()]
+          .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
+          .map(([name, count]) => ({ name, count }));
+        return reply({ locations });
+      }
+      if (route === "/log") {
+        const rows = (await readLog()).filter((r) => r.discogs_id && isActive(r));
+        return reply({
+          rows: rows.map((r) => ({
+            id: r.discogs_id, location: r.location, notes: r.notes, condition: r.condition,
+            lowest: r.lowest_price, suggested: r.suggested_vgplus, currency: r.currency, at: r.logged_at,
+            artist: r.artist, title: r.title, num: r.num_for_sale, priced: r.priced_at || r.logged_at,
+            genres: r.genres || "", styles: r.styles || "", ask: r.ask_price || "", sleeve: r.sleeve_condition || "",
+            hist: parseHistory(r.sold_history), returned: r.returned_at || "",
+          })),
+        });
+      }
+      if (route === "/sold") return reply(await soldView());
+      if (route === "/digital") return reply({ map: await readDigital() });
+      if (route === "/update") return reply(await updateInfo());
+      if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD + (await guardNote()) });
+      if (route === "/sales") return reply(salesView(await readSales(), await readLog()));
+      if (route === "/listings") return reply(listingsView(await readListings()));
+      if (route === "/push/key") return reply({ key: vapidPublic(await pushKeys()) });
+      if (route === "/collection") return reply(await collectionPage(url.searchParams.get("page")));
+      if (route === "/collection/value") return reply(await collectionValue());
+      if (route === "/sell.csv") {
+        const { csv, filename } = await sellCsv(url.searchParams.get("plan") || "");
+        return new Response(csv, {
+          status: 200,
+          headers: {
+            "content-type": "text/csv; charset=utf-8",
+            "content-disposition": `attachment; filename="${filename}"`,
+            "cache-control": "no-store",
+          },
+        });
+      }
+      if (route === "/records.csv") {
+        const dig = await readDigital();
+        const joined = (await readLog()).map((r) => {
+          const d = dig[String(r.discogs_id || "")];
+          return { ...r, digital: d ? DIG_LABEL[d.s] || "" : "" };
+        });
+        return new Response(toCsv(joined, ["digital"]), {
+          status: 200,
+          headers: {
+            "content-type": "text/csv; charset=utf-8",
+            "content-disposition": 'attachment; filename="records.csv"',
+            "cache-control": "no-store",
+          },
+        });
+      }
+      return reply({ error: "Not found" }, 404);
+    }
+
+    if (req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      if (route === "/read") return reply(await readLabel(body.images));
+      if (route === "/search") return reply(await discogsSearch(body));
+      if (route === "/detail") {
+        const [d, inCollection, rows] = await Promise.all([
+          discogsDetail(body.id),
+          collectionCopies(body.id).catch(() => null),
+          readLog(),
+        ]);
+        const mine = rows.filter((r) => r.discogs_id === String(body.id) && isActive(r));
+        d.in_collection = inCollection;
+        d.logged = mine.length;
+        d.logged_locations = [...new Set(mine.map((r) => r.location).filter(Boolean))];
+        return reply(d);
+      }
+      if (route === "/save") return reply(await saveRow(body));
+      if (route === "/undo") return reply(await undoLast());
+      if (route === "/collection/remove") return reply(await removeCopy(body.id, body.instance_id));
+      if (route === "/log/remove") return reply(await removeLogRow(body.id, body.at));
+      if (route === "/log/sold") return reply(await markSold(body.id, body.at, body.order, body.thumb, body.folder));
+      if (route === "/log/return") return reply(await returnSold(body.id, body.at, !!body.add));
+      if (route === "/collection/move") return reply(await moveCopy(str(body.id), body.instance_id, body.to));
+      if (route === "/sold/delete") return reply(await deleteSold(body.id, body.at));
+      if (route === "/sold/edit") return reply(await editSold(body));
+      if (route === "/sold/bulk") return reply(await bulkSold(body));
+      if (route === "/locations/rename") return reply(await renameLocation(body.from, body.to, !!body.merge));
+      if (route === "/locations/delete") return reply(await deleteLocation(body.name));
+      if (route === "/sales/tracking") return reply(await setTracking(body.order, body.number, !!body.force));
+      if (route === "/track/read") return reply(await readTracking(body.image));
+      if (route === "/sold/backfill") return reply(await backfillSold());
+      if (route === "/prices/refresh") return reply(await refreshPrices(body.ids));
+      if (route === "/digital/set") return reply(await setDigital(body));
+      if (route === "/prices/collect") return reply(await collectPrices(body.ids));
+      if (route === "/listings/sync") return reply(await syncListingsPage(body.page, body.status, body.first, body.last));
+      if (route === "/listings/price") return reply(await setListingPrice(body.id, body.price, body.rel));
+      if (route === "/listings/create") return reply(await createListingFromLog(body.id, body.at, body.status));
+      if (route === "/listings/update") return reply(await updateListing(body.id, { price: body.price, condition: body.condition, sleeve_condition: body.sleeve_condition, status: body.status, from_log: body.from_log }, body.rel));
+      if (route === "/sales/check") return reply(await runSalesCheck({ push: false }));
+      if (route === "/sales/messages") return reply(await orderMessages(body.order));
+      if (route === "/sales/messages/send") return reply(await orderMessages(body.order, body.message));
+      if (route === "/sales/seen") return reply(await markSalesSeen());
+      if (route === "/push/subscribe") return reply(await addSubscription(body));
+      if (route === "/push/prune") return reply(await pruneSubscriptions(body.keep));
+      if (route === "/push/unsubscribe") return reply(await removeSubscription(body.endpoint));
+      if (route === "/push/test") return reply(await pushToPhones({ title: "RecordScan", body: "Alerts are on. You will be told here when a record sells.", tag: "test", url: "/#sell" }, { mine: body.endpoint, ttl: 120 }));
+      if (route === "/log/tags") return reply(await saveTags(body.tags));
+      if (route === "/log/details") return reply(await updateDetails(body.id, body.at, body.condition, body.flags, body.text, body.ask, body.sleeve));
+      if (route === "/discogs/push") return reply(await pushToDiscogs(body.items));
+      if (route === "/log/assign") return reply(await assignLog(body.items, body.location, body.plan, body.price));
+      if (route === "/log/update") return reply(await updateLogRow(body.id, body.at, body.location));
+      if (route === "/log/plan") return reply(await updatePlan(body.id, body.at, body.plan));
+      if (route === "/log/restore") return reply(await restoreLog(body));
+    }
+    return reply({ error: "Not found" }, 404);
+  } catch (e) {
+    if (e instanceof LogConflict) throw e;
+    if (e instanceof ApiError) return reply({ error: e.message }, e.code);
+    return reply({ error: "Server error: " + e.message }, 500);
+  }
+};
+
+// Run the request. If another save got to the log first, run it again on the newer log: a few tries, a short random wait between.
+export default async (req) => {
+  const write = req.method !== "GET" && req.method !== "HEAD";
+  const memo = {};
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await logCtx.run({ etag: undefined, memo }, () => handle(write ? req.clone() : req));
+    } catch (e) {
+      if (!(e instanceof LogConflict)) return reply({ error: "Server error: " + e.message }, 500);
+      if (attempt >= 5) return reply({ error: "Another save landed at the same moment. Nothing was lost. Try that again." }, 409);
+      await new Promise((r) => setTimeout(r, 40 + Math.random() * 160));
+    }
+  }
+};
