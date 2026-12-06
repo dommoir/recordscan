@@ -447,6 +447,7 @@ Settings has a **Say hello to Dom** button. It is off unless you tap yes. If you
 
 - a random ID (not linked to your name or your Netlify address)
 - the app version (the build number)
+- how many labels this copy has scanned (a number only, never what was scanned)
 - your time zone, for example Europe/London
 - your email, only if you chose to add one, and only used to tell you about updates and fixes
 

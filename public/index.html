@@ -4094,7 +4094,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 88";
+  var PAGE_BUILD = "6 Dec 2026, build 89";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4153,14 +4153,15 @@ html.standalone #splash { display:flex; }
     try { navigator.clipboard.writeText(text); toast("Message copied. Paste it into a message to Dom."); } catch (e) { toast("Tell Dom you've installed it!"); }
   }
   // The hello sheet: an honest explanation, an optional email, and a yes or no. Nothing is sent unless they say yes.
-  var helloUi = { on: false, email: "" };
+  var helloUi = { on: false, email: "", scans: false };
   function helloTz() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } }
   function helloHtml() {
     var on = helloUi.on;
-    return '<p>Let Dom know you are using RecordScan. If you count yourself in, this copy sends him a random ID, the app version and your time zone, about once a day. Nothing about your records, your keys or your Discogs account is ever sent.</p>' +
+    return '<p>Let Dom know you are using RecordScan. If you count yourself in, this copy sends him a random ID, the app version, your time zone and how many labels you have scanned, about once a day. That helps him plan future development. Nothing about your records, your keys or your Discogs account is ever sent.</p>' +
       '<input id="helloEmail" type="email" inputmode="email" autocomplete="email" placeholder="Email (optional)" value="' + esc(helloUi.email) + '" aria-label="Email (optional)">' +
       '<p class="coll-note">Add an email if you would like to hear about updates and fixes. It is only used for that.</p>' +
       (on ? '<p><strong>You are counted in. Thank you.</strong></p>' : "") +
+      (on && !helloUi.scans ? '<p class="coll-note">Scan counts are new. Tap Save to include them, or Stop sending if you would rather not.</p>' : "") +
       '<div class="btn-row"><button class="btn primary" type="button" data-act="sechelloon">' + (on ? "Save" : "Count me in") + '</button>' +
       '<button class="btn" type="button" data-act="sechellono">' + (on ? "Stop sending" : "No thanks") + "</button></div>" +
       '<p class="coll-note">You can change your mind here at any time. Stopping deletes your entry.</p>' +
@@ -4174,7 +4175,7 @@ html.standalone #splash { display:flex; }
     $("sheetTitle").textContent = "Say hello";
     $("sheetBody").innerHTML = '<p class="coll-note">Loading</p>';
     showSheet();
-    try { var st = await api("/api/hello/state"); helloUi = { on: !!st.on, email: st.email || "" }; } catch (e) {}
+    try { var st = await api("/api/hello/state"); helloUi = { on: !!st.on, email: st.email || "", scans: !!st.scans }; } catch (e) {}
     $("sheetBody").innerHTML = helloHtml();
   }
   async function setHelloOn(on, btn) {
@@ -4184,7 +4185,7 @@ html.standalone #splash { display:flex; }
     try {
       var email = on && $("helloEmail") ? $("helloEmail").value.trim() : "";
       var r = await api("/api/hello/set", { on: on, email: email, tz: helloTz() });
-      helloUi = { on: !!r.on, email: r.email || "" };
+      helloUi = { on: !!r.on, email: r.email || "", scans: !!r.scans };
       $("sheetBody").innerHTML = helloHtml();
       toast(on ? "Thank you. You are counted in." : "Done. Nothing more will be sent.");
     } catch (e) { if (msg) msg.textContent = e.message; btn.disabled = false; }
@@ -4197,9 +4198,9 @@ html.standalone #splash { display:flex; }
       var d = await api("/api/installs");
       var fmt = function (ms) { return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
       box.innerHTML = '<h4 class="coll-h" style="margin-top:14px">Installs</h4>' +
-        '<p class="coll-note"><strong>' + d.total + "</strong> counted in, <strong>" + d.active7 + "</strong> seen in the last 7 days.</p>" +
+        '<p class="coll-note"><strong>' + d.total + "</strong> counted in, <strong>" + d.active7 + "</strong> seen in the last 7 days." + (d.reporting ? " <strong>" + d.scansTotal + "</strong> scans so far from " + d.reporting + " installs" + (d.perWeek !== null ? ", about <strong>" + d.perWeek + "</strong> a week each" : "") + "." : "") + "</p>" +
         d.rows.map(function (r) {
-          return '<p class="coll-note" style="margin:6px 0">Build ' + r.build + " \u00b7 " + esc(r.tz || "time zone unknown") + " \u00b7 first " + fmt(r.first) + ", last " + fmt(r.last) + (r.email ? " \u00b7 " + esc(r.email) : "") + "</p>";
+          return '<p class="coll-note" style="margin:6px 0">Build ' + r.build + " \u00b7 " + esc(r.tz || "time zone unknown") + " \u00b7 first " + fmt(r.first) + ", last " + fmt(r.last) + (r.scans !== null && r.scans !== undefined ? " \u00b7 " + r.scans + " scans" : "") + (r.email ? " \u00b7 " + esc(r.email) : "") + "</p>";
         }).join("");
     } catch (e) { /* not the collector site, nothing to show */ }
   }

@@ -226,6 +226,7 @@ async function readLabel(images) {
   }
   const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
   const parsed = parseLabelJson(text);
+  if (parsed) await countScan();
   if (!parsed) {
     // Say why, so a repeat is easy to diagnose: no text at all usually means the reply ran out of room
     const why = `${data.stop_reason || "no stop reason"}, ${text.length} characters`;
@@ -1063,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 88";
+const SERVER_BUILD = "6 Dec 2026, build 89";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2345,6 +2346,13 @@ const HELLO_MAX = 1000;
 export const validEmail = (e) => typeof e === "string" && e.length <= 120 && /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
 const cleanTz = (v) => { const s = str(v); return s.length <= 50 && /^([A-Za-z_]+(\/[A-Za-z_+\-0-9]+){1,2}|UTC)$/.test(s) ? s : ""; };
 
+// A running total of label scans on this copy. It only leaves the copy if the person opted in to share it.
+async function countScan() {
+  try { const d = (await store().get("scans", { type: "json" })) || {}; await store().setJSON("scans", { n: (Number(d.n) || 0) + 1 }); } catch { /* never block a scan */ }
+}
+async function scanTotal() {
+  try { const d = await store().get("scans", { type: "json" }); return Math.max(0, Math.floor(Number(d && d.n) || 0)); } catch { return 0; }
+}
 async function helloState() {
   const d = await store().get("hello", { type: "json" });
   return d && typeof d === "object" ? d : { on: false };
@@ -2363,7 +2371,9 @@ async function maybeHello(force, tz) {
     const z = cleanTz(tz);
     if (z && h.tz !== z) { h.tz = z; await store().setJSON("hello", h); }
     if (!force && Date.now() - (h.sent || 0) < 20 * 3600 * 1000) return;
-    if (await sendHello({ id: h.id, build: buildNo(SERVER_BUILD), email: h.email || "", tz: h.tz || "" })) {
+    const p = { id: h.id, build: buildNo(SERVER_BUILD), email: h.email || "", tz: h.tz || "" };
+    if (h.scans) p.scans = await scanTotal();
+    if (await sendHello(p)) {
       h.sent = Date.now();
       await store().setJSON("hello", h);
     }
@@ -2378,9 +2388,9 @@ async function setHello(body) {
   }
   const email = str(body.email);
   if (email && !validEmail(email)) throw new ApiError("That email does not look right. Leave it blank if you would rather not add one.", 400);
-  await store().setJSON("hello", { on: true, id: cur.id || randomBytes(12).toString("hex"), email, tz: cleanTz(body.tz) || cur.tz || "", sent: 0 });
+  await store().setJSON("hello", { on: true, id: cur.id || randomBytes(12).toString("hex"), email, tz: cleanTz(body.tz) || cur.tz || "", scans: true, sent: 0 });
   await maybeHello(true);
-  return { on: true, email };
+  return { on: true, email, scans: true };
 }
 // The collector: a public address that only works on a site with HELLO_COLLECT=on. It accepts a tiny, checked payload and nothing else.
 async function helloCollect(body) {
@@ -2398,7 +2408,15 @@ async function helloCollect(body) {
   }
   const email = str(body.email);
   const now = Date.now();
-  await store().setJSON(key, { id, first: prev ? prev.first : now, last: now, build, tz: cleanTz(body.tz), email: validEmail(email) ? email : "", pings: (prev ? prev.pings || 0 : 0) + 1 });
+  const row = { id, first: prev ? prev.first : now, last: now, build, tz: cleanTz(body.tz), email: validEmail(email) ? email : "", pings: (prev ? prev.pings || 0 : 0) + 1 };
+  const sc = Number(body.scans);
+  if (Number.isFinite(sc) && sc >= 0 && sc <= 10000000) {
+    row.scans = Math.floor(sc);
+    // Remember where the count stood on the first report, so a rate can be worked out later
+    row.scans0 = prev && prev.scans0 !== undefined ? prev.scans0 : row.scans;
+    row.scans0At = prev && prev.scans0At ? prev.scans0At : now;
+  }
+  await store().setJSON(key, row);
   return { ok: true };
 }
 async function installsView() {
@@ -2407,10 +2425,16 @@ async function installsView() {
   const rows = (await Promise.all(blobs.slice(0, HELLO_MAX).map((b) => store().get(b.key, { type: "json" })))).filter(Boolean);
   rows.sort((a, b) => b.last - a.last);
   const week = Date.now() - 7 * 86400000;
+  // Scans per week for each install that has reported for at least two days, and the average across them
+  const rates = rows.filter((r) => r.scans !== undefined && r.scans0At && r.last - r.scans0At >= 2 * 86400000)
+    .map((r) => ((r.scans - r.scans0) / ((r.last - r.scans0At) / (7 * 86400000))));
   return {
     total: rows.length,
     active7: rows.filter((r) => r.last >= week).length,
-    rows: rows.slice(0, 100).map((r) => ({ build: r.build, tz: r.tz, first: r.first, last: r.last, email: r.email })),
+    scansTotal: rows.reduce((a, r) => a + (r.scans || 0), 0),
+    reporting: rows.filter((r) => r.scans !== undefined).length,
+    perWeek: rates.length ? Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 10) / 10 : null,
+    rows: rows.slice(0, 100).map((r) => ({ build: r.build, tz: r.tz, first: r.first, last: r.last, email: r.email, scans: r.scans === undefined ? null : r.scans })),
   };
 }
 
@@ -2504,7 +2528,7 @@ const handle = async (req) => {
       if (route === "/sold") return reply(await soldView());
       if (route === "/digital") return reply({ map: await readDigital() });
       if (route === "/update") { await maybeHello(false, url.searchParams.get("tz")); return reply(await updateInfo()); }
-      if (route === "/hello/state") { const h = await helloState(); return reply({ on: !!h.on, email: h.email || "" }); }
+      if (route === "/hello/state") { const h = await helloState(); return reply({ on: !!h.on, email: h.email || "", scans: !!h.scans }); }
       if (route === "/installs") return reply(await installsView());
       if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD });
       if (route === "/sales") return reply(salesView(await readSales(), await readLog()));

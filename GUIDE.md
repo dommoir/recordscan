@@ -70,7 +70,7 @@ Open it from the new icon from now on.
 1. Type your passphrase.
 2. Tap the settings icon (the sliders, top right) and tap **Add Face ID** so you do not have to type it again.
 3. Point the camera at a record label. Check the match, then save.
-4. Optional: say hello. In Settings, tap **Say hello to Dom** if you would like to be counted. It sends a random ID, the app version and your time zone about once a day, plus an email only if you add one. Never your records, keys or Discogs details. It is off unless you tap yes, and you can stop it any time.
+4. Optional, but it really helps: say hello. In Settings, tap **Say hello to Dom** and count yourself in as an early adopter. Dom is sharing RecordScan with a small group first, and knowing how many people use it and how many labels they scan tells him what to build next. It sends a random ID, the app version, your time zone and your scan count about once a day, plus an email only if you add one (handy for hearing about updates). Never your records, keys or Discogs details. It is off unless you tap yes, and you can stop it any time.
 
 ## Optional: sale alerts
 
