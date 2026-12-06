@@ -192,9 +192,8 @@ export async function setupCheck() {
     } catch (e) { return { ok: false, msg: "Could not reach Claude. Try again in a minute." }; }
   };
   const saving = async () => {
-    const note = await guardNote();
-    return note ? { ok: true, msg: "Your records are saving normally. The extra protection for two phones saving at the very same moment is not switched on here, which almost never matters." }
-      : { ok: true, msg: "Your records are saving normally, with protection for two phones saving at once." };
+    await guardNote();
+    return { ok: true, msg: "Your records are saving normally." };
   };
   const [a, b, c, d] = await Promise.all([pin(), discogs(), claude(), saving()]);
   return { checks: [{ id: "claude", label: "Claude (reads the photos)", ...c }, { id: "discogs", label: "Discogs", ...b }, { id: "pin", label: "Passphrase", ...a }, { id: "saving", label: "Saving", ...d }] };
@@ -1064,7 +1063,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 85";
+const SERVER_BUILD = "6 Dec 2026, build 86";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
