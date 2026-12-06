@@ -1,0 +1,30 @@
+RecordScan
+Copyright (c) 2026 Dom Moir. All rights reserved.
+
+RecordScan is copyrighted software written by Dom Moir. It is not open source.
+The code is public so that you can read it and run your own copy. No other
+rights are granted, except those listed below.
+
+You may:
+
+1. Read the code.
+2. Deploy your own copy to your own hosting account, including with the
+   Deploy to Netlify button, and use it for your own record collection and
+   your own Discogs sales, with your own keys.
+3. Keep a copy of the repository in your own GitHub account, as GitHub
+   allows, and change that copy for your own use.
+
+You may not:
+
+1. Sell, rent, sublicense or redistribute the code, or any changed version
+   of it.
+2. Offer RecordScan, or anything built from it, to other people as a hosted
+   service, an app or a product.
+3. Remove or change this notice or the copyright comments in the files.
+4. Present the code as your own work.
+
+Anything else needs written permission from Dom Moir (github.com/dommoir).
+
+The software is provided as it is, with no warranty of any kind. The author
+is not liable for any loss or damage that comes from using it. You are
+responsible for your own keys, your own Discogs account and your own data.

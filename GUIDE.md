@@ -1,0 +1,89 @@
+# Get RecordScan running: the simple guide
+
+No coding. About 20 minutes the first time. Most of it is making accounts.
+
+RecordScan is your own private copy. Your keys, your records and your passphrase stay with you. Nobody else can see them.
+
+## What it costs
+
+- **GitHub, Netlify, Discogs:** free.
+- **Claude (Anthropic):** you pay a small amount each time a record label photo is read. You top up a balance and it draws from that. Set a spend limit so there are no surprises.
+
+## Before you start: make four accounts
+
+Skip any you already have. Use the same email for all of them to keep life simple.
+
+1. **GitHub** (free): https://github.com/signup
+2. **Netlify** (free): https://app.netlify.com/signup
+   Choose **Sign up with GitHub**. It links the two for you.
+3. **Discogs** (free): https://www.discogs.com/users/create
+   To sell records through the app, your Discogs account needs to be set up as a seller.
+4. **Claude Console** (Anthropic): https://platform.claude.com
+   This is where the "reads the label" part comes from. It is separate from a normal Claude chat account.
+
+## Step 1: Get your Discogs token
+
+1. Log in to Discogs and open https://www.discogs.com/settings/developers
+2. Click **Generate new token**.
+3. Copy the long code it shows you. Keep it somewhere safe for a few minutes, like a note on your phone.
+
+## Step 2: Get your Claude key, and set a limit
+
+1. Open https://platform.claude.com/settings/billing and click **Buy credits**. A small amount goes a long way. You can add more later.
+2. Open https://platform.claude.com/settings/keys and click **Create key**. Name it "RecordScan".
+3. Copy the key. It starts with `sk-ant-`. You only see it once, so copy it now.
+4. Set a monthly spend limit in the Console, under Settings, then Limits. This is your safety net.
+
+## Step 3: Choose a passphrase
+
+This is what you type to open the app. Make it 12 or more characters. Three or four random words works well, for example `copper-tiger-lamp-orbit`. Write it down.
+
+## Step 4: Put the app online
+
+1. Open the project page: https://github.com/dommoir/recordscan
+2. Scroll down to the README and click the **Deploy to Netlify** button.
+3. Click **Connect to GitHub** when asked, and allow it.
+4. You will see three boxes. Paste in:
+   - **ACCESS_PIN:** your passphrase from step 3
+   - **DISCOGS_TOKEN:** your Discogs token from step 1
+   - **ANTHROPIC_API_KEY:** your Claude key from step 2
+5. Click **Save & Deploy**. Wait a minute or two.
+6. When it says the site is live, click the link. That address is your app. Copy it somewhere safe.
+
+If the page will not open, check the site's visibility setting in Netlify. It should be public. The app asks for your passphrase, so only you can use it.
+
+## Step 5: Put it on your phone
+
+- **iPhone:** open your app address in **Safari**. Tap the Share button, then **Add to Home Screen**.
+- **Android:** open it in **Chrome**. Tap the three dots, then **Install app** or **Add to Home screen**.
+
+Open it from the new icon from now on.
+
+## Step 6: First run
+
+1. Type your passphrase.
+2. Tap the settings icon (the sliders, top right) and tap **Add Face ID** so you do not have to type it again.
+3. Point the camera at a record label. Check the match, then save.
+
+## Optional: sale alerts
+
+Get a phone alert when something sells on Discogs.
+
+1. On iPhone the app must be on your Home Screen first (step 5).
+2. Settings, then **Turn on alerts**, then **Send a test**.
+3. For alerts to arrive on their own, follow **Set up the ten-minute timer** in the README: https://github.com/dommoir/recordscan#set-up-the-ten-minute-timer
+
+## Looking after it
+
+- **Back up your log:** Settings, then **Download backup**. Do it now and then.
+- **Updates:** the app tells you when a newer version exists. Your copy does not update by itself. To update, download the new files from https://github.com/dommoir/recordscan and upload them to your own copy, or ask whoever helped you set it up.
+- **Never share your passphrase or keys.** If one leaks, delete it where you made it and make a new one.
+
+## If something goes wrong
+
+- **Blank page or stuck on the logo:** close the app fully and reopen it.
+- **"Failed to fetch" or no match found:** check your Claude balance is not empty and the keys were pasted with no spaces.
+- **Cannot sign in:** the passphrase is exactly what you put in ACCESS_PIN. To change it, go to Netlify, then your site, then Site configuration, then Environment variables.
+- **Anything else:** the README has a longer troubleshooting section: https://github.com/dommoir/recordscan#if-something-goes-wrong
+
+RecordScan is free. If it saves you time, you can buy the maker a coffee: https://buymeacoffee.com/realhouseradio

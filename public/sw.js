@@ -1,3 +1,6 @@
+// RecordScan. Copyright (c) 2026 Dom Moir. All rights reserved. See LICENSE.
+// Written by Dom Moir. Copying, resale or redistribution is not permitted.
+
 // RecordScan background worker. Its one job is to show a sale alert when the server sends one,
 // even when the app is closed. It does not cache pages. It does keep a one-line note of the last alert it received,
 // so the app can say whether an alert reached this device.

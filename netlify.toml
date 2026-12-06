@@ -5,8 +5,8 @@
 # Asked for when someone uses the Deploy to Netlify button. Nothing is stored in this file: each person types their own.
 [template.environment]
   ACCESS_PIN = "A passphrase of 12 or more characters. You type it to sign in to your app."
-  DISCOGS_TOKEN = "Your Discogs personal access token (discogs.com, Settings, Developers)."
-  ANTHROPIC_API_KEY = "Your Anthropic API key (console.anthropic.com). Add some credit and set a spend limit."
+  DISCOGS_TOKEN = "Your Discogs personal access token (discogs.com/settings/developers)."
+  ANTHROPIC_API_KEY = "Your Anthropic API key (platform.claude.com/settings/keys). Add some credit and set a spend limit."
 
 [functions]
   node_bundler = "esbuild"

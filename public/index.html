@@ -1,4 +1,8 @@
 <!DOCTYPE html>
+<!--
+  RecordScan. Copyright (c) 2026 Dom Moir. All rights reserved. See LICENSE.
+  Written by Dom Moir. Copying, resale or redistribution is not permitted.
+-->
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
@@ -1425,6 +1429,7 @@ html.standalone #splash { display:flex; }
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+/* RecordScan. Copyright (c) 2026 Dom Moir. All rights reserved. See LICENSE. */
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var state = { photos: [], results: [], detail: null, currency: "GBP", allowDup: false, addDefault: false, locs: [] };
@@ -4074,7 +4079,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 76";
+  var PAGE_BUILD = "6 Dec 2026, build 77";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5011,6 +5016,7 @@ html.standalone #splash { display:flex; }
       '<h4 class="coll-h" style="margin-top:14px">Support RecordScan</h4>' +
       '<p class="coll-note">RecordScan is free. If it saves you time, you can buy the maker a coffee.</p>' +
       '<a class="btn withic" style="text-decoration:none;display:flex;justify-content:center" href="https://buymeacoffee.com/realhouseradio" target="_blank" rel="noopener">' + ico("ext") + 'Buy me a coffee</a>' +
+      '<p class="coll-note" style="margin-top:14px">RecordScan is copyrighted software by Dom Moir. All rights reserved. Free to use for your own records, not to copy or resell.</p>' +
       '<div class="det-msg status error" hidden></div>';
     verPaint();
     var bkf = $("bkFile");

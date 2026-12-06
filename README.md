@@ -12,7 +12,7 @@ If this is on GitHub, the button below puts your own private copy on Netlify. It
 
 [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/dommoir/recordscan)
 
-Replace YOUR-NAME/YOUR-REPO in that link with the GitHub address of this project. The steps below do the same thing by hand, with the zip.
+New to all this? Start with the plain-English **[GUIDE.md](GUIDE.md)**. The steps below do the same thing by hand, with the zip.
 
 ## Quick start
 
@@ -465,3 +465,7 @@ Each order in the Sales card is a row (buyer, status dot, record count, price). 
 ## Buyer messages (build 47)
 
 Open an order in the Sales card and tap Messages to read the thread with the buyer and reply. The app reads and writes the thread through Discogs (`/marketplace/orders/{id}/messages`). Three one-tap replies fill the box for you to edit. An order whose Discogs activity time moves gets a dot on its message icon, and counts towards the Sell badge; the scheduled check also sends a phone alert with the buyer's latest message. Opening the thread clears the marker.
+
+## Licence
+
+RecordScan is copyrighted software by Dom Moir. All rights reserved. It is not open source. You can read the code, run your own copy and use it for your own records. You cannot sell it, resell it, offer it to others as a service, or remove the copyright notices. The full terms are in the LICENSE file.

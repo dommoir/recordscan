@@ -1,3 +1,6 @@
+// RecordScan. Copyright (c) 2026 Dom Moir. All rights reserved. See LICENSE.
+// Written by Dom Moir. Copying, resale or redistribution is not permitted.
+
 // RecordScan API - one Netlify Function that handles every /api/* route.
 // Keys come from Netlify environment variables and never reach the phone.
 // The record log lives in Netlify Blobs under the key "log".
@@ -988,7 +991,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 76";
+const SERVER_BUILD = "6 Dec 2026, build 77";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {

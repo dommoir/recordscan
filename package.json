@@ -2,6 +2,8 @@
   "name": "recordscan",
   "version": "1.0.0",
   "private": true,
+  "author": "Dom Moir",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "dependencies": {
     "@netlify/blobs": "^8.1.0"

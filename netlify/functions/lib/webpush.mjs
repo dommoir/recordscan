@@ -1,3 +1,6 @@
+// RecordScan. Copyright (c) 2026 Dom Moir. All rights reserved. See LICENSE.
+// Written by Dom Moir. Copying, resale or redistribution is not permitted.
+
 // Web Push without any extra packages: VAPID keys, the encryption a push service expects (RFC 8291), and the send.
 // Used to tell your phone about a sale. Everything here runs on the server.
 import crypto from "node:crypto";
