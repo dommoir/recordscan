@@ -6,8 +6,14 @@ RecordScan is your own private copy. Your keys, your records and your passphrase
 
 ## What it costs
 
-- **GitHub, Netlify, Discogs:** free.
-- **Claude (Anthropic):** you pay a small amount each time a record label photo is read. You top up a balance and it draws from that. Set a spend limit so there are no surprises.
+| Service | What you pay | What to put in |
+|---|---|---|
+| **GitHub** | Free | Nothing |
+| **Netlify** | Free. The free plan is enough, and you do not need to add a card. | Nothing |
+| **Discogs** | Free | Nothing |
+| **Claude (Anthropic)** | A small amount each time a record label photo is read | **About £5 to start** |
+
+The Claude money is the only real cost. You top up a balance, and each scan draws a little from it. £5 is a sensible first top-up, and you can add more later. Anthropic charges in US dollars, so your card statement will show a dollar amount. Check your usage in the Console now and then, and set a monthly spend limit (step 2) as a safety net.
 
 ## Before you start: make four accounts
 
@@ -29,7 +35,7 @@ Skip any you already have. Use the same email for all of them to keep life simpl
 
 ## Step 2: Get your Claude key, and set a limit
 
-1. Open https://platform.claude.com/settings/billing and click **Buy credits**. A small amount goes a long way. You can add more later.
+1. Open https://platform.claude.com/settings/billing and click **Buy credits**. Start with about £5 (it will be charged in dollars). You can add more later.
 2. Open https://platform.claude.com/settings/keys and click **Create key**. Name it "RecordScan".
 3. Copy the key. It starts with `sk-ant-`. You only see it once, so copy it now.
 4. Set a monthly spend limit in the Console, under Settings, then Limits. This is your safety net.
