@@ -936,7 +936,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .acc-row .acc-head { flex:1; min-width:0; }
 .past-list .acc-row { align-items:center; }
 .msgbtn { position:relative; flex:none; }
-.msgbtn.hot::after { content:""; position:absolute; top:-3px; right:-3px; width:10px; height:10px; border-radius:50%; background:var(--ink); border:2px solid var(--surface); }
+.msgbtn.hot { background:var(--accent); border-color:var(--accent); color:#fff; }
+.msgbtn.hot .ico { fill:currentColor; }
 .msg-panel .msg-thread { margin-top:12px; }
 .msg-panel .trk-note { min-height:0; margin:6px 0; }
 .msg-panel .trk-note:empty { display:none; }
@@ -4157,7 +4158,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 102";
+  var PAGE_BUILD = "6 Dec 2026, build 103";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
