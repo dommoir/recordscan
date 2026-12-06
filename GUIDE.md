@@ -1,6 +1,6 @@
 # Get RecordScan running: the simple guide
 
-No coding. About 20 minutes the first time. Most of it is making accounts.
+> **It might look daunting, but it isn't.** Put the kettle on and give it 20 to 30 minutes. Every step is below, you only do it once, and most of it is just making accounts. No coding needed.
 
 RecordScan is your own private copy. Your keys, your records and your passphrase stay with you. Nobody else can see them.
 

@@ -8,7 +8,7 @@ RecordScan is free. If it saves you time, [buy the maker a coffee](https://buyme
 
 ## Start here
 
-**New to all this? Follow the plain-English [setup guide](GUIDE.md).** It takes about 20 minutes and covers every account, key and click, with links.
+**New to all this? Follow the plain-English [setup guide](GUIDE.md).** It might look daunting, but it isn't. Put the kettle on and give it 20 to 30 minutes. It covers every account, key and click, with links.
 
 The button below does the hard part for you. It puts your own private copy on Netlify and asks for three settings: a passphrase, your Discogs token and your Anthropic key. Nobody else gets access to your keys or your records.
 
