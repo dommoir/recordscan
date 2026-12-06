@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 92";
+const SERVER_BUILD = "6 Dec 2026, build 93";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1374,7 +1374,8 @@ async function editSold(body) {
 }
 
 const PLANS = ["Keep", "List singly", "Bulk lot"];
-const VINYL_FLAGS = ["Visual marks to vinyl", "Warped", "Light surface noise", "Label damaged or written on"];
+// "Label damaged or written on" was split in two. The old wording stays allowed so records that already carry it can still be saved.
+const VINYL_FLAGS = ["Visual marks to vinyl", "Warped", "Light surface noise", "Label damaged", "Writing on label", "Label damaged or written on"];
 const SLEEVE_FLAGS = ["Sticker to sleeve", "Generic or no sleeve", "Ringwear to sleeve", "Seam split", "Writing on sleeve", "Cut-out or punched corner", "Stain or water damage"];
 const CONDITIONS = ["Mint (M)", "Near Mint (NM)", "Very Good Plus (VG+)", "Very Good (VG)", "Good Plus (G+)", "Good (G)", "Fair or Poor"];
 const SLEEVE_CONDITIONS = [...CONDITIONS, "Generic", "No cover"];

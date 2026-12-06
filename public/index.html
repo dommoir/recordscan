@@ -2204,7 +2204,7 @@ html.standalone #splash { display:flex; }
   // Everything chosen is written to the start of the notes.)
   var FLAG_GROUPS = [
     ["Plan", "radio", ["Keep", "Bulk lot"]],
-    ["Vinyl", "check", ["Visual marks to vinyl", "Warped", "Light surface noise", "Label damaged or written on"]],
+    ["Vinyl", "check", ["Visual marks to vinyl", "Warped", "Light surface noise", "Label damaged", "Writing on label"]],
     ["Sleeve", "check", ["Sticker to sleeve", "Generic or no sleeve", "Ringwear to sleeve", "Seam split", "Writing on sleeve", "Cut-out or punched corner", "Stain or water damage"]]
   ];
 
@@ -2991,7 +2991,7 @@ html.standalone #splash { display:flex; }
       '<label class="field" style="margin-top:8px">Asking price</label>' +
       '<input class="det-price" inputmode="decimal" autocomplete="off" placeholder="Blank uses the suggested price" value="' + esc(Number(x.ask) ? Number(x.ask).toFixed(2) : "") + '">' +
       '<details class="flags" style="margin-top:8px"><summary>Flags' + (p.flags.length ? " - " + p.flags.length : "") + '</summary>' +
-      '<div class="flag-group"><h4>Vinyl</h4>' + flagRows(FLAG_GROUPS[1][2]) + '</div>' +
+      '<div class="flag-group"><h4>Vinyl</h4>' + flagRows(FLAG_GROUPS[1][2].concat(LEGACY_FLAGS.filter(function (f) { return p.flags.indexOf(f) !== -1; }))) + '</div>' +
       '<div class="flag-group"><h4>Sleeve</h4>' + flagRows(FLAG_GROUPS[2][2]) + '</div></details>' +
       '<label class="field" style="margin-top:8px">Notes</label><textarea class="det-notes" rows="2">' + esc(p.text) + '</textarea>' +
       '<div class="det-msg status error" hidden></div>' +
@@ -3644,7 +3644,9 @@ html.standalone #splash { display:flex; }
   var PLANS_KNOWN = ["Keep", "List singly", "Bulk lot"];
   function planList() { return PLANS_KNOWN; }
   function planChoices() { return ["Keep", "Bulk lot"]; }
-  function flagList() { return FLAG_GROUPS[1][2].concat(FLAG_GROUPS[2][2]); }
+  // "Label damaged or written on" was split in two (build 93). Older records keep the old wording, so it is still recognised as a flag.
+  var LEGACY_FLAGS = ["Label damaged or written on"];
+  function flagList() { return FLAG_GROUPS[1][2].concat(FLAG_GROUPS[2][2], LEGACY_FLAGS); }
 
   function parseNotes(n) {
     var plan = "", flags = [], plans = planList(), known = flagList();
@@ -4095,7 +4097,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 92";
+  var PAGE_BUILD = "6 Dec 2026, build 93";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
