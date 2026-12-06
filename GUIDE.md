@@ -76,7 +76,9 @@ Get a phone alert when something sells on Discogs.
 ## Looking after it
 
 - **Back up your log:** Settings, then **Download backup**. Do it now and then.
-- **Updates:** the app tells you when a newer version exists. Your copy does not update by itself. To update, download the new files from https://github.com/dommoir/recordscan and upload them to your own copy, or ask whoever helped you set it up.
+- **Updates look after themselves.** Your copy checks the original once a day. When there is a newer version it updates your GitHub copy, and Netlify then rebuilds your app. Your records and keys are not touched, because they live in Netlify. The app also shows a bar when a newer version exists.
+  - **To turn automatic updates off:** in your GitHub copy go to Settings, then Secrets and variables, then Actions, then the Variables tab. Add a variable called `AUTO_UPDATE` with the value `off`.
+  - **To update right now:** open the **Actions** tab in your GitHub copy, pick **Keep RecordScan up to date**, and click **Run workflow**. If GitHub shows a green button to enable workflows, click it first.
 - **Never share your passphrase or keys.** If one leaks, delete it where you made it and make a new one.
 
 ## If something goes wrong

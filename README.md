@@ -435,6 +435,10 @@ Good to know:
 - After re-adding the Home Screen icon, alerts are off in the new copy. Open Settings, tap **Turn on alerts**, then **Send a test**.
 - Alerts are per phone. Turn them on in the app on each phone you want them on.
 
+## Automatic updates for copies
+
+If you made your copy with the Deploy button, a small workflow (`.github/workflows/update.yml`) checks the original once a day. When the original has a newer build, it copies the app files into your repo and Netlify redeploys. It only replaces the app files. Your keys and records live in Netlify and are not touched. To turn it off, add a repository variable called `AUTO_UPDATE` set to `off` (Settings, Secrets and variables, Actions, Variables), or disable the workflow in the Actions tab.
+
 ## Version checks
 
 The app tells you in two cases. If the page on your phone is older than your server (a home-screen app can stay open for days), a bar says "A new version is ready" with a Reload button. If the original on GitHub has a newer build than your copy, the bar says so and links to it, and Settings shows the same under Version. The server reads `public/version.json` from the original repository, at most every six hours. To point it at another repository, set the `UPDATE_REPO` environment variable (for example `yourname/yourrepo`). If you publish your own changes, keep `version.json` in step with the build number.

@@ -1,0 +1,46 @@
+# RecordScan. Copyright (c) 2026 Dom Moir. All rights reserved. See LICENSE.
+#
+# Keeps your copy of RecordScan up to date. Once a day it looks at the original on GitHub.
+# If the original has a newer build, it copies the app files into your repo, and Netlify then redeploys your site.
+# It only replaces the app files. Your keys and your records live in Netlify and are never touched.
+#
+# To turn it off: in your repo go to Settings, Secrets and variables, Actions, Variables,
+# add a variable called AUTO_UPDATE with the value off. Or open the Actions tab and disable this workflow.
+name: Keep RecordScan up to date
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    # Never runs on the original repo itself, and stays quiet if you switched it off.
+    if: github.repository != 'dommoir/recordscan' && vars.AUTO_UPDATE != 'off'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pull the latest RecordScan
+        env:
+          UPSTREAM: ${{ vars.UPDATE_REPO || 'dommoir/recordscan' }}
+        run: |
+          set -e
+          git clone --depth 1 "${UP_URL:-https://github.com/$UPSTREAM}" /tmp/upstream
+          build() { sed -n 's/.*"build"[^0-9]*\([0-9][0-9]*\).*/\1/p' "$1" | head -1; }
+          NEW=$(build /tmp/upstream/public/version.json)
+          OLD=$(build public/version.json)
+          echo "Yours: build ${OLD:-0}. Latest: build ${NEW:-0}."
+          if [ "${NEW:-0}" -le "${OLD:-0}" ]; then echo "Already up to date."; exit 0; fi
+          rm -rf public netlify
+          cp -r /tmp/upstream/public /tmp/upstream/netlify .
+          for f in package.json netlify.toml LICENSE GUIDE.md README.md; do
+            [ -f "/tmp/upstream/$f" ] && cp "/tmp/upstream/$f" .
+          done
+          git config user.name "RecordScan updater"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Update to RecordScan build $NEW"
+          git push
