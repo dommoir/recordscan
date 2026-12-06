@@ -39,6 +39,9 @@ const reply = (data, status = 200, extra = {}) =>
 
 // ---------------------------------------------------------------- http helper
 
+// The model that reads photos. Haiku is fast and cheap. Set CLAUDE_MODEL to claude-sonnet-5-5 in Netlify for a more careful read of hard labels.
+const DEFAULT_MODEL = "claude-haiku-5-5";
+
 // Is there a newer version? The original lives on GitHub; its public/version.json says which build is newest. Asked at most every thirty minutes.
 const UPDATE_REPO = "dommoir/recordscan";
 let updateCache = { at: 0, data: null };
@@ -143,7 +146,7 @@ async function readLabel(images) {
       "content-type": "application/json",
     },
     body: {
-      model: env("CLAUDE_MODEL", "claude-sonnet-5-5"),
+      model: env("CLAUDE_MODEL", DEFAULT_MODEL),
       max_tokens: 2000,
       messages: [{ role: "user", content }],
     },
@@ -858,7 +861,7 @@ async function readTracking(image) {
     method: "POST",
     headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: {
-      model: env("CLAUDE_MODEL", "claude-sonnet-5-5"),
+      model: env("CLAUDE_MODEL", DEFAULT_MODEL),
       max_tokens: 300,
       messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } }, { type: "text", text: TRACK_PROMPT }] }],
     },
@@ -991,7 +994,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 80";
+const SERVER_BUILD = "6 Dec 2026, build 81";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {

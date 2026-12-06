@@ -88,7 +88,7 @@ Paste each value with no spaces before or after, and no quote marks.
 | --- | --- |
 | `CURRENCY` | Currency for prices, for example `GBP`, `USD` or `EUR`. Defaults to GBP |
 | `ADD_TO_DISCOGS_DEFAULT` | Set to `true` to tick "Add to Discogs" automatically |
-| `CLAUDE_MODEL` | Set to `claude-haiku-5-5` for faster, cheaper reads. Defaults to `claude-sonnet-5-5` |
+| `CLAUDE_MODEL` | The model that reads photos. Defaults to `claude-haiku-5-5`, which is fast and cheap. Set it to `claude-sonnet-5-5` for a more careful read of hard labels |
 
 To hide the "Powered by Netlify" badge: **Project configuration** > **General** > **Powered by Netlify badge**.
 
@@ -353,7 +353,7 @@ Good to know:
 | "Claude could not read the photo (401)" | The Anthropic key is wrong or missing | Create a new key, paste it into `ANTHROPIC_API_KEY`, drop the zip again |
 | "Claude could not read the photo (400)" mentioning credit | No credit on the Anthropic account | Add credit under Billing in console.anthropic.com |
 | "Discogs search failed (401)" | The Discogs token is wrong | Generate a new token, paste it into `DISCOGS_TOKEN`, drop the zip again. Use the personal access token, not the key or secret |
-| "That took too long" | Netlify gives each step about 10 seconds | Retake the photo closer, or set `CLAUDE_MODEL` to `claude-haiku-5-5` and drop the zip again |
+| "That took too long" | Netlify gives each step about 10 seconds | Retake the photo closer. If you set `CLAUDE_MODEL` to `claude-sonnet-5-5`, remove it so the faster default is used |
 | Blank page or "Page not found" | The files were dropped inside an extra folder | Drop the zip itself, or the unzipped folder that contains `netlify.toml` and `public` directly |
 | "Server error" mentioning a missing package | Netlify did not install what the app needs | Drop the zip again and wait for it to finish. If it persists, tell whoever sent you the app |
 | Collection stuck loading | Discogs asks apps to slow down | Wait a minute, then tap **Refresh from Discogs** |
