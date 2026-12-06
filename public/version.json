@@ -1,5 +1,5 @@
 {
-  "build": 83,
+  "build": 84,
   "date": "6 Dec 2026",
-  "notes": "Fix: Check my setup now works."
+  "notes": "Error messages now use plain words, not numbers."
 }

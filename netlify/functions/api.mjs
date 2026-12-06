@@ -130,6 +130,21 @@ function parseLabelJson(text) {
   return out.artist || out.title || out.catno || out.barcode ? out : null;
 }
 
+// A web answer code in plain words, for messages people read. Nobody should have to know what a 401 is.
+export function why(status) {
+  const n = Number(status);
+  if (n === 400 || n === 422) return "the request was not accepted";
+  if (n === 401) return "the key was not accepted";
+  if (n === 403) return "permission was refused";
+  if (n === 404) return "it could not be found";
+  if (n === 408 || n === 504) return "it took too long";
+  if (n === 409) return "it clashed with another change";
+  if (n === 429) return "too many requests too quickly";
+  if (n >= 500) return "the service is having trouble right now";
+  return "an unexpected answer came back";
+}
+const theirWords = (data) => (data && typeof data.message === "string" && data.message && data.message.length < 200 ? ` Discogs says: ${data.message}` : "");
+
 // Turns Claude's refusals into something a person can act on. Empty when there is nothing better to say than Claude's own words.
 export function claudeProblem(status, data) {
   const m = str(data && data.error && data.error.message || data && data.message);
@@ -157,7 +172,7 @@ export async function setupCheck() {
       const { status, data } = await httpJson("https://api.discogs.com/oauth/identity", { headers: discogsHeaders(), timeoutMs: 8000 });
       if (status === 200 && data.username) return { ok: true, msg: "Connected to Discogs as " + data.username + "." };
       if (status === 401) return { ok: false, msg: "Discogs did not accept DISCOGS_TOKEN. Make a new one and paste it into Netlify.", fix };
-      return { ok: false, msg: `Discogs answered with an error (${status}). Try again in a minute.` };
+      return { ok: false, msg: `Discogs did not answer properly: ${why(status)}. Try again in a minute.` };
     } catch (e) { return { ok: false, msg: "Could not reach Discogs. Try again in a minute." }; }
   };
   const claude = async () => {
@@ -171,7 +186,7 @@ export async function setupCheck() {
         timeoutMs: 12000,
       });
       if (status === 200) return { ok: true, msg: "Your Claude key works and has credit. Photos are read with " + model + "." };
-      const m = claudeProblem(status, data) || `Claude answered with an error (${status}).`;
+      const m = claudeProblem(status, data) || `Claude did not answer properly: ${why(status)}.`;
       const fix = /balance/i.test(m) ? { text: "Add Claude credit", url: "https://platform.claude.com/settings/billing" } : { text: "Check your Claude key", url: claudeUrl };
       return { ok: false, msg: m, fix };
     } catch (e) { return { ok: false, msg: "Could not reach Claude. Try again in a minute." }; }
@@ -208,7 +223,7 @@ async function readLabel(images) {
   });
   if (status !== 200) {
     const msg = (data.error && data.error.message) || data.message || "Unknown error";
-    throw new ApiError(claudeProblem(status, data) || `Claude could not read the photo (${status}): ${msg}`);
+    throw new ApiError(claudeProblem(status, data) || `Claude could not read the photo: ${why(status)}.`);
   }
   const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
   const parsed = parseLabelJson(text);
@@ -280,7 +295,7 @@ async function searchRaw(params) {
   const { status, data } = await httpJson("https://api.discogs.com/database/search?" + q, {
     headers: discogsHeaders(),
   });
-  if (status !== 200) throw new ApiError(`Discogs search failed (${status}): ${data.message || ""}`);
+  if (status !== 200) throw new ApiError(`Discogs search failed: ${why(status)}.${theirWords(data)}`);
   return data.results || [];
 }
 
@@ -391,7 +406,7 @@ let usernameCache = null;
 async function discogsUsername() {
   if (!usernameCache) {
     const { status, data } = await httpJson("https://api.discogs.com/oauth/identity", { headers: discogsHeaders() });
-    if (status !== 200) throw new ApiError(`Could not confirm your Discogs username (${status}).`);
+    if (status !== 200) throw new ApiError(`Could not confirm your Discogs username: ${why(status)}.`);
     usernameCache = data.username;
   }
   return usernameCache;
@@ -403,7 +418,7 @@ async function collectionFields() {
   if (fieldsCache && Date.now() - fieldsCache.at < 3600000) return fieldsCache.list;
   const user = await discogsUsername();
   const { status, data } = await httpJson(`https://api.discogs.com/users/${user}/collection/fields`, { headers: discogsHeaders() });
-  if (status !== 200) throw new ApiError(`Could not read your Discogs collection fields (${status}).`);
+  if (status !== 200) throw new ApiError(`Could not read your Discogs collection fields: ${why(status)}.`);
   fieldsCache = { at: Date.now(), list: data.fields || [] };
   return fieldsCache.list;
 }
@@ -575,7 +590,7 @@ async function collectionPage(page) {
     { headers: discogsHeaders() }
   );
   if (status === 429) throw new ApiError("Discogs asked us to slow down.", 429);
-  if (status !== 200) throw new ApiError(`Discogs collection failed (${status}): ${data.message || ""}`);
+  if (status !== 200) throw new ApiError(`Discogs collection failed: ${why(status)}.${theirWords(data)}`);
   const pg = data.pagination || {};
   return {
     page: pg.page || p,
@@ -590,7 +605,7 @@ async function collectionValue() {
   const { status, data } = await httpJson(`https://api.discogs.com/users/${user}/collection/value`, {
     headers: discogsHeaders(),
   });
-  if (status !== 200) throw new ApiError(`Discogs value lookup failed (${status}): ${data.message || ""}`);
+  if (status !== 200) throw new ApiError(`Discogs value lookup failed: ${why(status)}.${theirWords(data)}`);
   return { minimum: data.minimum, median: data.median, maximum: data.maximum };
 }
 
@@ -923,7 +938,7 @@ async function readTracking(image) {
   });
   if (status !== 200) {
     const msg = (data.error && data.error.message) || data.message || "Unknown error";
-    throw new ApiError(claudeProblem(status, data) || `Claude could not read the photo (${status}): ${msg}`);
+    throw new ApiError(claudeProblem(status, data) || `Claude could not read the photo: ${why(status)}.`);
   }
   const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
   let raw = "";
@@ -1049,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 83";
+const SERVER_BUILD = "6 Dec 2026, build 84";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1288,7 +1303,7 @@ async function returnSold(id, at, add) {
   if (!row) throw new ApiError("That sold record was not found.", 404);
   if (add) {
     const added = await once("readd", () => addToCollection(str(id)));
-    if (/^failed/.test(added.status)) throw new ApiError(`Discogs would not add it back to your collection (${added.status.replace(/^failed \(|\)$/g, "")}).`);
+    if (/^failed/.test(added.status)) throw new ApiError(`Discogs would not add it back to your collection: ${why(added.status.replace(/^failed \(|\)$/g, ""))}.`);
   }
   const stamp = ukStamp();
   const hist = parseHistory(row.sold_history);
@@ -1911,11 +1926,11 @@ async function orderMessages(oid, text) {
     if (msg.length > 2000) throw new ApiError("That message is too long. Keep it under 2000 characters.", 400);
     const sent = await httpJson(url, { method: "POST", headers: discogsHeaders(true), body: { message: msg } });
     if (sent.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
-    if (sent.status < 200 || sent.status >= 300) throw new ApiError("Discogs did not take the message (" + sent.status + ").", 502);
+    if (sent.status < 200 || sent.status >= 300) throw new ApiError("Discogs did not take the message: " + why(sent.status) + ".", 502);
   }
   const res = await httpJson(url + "?per_page=50", { headers: discogsHeaders() });
   if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
-  if (res.status !== 200) throw new ApiError("Discogs did not send the messages (" + res.status + ").", 502);
+  if (res.status !== 200) throw new ApiError("Discogs did not send the messages: " + why(res.status) + ".", 502);
   // Looking at the thread, or writing in it, settles the new-activity marker. Our own message moves the order's activity time, so note the new one.
   try {
     const det = await httpJson("https://api.discogs.com/marketplace/orders/" + encodeURIComponent(id), { headers: discogsHeaders() });
@@ -1930,7 +1945,7 @@ async function fetchOrders() {
   const res = await httpJson("https://api.discogs.com/marketplace/orders?sort=created&sort_order=desc&per_page=25", { headers: discogsHeaders() });
   if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
   if (res.status === 401 || res.status === 403) throw new ApiError("Discogs would not list your orders. Check DISCOGS_TOKEN belongs to your seller account.", 502);
-  if (res.status !== 200) throw new ApiError("Discogs did not send your orders (" + res.status + ").", 502);
+  if (res.status !== 200) throw new ApiError("Discogs did not send your orders: " + why(res.status) + ".", 502);
   return (Array.isArray(res.data && res.data.orders) ? res.data.orders : []).map(normaliseOrder).filter((o) => o.id);
 }
 
@@ -2152,7 +2167,7 @@ async function syncListingsPage(page, statusIn, firstIn, lastIn) {
     await store().setJSON("listings_build", prior);
     return { page: n, pages: 1, got: 0, done: false };
   }
-  if (res.status !== 200) throw new ApiError("Discogs did not send your listings (" + res.status + ").", 502);
+  if (res.status !== 200) throw new ApiError("Discogs did not send your listings: " + why(res.status) + ".", 502);
   const pages = Math.max(Number(res.data && res.data.pagination && res.data.pagination.pages) || 1, 1);
   const got = (Array.isArray(res.data && res.data.listings) ? res.data.listings : []).map(normaliseListing).filter((l) => l.id);
   const items = { ...prior };
@@ -2177,7 +2192,7 @@ async function getListing(id) {
   if (res.status === 404) throw new ApiError("Discogs could not find that listing. It may have sold. Sync your listings.", 404);
   if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
   if (res.status === 401 || res.status === 403) throw new ApiError("Discogs would not let this token read that listing.", 502);
-  if (res.status !== 200 || !res.data || !res.data.price) throw new ApiError("Discogs did not send the listing (" + res.status + ").", 502);
+  if (res.status !== 200 || !res.data || !res.data.price) throw new ApiError("Discogs did not send the listing: " + why(res.status) + ".", 502);
   return res.data;
 }
 
@@ -2234,7 +2249,7 @@ async function updateListing(idIn, change, relIn) {
   if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
   if (res.status === 401 || res.status === 403) throw new ApiError("Discogs would not let this token change listings. It needs to belong to the seller account.", 502);
   if (res.status === 404) throw new ApiError("Discogs could not find that listing. It may have sold. Sync your listings.", 404);
-  if (res.status !== 200 && res.status !== 204) throw new ApiError("Discogs refused the change" + (res.data && res.data.message ? ": " + String(res.data.message).slice(0, 160) : " (" + res.status + ")") + ".", 502);
+  if (res.status !== 200 && res.status !== 204) throw new ApiError("Discogs refused the change" + (res.data && res.data.message ? ": " + String(res.data.message).slice(0, 160) : ": " + why(res.status)) + ".", 502);
 
   const after = await getListing(id);
   const now = Number(after.price.value) || 0;
@@ -2302,7 +2317,7 @@ async function createListingFromLog(idIn, atIn, statusIn) {
   if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
   if (res.status === 401 || res.status === 403) throw new ApiError("Discogs would not let this token create listings. It needs to belong to the seller account.", 502);
   if (res.status === 404) throw new ApiError("Discogs does not know that release.", 404);
-  if (res.status !== 200 && res.status !== 201) throw new ApiError("Discogs refused the listing" + (res.data && res.data.message ? ": " + String(res.data.message).slice(0, 160) : " (" + res.status + ")") + ".", 502);
+  if (res.status !== 200 && res.status !== 201) throw new ApiError("Discogs refused the listing" + (res.data && res.data.message ? ": " + String(res.data.message).slice(0, 160) : ": " + why(res.status)) + ".", 502);
   const listingId = str(res.data && res.data.listing_id);
   if (!listingId) throw new ApiError("Discogs did not say whether the listing was created. Sync your listings and check before trying again.", 502);
 
@@ -2505,7 +2520,7 @@ const handle = async (req) => {
   } catch (e) {
     if (e instanceof LogConflict) throw e;
     if (e instanceof ApiError) return reply({ error: e.message }, e.code);
-    return reply({ error: "Server error: " + e.message }, 500);
+    return reply({ error: "Something went wrong on the server. Try again in a minute. If it keeps happening, tap Settings, then Check my setup. (" + String(e.message || e).slice(0, 120) + ")" }, 500);
   }
 };
 
@@ -2517,7 +2532,7 @@ export default async (req) => {
     try {
       return await logCtx.run({ etag: undefined, memo }, () => handle(write ? req.clone() : req));
     } catch (e) {
-      if (!(e instanceof LogConflict)) return reply({ error: "Server error: " + e.message }, 500);
+      if (!(e instanceof LogConflict)) return reply({ error: "Something went wrong on the server. Try again in a minute. If it keeps happening, tap Settings, then Check my setup. (" + String(e.message || e).slice(0, 120) + ")" }, 500);
       if (attempt >= 5) return reply({ error: "Another save landed at the same moment. Nothing was lost. Try that again." }, 409);
       await new Promise((r) => setTimeout(r, 40 + Math.random() * 160));
     }
