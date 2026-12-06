@@ -52,7 +52,7 @@ Treat the token like a password. Anyone who has it can act on your Discogs accou
 
 ### Anthropic API key
 
-1. Go to console.anthropic.com and create an account, or sign in.
+1. Go to platform.claude.com and create an account, or sign in.
 2. Open the **Billing** section (under Settings) and add a card and some credit. The key will not work until credit has been added. A small amount goes a long way, because each label read is a single short request.
 3. In the same Settings area, find **Limits** and set a monthly spend limit, so a mistake can never run up a large bill.
 4. Go to **API keys** and click **Create key**. Give it a name like "RecordScan".
@@ -355,7 +355,7 @@ Good to know:
 | Asks you to sign in after you changed `ACCESS_PIN` | Changing the passphrase signs every phone out on purpose | Sign in with the new passphrase, or Face ID. Every phone needs to once |
 | "Set ACCESS_PIN in your Netlify environment variables" | The variable is missing, or not picked up yet | Add `ACCESS_PIN`, then drop the zip onto the Deploys page again |
 | "Claude could not read the photo (401)" | The Anthropic key is wrong or missing | Create a new key, paste it into `ANTHROPIC_API_KEY`, drop the zip again |
-| "Claude could not read the photo (400)" mentioning credit | No credit on the Anthropic account | Add credit under Billing in console.anthropic.com |
+| "Your Claude balance is empty" | No credit on the Anthropic account | Add credit under Billing at platform.claude.com/settings/billing |
 | "Discogs search failed (401)" | The Discogs token is wrong | Generate a new token, paste it into `DISCOGS_TOKEN`, drop the zip again. Use the personal access token, not the key or secret |
 | "That took too long" | Netlify gives each step about 10 seconds | Retake the photo closer. If you set `CLAUDE_MODEL` to `claude-sonnet-5-5`, remove it so the faster default is used |
 | Blank page or "Page not found" | The files were dropped inside an extra folder | Drop the zip itself, or the unzipped folder that contains `netlify.toml` and `public` directly |
