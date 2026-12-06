@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 97";
+const SERVER_BUILD = "6 Dec 2026, build 99";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2481,11 +2481,19 @@ async function photoSave(body, origin) {
   return { url: origin + "/api/p/" + id, days: PHOTO_DAYS };
 }
 
+// What a buyer sees when they open a photo link after it has expired. The expiry is part of the address, so this works even after the photo itself is cleared out.
+const PHOTO_GONE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Photo expired</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font:18px/1.5 -apple-system,system-ui,sans-serif;background:#111;color:#eee;text-align:center;padding:24px}main{max-width:420px}h1{font-size:22px;margin:0 0 12px}p{margin:0 0 10px;color:#bbb}</style></head>
+<body><main><h1>Well, you took your sweet time to check, babes.</h1><p>That photo is LONG gone.</p><p>Message the seller if you still need to see it.</p></main></body></html>`;
+
 async function photoServe(id) {
   const m = PHOTO_ID.exec(String(id || ""));
   const gone = new Response("Not found", { status: 404, headers: { "cache-control": "no-store", "x-robots-tag": "noindex" } });
   if (!m) return gone;
-  if (parseInt(m[1], 36) < Date.now()) { await store().delete("photo:" + id).catch(() => {}); return gone; }
+  if (parseInt(m[1], 36) < Date.now()) {
+    await store().delete("photo:" + id).catch(() => {});
+    return new Response(PHOTO_GONE_PAGE, { status: 410, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600", "x-robots-tag": "noindex, nofollow", "x-content-type-options": "nosniff" } });
+  }
   const d = await store().get("photo:" + id, { type: "json" }).catch(() => null);
   if (!d || !d.b64) return gone;
   return new Response(Buffer.from(d.b64, "base64"), {
