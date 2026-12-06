@@ -161,7 +161,7 @@ When **Add to Discogs** is ticked, the media and sleeve conditions you pick, and
 
 ### Plan and condition flags
 
-The **Plan** is one choice: Keep (the default) or Bulk lot. (Selling is no longer a plan: use **List on Discogs**, just above the Log record button.) Then tick any that apply under **Vinyl** (visual marks, warped, light surface noise, label damaged) and **Sleeve** (sticker, no sleeve, ringwear, seam split, writing, cut-out, stain). Everything you choose is written at the start of the notes column, so you can filter for it in a spreadsheet later.
+The **Plan** is one choice: Keep (the default) or Bulk lot. (Selling is no longer a plan: use **List on Discogs**, just above the Log record button.) Then tick any that apply under **Vinyl** (visual marks, warped, light surface noise, label damaged, writing on label) and **Sleeve** (sticker, no sleeve, ringwear, seam split, writing, cut-out, stain). Everything you choose is written at the start of the notes column, so you can filter for it in a spreadsheet later.
 
 ### No accidental doubles
 
@@ -235,9 +235,14 @@ If you ever change the icon, the launch images need remaking to match (the roadm
 
 ## Settings
 
-Tap the **Settings** button at the top of the app (the sliders icon). This is where the app's controls live. For now it holds sale alerts and security:
+Tap the **Settings** button at the top of the app (the sliders icon). This is where the app's controls live:
 
 - **Sale alerts:** turn alerts on or off for this phone and send yourself a test. See Sale alerts below.
+- **Appearance:** automatic (follows your phone), light or dark.
+- **Backup:** download your whole log as a file, or restore from one.
+- **Check my setup:** tests your Claude key and balance, your Discogs token, your passphrase and saving, and says which one needs fixing.
+- **Version:** which build you are on, and whether a newer one exists.
+- **Support:** buy the maker a coffee, or say hello (see Say hello, below).
 - **Add Face ID** on the phone you are using, so you can unlock the app without typing the passphrase. You can add several phones. Each can be removed here.
 - **Sign out** of this phone.
 - **Sign out everywhere**, which ends every session on every phone. Face ID unlock is kept.
@@ -441,6 +446,14 @@ Good to know:
 - After re-adding the Home Screen icon, alerts are off in the new copy. Open Settings, tap **Turn on alerts**, then **Send a test**.
 - Alerts are per phone. Turn them on in the app on each phone you want them on.
 
+## Selling on Vinted too
+
+Open a record in Collection and tap **Vinted**, next to **Update on Discogs**. It copies a ready-to-paste title and description for that copy to your clipboard: artist, title, format and year, label and catalogue number, both grades, your flags in plain English (for example "Writing on the label") and your own notes. The message that appears tells you the price to type in. If the record has several copies, it describes the first.
+
+You then open the Vinted app, add your own photos and post it yourself. RecordScan does not post to Vinted for you: Vinted's only listing API is for approved Pro sellers, and its terms do not allow bots or other apps to post on your behalf. It also does not use Discogs images. Those are restricted to use alongside Discogs, and photos of your actual copy sell used records better anyway.
+
+If a record is for sale on both sites, take it down on the other one as soon as it sells.
+
 ## Condition photos in order messages
 
 On the Sales screen, the message box has a **Condition photo** button. It shrinks the photo, saves it on your own site under a long random address, and adds that link to your message. The buyer taps the link to see it. Discogs messages cannot carry attachments, so a link is the way.
@@ -492,7 +505,7 @@ Each order in the Sales card is a row (buyer, status dot, record count, price). 
 
 ## Buyer messages (build 47)
 
-Open an order in the Sales card and tap Messages to read the thread with the buyer and reply. The app reads and writes the thread through Discogs (`/marketplace/orders/{id}/messages`). Three one-tap replies fill the box for you to edit. An order whose Discogs activity time moves gets a dot on its message icon, and counts towards the Sell badge; the scheduled check also sends a phone alert with the buyer's latest message. Opening the thread clears the marker.
+Open an order in the Sales card and tap Messages to read the thread with the buyer and reply. The app reads and writes the thread through Discogs (`/marketplace/orders/{id}/messages`). Three one-tap buttons (Posting, Packed, Sent) fill the box with a ready sentence for you to edit. The camera button adds a condition photo as a link (see Condition photos in order messages, below). An order whose Discogs activity time moves gets a dot on its message icon, and counts towards the Sell badge; the scheduled check also sends a phone alert with the buyer's latest message. Opening the thread clears the marker.
 
 ## Licence
 

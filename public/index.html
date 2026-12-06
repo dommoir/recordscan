@@ -4157,7 +4157,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 97";
+  var PAGE_BUILD = "6 Dec 2026, build 98";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5293,8 +5293,16 @@ html.standalone #splash { display:flex; }
       box("tag", "What is a bulk lot?", '<p>A bulk lot is a batch of records you sell to one buyer as a single sale, like a job lot. It suits records worth too little to list one by one.</p>' +
         '<p>Choosing <b>Bulk lot</b> on a record only labels it, so you can find it later. Nothing is sent to Discogs. <b>Keep</b> means it stays in your collection, and <b>Sell</b> lists it on its own.</p>' +
         '<p>See the pile in the <b>Bulk lot</b> view on the Sell tab, where you can refresh prices and export the list, or use the For sale filter in Collection. You then put the lot together yourself, wherever you sell it.</p>') +
+      box("copy", "Selling on Vinted too", '<p>Open a record in Collection and tap <b>Vinted</b>, next to Update on Discogs. It copies a ready-to-paste title and description for that copy: label, format, year, both grades, your flags in plain English and your notes. The message that appears also tells you the price to type in.</p>' +
+        '<p>Then open the Vinted app, add your own photos and post it yourself. RecordScan cannot post for you, because Vinted does not allow other apps to do that.</p>' +
+        '<p>If a record is for sale on both Discogs and Vinted, take it down on the other one as soon as it sells.</p>') +
+      box("camera", "Condition photos for buyers", '<p>On the Sales tab, open an order and tap the speech bubble. The camera button adds a photo of the record to your message as a link. The buyer taps the link to see it, which settles condition questions before they start.</p>' +
+        '<p>Anyone with the link can see the photo, nobody else can find it, and it is deleted after 60 days. Discogs messages cannot carry attachments, so a link is the way.</p>') +
+      box("check", "Settings, setup check and updates", '<p><b>Check my setup</b> in Settings tests your Claude key and balance, your Discogs token, your passphrase and saving, and says which one needs fixing.</p>' +
+        '<p><b>Appearance</b> switches between automatic, light and dark.</p>' +
+        '<p>When a newer version exists, a bar says so. Copies made with the Deploy button update themselves once a day. <b>Say hello to Dom</b> is optional: it shares a random ID, the app version, your time zone and a scan count, nothing about your records.</p>') +
       box("chat", "Alerts and messages", '<p>Turn on sale alerts at the top of Settings. On an iPhone the app must be on your Home Screen first. You get a push for a new sale and for a new buyer message, and the app icon shows a count.</p>' +
-        '<p>Messages work for refunded and cancelled orders too. Open the Refunded filter on the Sales tab to find them.</p>') +
+        '<p>Messages work for refunded and cancelled orders too. Open the Refunded filter on the Sales tab to find them. The Posting, Packed and Sent buttons fill the box with a ready sentence for you to edit.</p>') +
       box("dl", "Backup and restore", '<p>Settings, then Backup. <b>Download backup</b> saves your whole log as a file. Do it now and then. <b>Restore from file</b> puts back any records that went missing, and only replaces the whole log if you tell it to.</p>') +
       box("refresh", "If something looks wrong", '<p>Close and reopen the app. The build number sits at the bottom of the screen and on the launch screen, which helps if you ask for help.</p>' +
         '<p>If saves fail, or your collection looks short, run a backup first, then sync from Collection.</p>');

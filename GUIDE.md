@@ -72,6 +72,13 @@ Open it from the new icon from now on.
 3. Point the camera at a record label. Check the match, then save.
 4. Optional, but it really helps: say hello. In Settings, tap **Say hello to Dom** and count yourself in as an early adopter. Dom is sharing RecordScan with a small group first, and knowing how many people use it and how many labels they scan tells him what to build next. It sends a random ID, the app version, your time zone and your scan count about once a day, plus an email only if you add one (handy for hearing about updates). Never your records, keys or Discogs details. It is off unless you tap yes, and you can stop it any time.
 
+## Handy things to know
+
+- **Dark mode:** Settings, then Appearance, to choose automatic, light or dark.
+- **Selling on Vinted too:** open a record and tap **Vinted**. It copies a ready-made title and description. You add your own photos in the Vinted app and post it yourself.
+- **Proving the condition to a buyer:** on the Sales tab, open an order's messages and tap the camera button. It adds a photo of the record to your message as a link, and the link stops working after 60 days.
+- **Help:** the question mark at the top of the app explains the screens in plain words.
+
 ## Optional: sale alerts
 
 Get a phone alert when something sells on Discogs.
