@@ -4158,7 +4158,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 104";
+  var PAGE_BUILD = "6 Dec 2026, build 105";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5196,6 +5196,24 @@ html.standalone #splash { display:flex; }
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
     });
   }
+  // Condition photo link style: "plain" is the safe default. "tidy" wraps the link in Discogs forum code, which may or may not render in order messages (a test).
+  function linkStyle() { try { return localStorage.getItem("rs_link_style") === "tidy" ? "tidy" : "plain"; } catch (e) { return "plain"; } }
+  function setLinkStyle(v) {
+    try { if (v === "tidy") localStorage.setItem("rs_link_style", "tidy"); else localStorage.removeItem("rs_link_style"); } catch (e) {}
+    var seg = $("linkSeg");
+    if (seg) Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+      var on = b.getAttribute("data-v") === linkStyle();
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function linkStyleHtml() {
+    var cur = linkStyle();
+    return '<div class="seg" id="linkSeg" role="group" aria-label="Condition photo link">' +
+      [["plain", "Plain link"], ["tidy", "Tidy link (test)"]].map(function (o) {
+        return '<button class="seg-b' + (cur === o[0] ? " on" : "") + '" type="button" data-act="seclink" data-v="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>';
+      }).join("") + '</div>' +
+      '<p class="coll-note">Plain link is the safe one. Tidy link sends [url=...]Condition photo[/url], which only looks right if Discogs shows it as a link in order messages. Send one to a friend first. If you see the square brackets, switch back.</p>';
+  }
   function themeHtml() {
     var cur = themeNow();
     return '<div class="seg" id="themeSeg" role="group" aria-label="Appearance">' +
@@ -5221,6 +5239,7 @@ html.standalone #splash { display:flex; }
       '<div id="alertsBlock">' + alertsHtml() + '</div>' +
       '<div id="listingsBlock">' + listingsSettingsHtml() + '</div>' +
       '<h4 class="coll-h" style="margin-top:14px">Appearance</h4>' + themeHtml() +
+      '<h4 class="coll-h" style="margin-top:14px">Condition photo link</h4>' + linkStyleHtml() +
       '<h4 class="coll-h" style="margin-top:14px">Face ID unlock</h4>' +
       (keys.length ? keys.map(function (k) {
         return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(k.label || "Passkey") + '</strong> <span class="coll-note">added ' + esc(k.created || "") + '</span></p>' +
@@ -5375,6 +5394,7 @@ html.standalone #splash { display:flex; }
     }
 
     if (act === "sectheme") { setTheme(el.getAttribute("data-v")); return; }
+    if (act === "seclink") { setLinkStyle(el.getAttribute("data-v")); return; }
     if (act === "sechello") { openHello(); return; }
     if (act === "sechelloon") { setHelloOn(true, el); return; }
     if (act === "sechellono") { setHelloOn(false, el); return; }
@@ -6287,7 +6307,7 @@ html.standalone #splash { display:flex; }
       var url = await fileToJpeg(file, 1600);
       var out = await api("/api/photo", { image: url });
       if (msg.open !== oid) return;
-      var line = "Condition photo:\n\n" + out.url;
+      var line = linkStyle() === "tidy" ? "[url=" + out.url + "]Condition photo[/url]" : "Condition photo:\n\n" + out.url;
       msg.text = msg.text && msg.text.trim() ? msg.text.replace(/\s+$/, "") + "\n\n" + line : line;
       msg.err = "Photo added. The link works for " + out.days + " days.";
     } catch (e) { if (msg.open !== oid) return; msg.err = e.message || "Could not add that photo."; }

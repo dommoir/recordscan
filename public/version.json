@@ -1,5 +1,5 @@
 {
-  "build": 104,
+  "build": 105,
   "date": "6 Dec 2026",
-  "notes": "A condition photo adds a label, a blank line, then the link, so the link is easy to double-tap."
+  "notes": "A Settings switch tests a tidy clickable photo link in messages."
 }
