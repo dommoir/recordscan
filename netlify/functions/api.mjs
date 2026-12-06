@@ -1063,7 +1063,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 87";
+const SERVER_BUILD = "6 Dec 2026, build 88";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2336,6 +2336,84 @@ async function createListingFromLog(idIn, atIn, statusIn) {
   return { ok: true, id: listingId, rel: id, price: entry.v, currency: entry.c, status: entry.st, verified: !!after, item: entry };
 }
 
+// ---------------------------------------------------------------- hello (the optional install counter)
+// A person can choose to say hello. Their copy then sends a random ID, the app build, their time zone and an optional email,
+// at most once a day, to the maker's own site, which keeps it. Setting HELLO_COLLECT=on makes a site that collector.
+// Nothing is sent unless the person said yes, and saying no deletes their entry.
+const HELLO_URL = "https://recordscan.netlify.app/api/hello";
+const HELLO_MAX = 1000;
+export const validEmail = (e) => typeof e === "string" && e.length <= 120 && /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
+const cleanTz = (v) => { const s = str(v); return s.length <= 50 && /^([A-Za-z_]+(\/[A-Za-z_+\-0-9]+){1,2}|UTC)$/.test(s) ? s : ""; };
+
+async function helloState() {
+  const d = await store().get("hello", { type: "json" });
+  return d && typeof d === "object" ? d : { on: false };
+}
+async function sendHello(payload) {
+  try {
+    const { status } = await httpJson(env("HELLO_URL") || HELLO_URL, { method: "POST", headers: { "content-type": "application/json" }, body: payload, timeoutMs: 5000 });
+    return status === 200;
+  } catch { return false; }
+}
+// Once a day (or at once when someone has just said yes), tell the collector this copy is alive.
+async function maybeHello(force, tz) {
+  try {
+    const h = await helloState();
+    if (!h.on || !h.id) return;
+    const z = cleanTz(tz);
+    if (z && h.tz !== z) { h.tz = z; await store().setJSON("hello", h); }
+    if (!force && Date.now() - (h.sent || 0) < 20 * 3600 * 1000) return;
+    if (await sendHello({ id: h.id, build: buildNo(SERVER_BUILD), email: h.email || "", tz: h.tz || "" })) {
+      h.sent = Date.now();
+      await store().setJSON("hello", h);
+    }
+  } catch { /* never let this get in the way of the app */ }
+}
+async function setHello(body) {
+  const cur = await helloState();
+  if (body.on !== true) {
+    if (cur.on && cur.id) await sendHello({ id: cur.id, remove: true });
+    await store().setJSON("hello", { on: false, id: cur.id || "" });
+    return { on: false, email: "" };
+  }
+  const email = str(body.email);
+  if (email && !validEmail(email)) throw new ApiError("That email does not look right. Leave it blank if you would rather not add one.", 400);
+  await store().setJSON("hello", { on: true, id: cur.id || randomBytes(12).toString("hex"), email, tz: cleanTz(body.tz) || cur.tz || "", sent: 0 });
+  await maybeHello(true);
+  return { on: true, email };
+}
+// The collector: a public address that only works on a site with HELLO_COLLECT=on. It accepts a tiny, checked payload and nothing else.
+async function helloCollect(body) {
+  if (env("HELLO_COLLECT") !== "on") throw new ApiError("Not found", 404);
+  const id = str(body.id);
+  if (!/^[a-f0-9]{24}$/.test(id)) throw new ApiError("That did not look right.", 400);
+  const key = "inst:" + id;
+  if (body.remove === true) { await store().delete(key); return { ok: true }; }
+  const build = Math.floor(Number(body.build));
+  if (!(build >= 1 && build <= 99999)) throw new ApiError("That did not look right.", 400);
+  const prev = await store().get(key, { type: "json" });
+  if (!prev) {
+    const { blobs } = await store().list({ prefix: "inst:" });
+    if (blobs.length >= HELLO_MAX) throw new ApiError("Full for now.", 429);
+  }
+  const email = str(body.email);
+  const now = Date.now();
+  await store().setJSON(key, { id, first: prev ? prev.first : now, last: now, build, tz: cleanTz(body.tz), email: validEmail(email) ? email : "", pings: (prev ? prev.pings || 0 : 0) + 1 });
+  return { ok: true };
+}
+async function installsView() {
+  if (env("HELLO_COLLECT") !== "on") throw new ApiError("Not found", 404);
+  const { blobs } = await store().list({ prefix: "inst:" });
+  const rows = (await Promise.all(blobs.slice(0, HELLO_MAX).map((b) => store().get(b.key, { type: "json" })))).filter(Boolean);
+  rows.sort((a, b) => b.last - a.last);
+  const week = Date.now() - 7 * 86400000;
+  return {
+    total: rows.length,
+    active7: rows.filter((r) => r.last >= week).length,
+    rows: rows.slice(0, 100).map((r) => ({ build: r.build, tz: r.tz, first: r.first, last: r.last, email: r.email })),
+  };
+}
+
 const handle = async (req) => {
   const url = new URL(req.url);
   const route = url.pathname.replace(/^\/api/, "") || "/";
@@ -2374,6 +2452,7 @@ const handle = async (req) => {
     }
     if (route === "/logout" && post) return reply({ ok: true }, 200, { "set-cookie": CLEAR_COOKIE });
     if (route === "/cron/sales" && (post || req.method === "GET")) return await cronSales(req, url);
+    if (route === "/hello" && post) return reply(await helloCollect(await req.json().catch(() => ({}))));
 
     if (!signedIn) return reply({ error: "Sign in needed" }, 401);
 
@@ -2424,7 +2503,9 @@ const handle = async (req) => {
       }
       if (route === "/sold") return reply(await soldView());
       if (route === "/digital") return reply({ map: await readDigital() });
-      if (route === "/update") return reply(await updateInfo());
+      if (route === "/update") { await maybeHello(false, url.searchParams.get("tz")); return reply(await updateInfo()); }
+      if (route === "/hello/state") { const h = await helloState(); return reply({ on: !!h.on, email: h.email || "" }); }
+      if (route === "/installs") return reply(await installsView());
       if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD });
       if (route === "/sales") return reply(salesView(await readSales(), await readLog()));
       if (route === "/listings") return reply(listingsView(await readListings()));
@@ -2514,6 +2595,7 @@ const handle = async (req) => {
       if (route === "/log/plan") return reply(await updatePlan(body.id, body.at, body.plan));
       if (route === "/log/restore") return reply(await restoreLog(body));
       if (route === "/setup/check") return reply(await setupCheck());
+      if (route === "/hello/set") return reply(await setHello(body));
     }
     return reply({ error: "Not found" }, 404);
   } catch (e) {

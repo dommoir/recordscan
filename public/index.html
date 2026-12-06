@@ -4094,7 +4094,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 87";
+  var PAGE_BUILD = "6 Dec 2026, build 88";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4125,7 +4125,7 @@ html.standalone #splash { display:flex; }
   }
   async function checkGitUpdate() {
     try {
-      var u = await api("/api/update");
+      var u = await api("/api/update?tz=" + encodeURIComponent(helloTz()));
       upd.info = u;
       if (u && u.checked && u.latest > u.current) showUpdate("git", "A newer RecordScan is available (build " + u.latest + ").", "See what is new", u.url);
       // The page open on this phone can be older than the server: say so, and offer Reload. This one wins over the GitHub bar.
@@ -4144,7 +4144,7 @@ html.standalone #splash { display:flex; }
   });
 
   // Say hello: opens the phone's share sheet with a ready-written message to Dom. Nothing is sent by the app itself, and nothing is collected.
-  function sayHello() {
+  function shareHello() {
     var build = (/build\s+(\d+)/i.exec(PAGE_BUILD) || [0, ""])[1];
     var text = "Hi Dom, I've installed RecordScan" + (build ? " (build " + build + ")" : "") + ". Thanks for sharing it!";
     try { localStorage.setItem("rs_hello_done", "1"); } catch (e) {}
@@ -4152,11 +4152,62 @@ html.standalone #splash { display:flex; }
     if (navigator.share) { navigator.share({ text: text }).catch(function () {}); return; }
     try { navigator.clipboard.writeText(text); toast("Message copied. Paste it into a message to Dom."); } catch (e) { toast("Tell Dom you've installed it!"); }
   }
+  // The hello sheet: an honest explanation, an optional email, and a yes or no. Nothing is sent unless they say yes.
+  var helloUi = { on: false, email: "" };
+  function helloTz() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } }
+  function helloHtml() {
+    var on = helloUi.on;
+    return '<p>Let Dom know you are using RecordScan. If you count yourself in, this copy sends him a random ID, the app version and your time zone, about once a day. Nothing about your records, your keys or your Discogs account is ever sent.</p>' +
+      '<input id="helloEmail" type="email" inputmode="email" autocomplete="email" placeholder="Email (optional)" value="' + esc(helloUi.email) + '" aria-label="Email (optional)">' +
+      '<p class="coll-note">Add an email if you would like to hear about updates and fixes. It is only used for that.</p>' +
+      (on ? '<p><strong>You are counted in. Thank you.</strong></p>' : "") +
+      '<div class="btn-row"><button class="btn primary" type="button" data-act="sechelloon">' + (on ? "Save" : "Count me in") + '</button>' +
+      '<button class="btn" type="button" data-act="sechellono">' + (on ? "Stop sending" : "No thanks") + "</button></div>" +
+      '<p class="coll-note">You can change your mind here at any time. Stopping deletes your entry.</p>' +
+      '<p class="status error" id="helloMsg" style="min-height:0"></p>' +
+      '<button class="linkbtn" type="button" data-act="sechellomsg">Or just send Dom a message</button>';
+  }
+  async function openHello() {
+    coll.sheet.r = null;
+    $("helloBar").hidden = true;
+    try { localStorage.setItem("rs_hello_done", "1"); } catch (e) {}
+    $("sheetTitle").textContent = "Say hello";
+    $("sheetBody").innerHTML = '<p class="coll-note">Loading</p>';
+    showSheet();
+    try { var st = await api("/api/hello/state"); helloUi = { on: !!st.on, email: st.email || "" }; } catch (e) {}
+    $("sheetBody").innerHTML = helloHtml();
+  }
+  async function setHelloOn(on, btn) {
+    var msg = $("helloMsg");
+    if (msg) msg.textContent = "";
+    btn.disabled = true;
+    try {
+      var email = on && $("helloEmail") ? $("helloEmail").value.trim() : "";
+      var r = await api("/api/hello/set", { on: on, email: email, tz: helloTz() });
+      helloUi = { on: !!r.on, email: r.email || "" };
+      $("sheetBody").innerHTML = helloHtml();
+      toast(on ? "Thank you. You are counted in." : "Done. Nothing more will be sent.");
+    } catch (e) { if (msg) msg.textContent = e.message; btn.disabled = false; }
+  }
+  // Only on the maker's own site (HELLO_COLLECT=on): who has said hello. Everywhere else this stays empty.
+  async function loadInstalls() {
+    var box = $("instBlock");
+    if (!box) return;
+    try {
+      var d = await api("/api/installs");
+      var fmt = function (ms) { return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+      box.innerHTML = '<h4 class="coll-h" style="margin-top:14px">Installs</h4>' +
+        '<p class="coll-note"><strong>' + d.total + "</strong> counted in, <strong>" + d.active7 + "</strong> seen in the last 7 days.</p>" +
+        d.rows.map(function (r) {
+          return '<p class="coll-note" style="margin:6px 0">Build ' + r.build + " \u00b7 " + esc(r.tz || "time zone unknown") + " \u00b7 first " + fmt(r.first) + ", last " + fmt(r.last) + (r.email ? " \u00b7 " + esc(r.email) : "") + "</p>";
+        }).join("");
+    } catch (e) { /* not the collector site, nothing to show */ }
+  }
   (function hello() {
     var n = 0, done = false;
     try { done = localStorage.getItem("rs_hello_done") === "1"; n = parseInt(localStorage.getItem("rs_loads"), 10) || 0; } catch (e) { return; }
     $("helloX").innerHTML = ico("x");
-    $("helloGo").addEventListener("click", sayHello);
+    $("helloGo").addEventListener("click", openHello);
     $("helloX").addEventListener("click", function () { try { localStorage.setItem("rs_hello_done", "1"); } catch (e) {} $("helloBar").hidden = true; });
     // the second time the app is opened (the count so far is 1 because this runs before it is bumped), once, and not on top of the coffee card
     if (!done && n === 1) setTimeout(function () { $("helloBar").hidden = false; }, 2500);
@@ -5066,6 +5117,7 @@ html.standalone #splash { display:flex; }
       '<div class="btn-row"><button class="btn" type="button" data-act="secout">Sign out</button>' +
       '<button class="btn" type="button" data-act="secoutall" data-step="0">Sign out everywhere</button></div>' +
       '<p class="coll-note">You stay signed in for 30 days on each phone. Sign out everywhere ends every session, including this one. Face ID unlock is kept.</p>' +
+      '<div id="instBlock"></div>' +
       '<h4 class="coll-h" style="margin-top:14px">Check my setup</h4>' +
       '<button class="btn withic" type="button" data-act="secchk">' + ico("refresh") + 'Check my setup</button>' +
       '<div id="chkOut"></div>' +
@@ -5075,10 +5127,11 @@ html.standalone #splash { display:flex; }
       '<h4 class="coll-h" style="margin-top:14px">Support RecordScan</h4>' +
       '<p class="coll-note">RecordScan is free. If it saves you time, you can buy the maker a coffee.</p>' +
       '<a class="btn withic" style="text-decoration:none;display:flex;justify-content:center" href="https://buymeacoffee.com/realhouseradio" target="_blank" rel="noopener">' + ico("ext") + 'Buy me a coffee</a>' +
-      '<button class="btn withic" type="button" data-act="sechello" style="margin-top:8px">' + ico("send") + "Let Dom know you've installed it</button>" +
+      '<button class="btn withic" type="button" data-act="sechello" style="margin-top:8px">' + ico("send") + "Say hello to Dom</button>" +
       '<p class="coll-note" style="margin-top:14px">RecordScan is copyrighted software by Dom Moir. All rights reserved. Free to use for your own records, not to copy or resell.</p>' +
       '<div class="det-msg status error" hidden></div>';
     verPaint();
+    loadInstalls();
     var bkf = $("bkFile");
     if (bkf) bkf.addEventListener("change", bkRead);
     // find out the real alert state, and what the server knows about the timer
@@ -5193,7 +5246,10 @@ html.standalone #splash { display:flex; }
     }
 
     if (act === "sectheme") { setTheme(el.getAttribute("data-v")); return; }
-    if (act === "sechello") { sayHello(); return; }
+    if (act === "sechello") { openHello(); return; }
+    if (act === "sechelloon") { setHelloOn(true, el); return; }
+    if (act === "sechellono") { setHelloOn(false, el); return; }
+    if (act === "sechellomsg") { shareHello(); return; }
     if (act === "secchk") { runSetupCheck(el); return; }
     if (act === "secbkdl") { downloadFile("/api/records.csv", "recordscan-backup-" + new Date().toISOString().slice(0, 10) + ".csv"); return; }
     if (act === "secbkpick") { var f = $("bkFile"); if (f) { f.value = ""; f.click(); } return; }

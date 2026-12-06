@@ -93,6 +93,8 @@ Paste each value with no spaces before or after, and no quote marks.
 | `CURRENCY` | Currency for prices, for example `GBP`, `USD` or `EUR`. Defaults to GBP |
 | `ADD_TO_DISCOGS_DEFAULT` | Set to `true` to tick "Add to Discogs" automatically |
 | `CLAUDE_MODEL` | The model that reads photos. Defaults to `claude-haiku-5-5`, which is fast and cheap. Set it to `claude-sonnet-5-5` for a more careful read of hard labels |
+| `HELLO_COLLECT` | Set to `on` on the maker's own site only. It then stores the hellos that other copies send. Leave it unset on your own copy |
+| `HELLO_URL` | Where this copy sends its hello. Defaults to the maker's site |
 
 To hide the "Powered by Netlify" badge: **Project configuration** > **General** > **Powered by Netlify badge**.
 
@@ -438,6 +440,17 @@ Good to know:
 - **If Apple refuses** the message, the report says why, for example the sender details (check the `VAPID_SUBJECT` setting is your email written as `mailto:you@example.com`), or that the registration has expired, or that the push service is down or asked us to slow down.
 - After re-adding the Home Screen icon, alerts are off in the new copy. Open Settings, tap **Turn on alerts**, then **Send a test**.
 - Alerts are per phone. Turn them on in the app on each phone you want them on.
+
+## Say hello (optional)
+
+Settings has a **Say hello to Dom** button. It is off unless you tap yes. If you count yourself in, your copy sends the maker, about once a day:
+
+- a random ID (not linked to your name or your Netlify address)
+- the app version (the build number)
+- your time zone, for example Europe/London
+- your email, only if you chose to add one, and only used to tell you about updates and fixes
+
+It never sends your records, your keys, your passphrase or anything from your Discogs account. Tap **Stop sending** in the same place at any time and your entry is deleted. The code that does this is in `api.mjs` (search for `hello`), so you can check it yourself.
 
 ## Automatic updates for copies
 
