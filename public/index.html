@@ -4094,7 +4094,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "6 Dec 2026, build 89";
+  var PAGE_BUILD = "6 Dec 2026, build 90";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4190,20 +4190,76 @@ html.standalone #splash { display:flex; }
       toast(on ? "Thank you. You are counted in." : "Done. Nothing more will be sent.");
     } catch (e) { if (msg) msg.textContent = e.message; btn.disabled = false; }
   }
-  // Only on the maker's own site (HELLO_COLLECT=on): who has said hello. Everywhere else this stays empty.
+  // The admin panel: only on the maker's own site (HELLO_COLLECT=on). Everywhere else the installs call is refused and nothing shows.
+  var adminData = null;
+  var adminFmt = function (ms) { return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
   async function loadInstalls() {
     var box = $("instBlock");
     if (!box) return;
     try {
-      var d = await api("/api/installs");
-      var fmt = function (ms) { return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
-      box.innerHTML = '<h4 class="coll-h" style="margin-top:14px">Installs</h4>' +
-        '<p class="coll-note"><strong>' + d.total + "</strong> counted in, <strong>" + d.active7 + "</strong> seen in the last 7 days." + (d.reporting ? " <strong>" + d.scansTotal + "</strong> scans so far from " + d.reporting + " installs" + (d.perWeek !== null ? ", about <strong>" + d.perWeek + "</strong> a week each" : "") + "." : "") + "</p>" +
-        d.rows.map(function (r) {
-          return '<p class="coll-note" style="margin:6px 0">Build ' + r.build + " \u00b7 " + esc(r.tz || "time zone unknown") + " \u00b7 first " + fmt(r.first) + ", last " + fmt(r.last) + (r.scans !== null && r.scans !== undefined ? " \u00b7 " + r.scans + " scans" : "") + (r.email ? " \u00b7 " + esc(r.email) : "") + "</p>";
-        }).join("");
-    } catch (e) { /* not the collector site, nothing to show */ }
+      adminData = await api("/api/installs");
+      box.innerHTML = '<h4 class="coll-h" style="margin-top:14px">Admin</h4>' +
+        '<p class="coll-note"><strong>' + adminData.total + "</strong> installs, <strong>" + adminData.active7 + "</strong> seen this week.</p>" +
+        '<button class="btn" type="button" data-act="secadmin">' + "Open admin panel</button>";
+    } catch (e) { adminData = null; /* not the collector site, nothing to show */ }
   }
+  function adminCost() {
+    var d = adminData, pence = "";
+    try { pence = localStorage.getItem("rs_admin_pence") || ""; } catch (e) {}
+    var out = "";
+    var c = parseFloat(pence);
+    if (c > 0 && d && d.perWeek !== null) {
+      var perUser = d.perWeek * 52 / 12 * c / 100;
+      out = "About <strong>\u00a3" + perUser.toFixed(2) + "</strong> a month per active user, <strong>\u00a3" + (perUser * d.active7).toFixed(2) + "</strong> a month across the " + d.active7 + " seen this week.";
+    } else if (c > 0) out = "Not enough scan data yet. It needs an install that has reported for two days or more.";
+    return '<h4 class="coll-h" style="margin-top:14px">Cost calculator</h4>' +
+      '<p class="coll-note">Your Anthropic Console spend divided by total scans gives the cost of one scan. Enter it in pence.</p>' +
+      '<input id="admPence" type="text" inputmode="decimal" placeholder="Cost per scan in pence, for example 0.4" value="' + esc(pence) + '" aria-label="Cost per scan in pence">' +
+      '<button class="btn" type="button" data-act="secadmincalc" style="margin-top:8px">Work it out</button>' +
+      '<p class="coll-note" id="admCost">' + out + "</p>";
+  }
+  function adminHtml() {
+    var d = adminData, info = upd.info || {};
+    var rows = d.rows || [];
+    var builds = {};
+    rows.forEach(function (r) { builds[r.build] = (builds[r.build] || 0) + 1; });
+    var mix = Object.keys(builds).sort(function (a, b) { return b - a; }).map(function (b) { return builds[b] + " on build " + b; }).join(", ") || "none yet";
+    var week = Date.now() - 7 * 86400000;
+    var quiet = rows.filter(function (r) { return r.last < week; }).length;
+    var emails = rows.filter(function (r) { return r.email; });
+    return '<h4 class="coll-h">Installs</h4>' +
+      '<p class="coll-note"><strong>' + d.total + "</strong> counted in, <strong>" + d.active7 + "</strong> seen in the last 7 days" + (quiet ? ", " + quiet + " quiet for longer" : "") + "." +
+      (d.reporting ? " <strong>" + d.scansTotal + "</strong> scans so far from " + d.reporting + " installs" + (d.perWeek !== null ? ", about <strong>" + d.perWeek + "</strong> a week each" : "") + "." : "") + "</p>" +
+      rows.map(function (r) {
+        return '<p class="coll-note" style="margin:6px 0">Build ' + r.build + " \u00b7 " + esc(r.tz || "time zone unknown") + " \u00b7 first " + adminFmt(r.first) + ", last " + adminFmt(r.last) + (r.scans !== null && r.scans !== undefined ? " \u00b7 " + r.scans + " scans" : "") + (r.email ? " \u00b7 " + esc(r.email) : "") + "</p>";
+      }).join("") +
+      adminCost() +
+      '<h4 class="coll-h" style="margin-top:14px">Emails</h4>' +
+      (emails.length ? '<p class="coll-note">' + emails.length + " of " + d.total + ' left an email.</p><button class="btn withic" type="button" data-act="secadminmail">' + ico("send") + "Copy all emails</button>" : '<p class="coll-note">Nobody has left an email yet.</p>') +
+      '<h4 class="coll-h" style="margin-top:14px">Builds</h4>' +
+      '<p class="coll-note">This page: build ' + upd.page + ". Server: " + (info.current ? "build " + info.current : "unknown") + ". Newest on GitHub: " + (info.latest ? "build " + info.latest : "unknown") + ".</p>" +
+      '<p class="coll-note">Installs by build: ' + esc(mix) + ".</p>";
+  }
+  async function openAdmin() {
+    if (!adminData) { try { adminData = await api("/api/installs"); } catch (e) { toast("Admin is only on the main site."); return; } }
+    coll.sheet.r = null;
+    $("sheetTitle").textContent = "Admin";
+    $("sheetBody").innerHTML = adminHtml();
+    showSheet();
+    var u = await checkGitUpdate();
+    if (u && $("sheetTitle").textContent === "Admin" && adminData) $("sheetBody").innerHTML = adminHtml();
+  }
+  function adminCalc() {
+    var v = $("admPence") ? $("admPence").value.trim() : "";
+    try { localStorage.setItem("rs_admin_pence", v); } catch (e) {}
+    $("sheetBody").innerHTML = adminHtml();
+  }
+  function adminMail() {
+    var list = (adminData && adminData.rows || []).filter(function (r) { return r.email; }).map(function (r) { return r.email; });
+    var text = list.join(", ");
+    try { navigator.clipboard.writeText(text); toast(list.length + " emails copied."); } catch (e) { toast(text); }
+  }
+
   (function hello() {
     var n = 0, done = false;
     try { done = localStorage.getItem("rs_hello_done") === "1"; n = parseInt(localStorage.getItem("rs_loads"), 10) || 0; } catch (e) { return; }
@@ -5251,6 +5307,9 @@ html.standalone #splash { display:flex; }
     if (act === "sechelloon") { setHelloOn(true, el); return; }
     if (act === "sechellono") { setHelloOn(false, el); return; }
     if (act === "sechellomsg") { shareHello(); return; }
+    if (act === "secadmin") { openAdmin(); return; }
+    if (act === "secadmincalc") { adminCalc(); return; }
+    if (act === "secadminmail") { adminMail(); return; }
     if (act === "secchk") { runSetupCheck(el); return; }
     if (act === "secbkdl") { downloadFile("/api/records.csv", "recordscan-backup-" + new Date().toISOString().slice(0, 10) + ".csv"); return; }
     if (act === "secbkpick") { var f = $("bkFile"); if (f) { f.value = ""; f.click(); } return; }
