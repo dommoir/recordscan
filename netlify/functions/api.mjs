@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "6 Dec 2026, build 89";
+const SERVER_BUILD = "6 Dec 2026, build 91";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2347,11 +2347,20 @@ export const validEmail = (e) => typeof e === "string" && e.length <= 120 && /^[
 const cleanTz = (v) => { const s = str(v); return s.length <= 50 && /^([A-Za-z_]+(\/[A-Za-z_+\-0-9]+){1,2}|UTC)$/.test(s) ? s : ""; };
 
 // A running total of label scans on this copy. It only leaves the copy if the person opted in to share it.
+// Scans before this counter existed are estimated from the records already in the log (one record, one scan), once.
+async function scanCounter() {
+  const d = await store().get("scans", { type: "json" });
+  if (d && Number.isFinite(Number(d.n))) return Math.max(0, Math.floor(Number(d.n)));
+  let seed = 0;
+  try { const rows = await store().get("log", { type: "json" }); seed = Array.isArray(rows) ? rows.length : 0; } catch { seed = 0; }
+  await store().setJSON("scans", { n: seed, seeded: true });
+  return seed;
+}
 async function countScan() {
-  try { const d = (await store().get("scans", { type: "json" })) || {}; await store().setJSON("scans", { n: (Number(d.n) || 0) + 1 }); } catch { /* never block a scan */ }
+  try { const n = await scanCounter(); await store().setJSON("scans", { n: n + 1 }); } catch { /* never block a scan */ }
 }
 async function scanTotal() {
-  try { const d = await store().get("scans", { type: "json" }); return Math.max(0, Math.floor(Number(d && d.n) || 0)); } catch { return 0; }
+  try { return await scanCounter(); } catch { return 0; }
 }
 async function helloState() {
   const d = await store().get("hello", { type: "json" });
