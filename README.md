@@ -6,15 +6,19 @@ This is your own private copy. Your keys, your log and your passphrase stay with
 
 RecordScan is free. If it saves you time, [buy the maker a coffee](https://buymeacoffee.com/realhouseradio).
 
-## One-click deploy
+## Start here
 
-If this is on GitHub, the button below puts your own private copy on Netlify. It asks for your three settings (passphrase, Discogs token, Anthropic key) and does the rest. Nobody else gets access to your keys or your records.
+**New to all this? Follow the plain-English [setup guide](GUIDE.md).** It takes about 20 minutes and covers every account, key and click, with links.
+
+The button below does the hard part for you. It puts your own private copy on Netlify and asks for three settings: a passphrase, your Discogs token and your Anthropic key. Nobody else gets access to your keys or your records.
 
 [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/dommoir/recordscan)
 
-New to all this? Start with the plain-English **[GUIDE.md](GUIDE.md)**. The steps below do the same thing by hand, with the zip.
+The rest of this page is the full reference: using the app, selling, alerts and troubleshooting.
 
-## Quick start
+## Setting up by hand (the zip way)
+
+Prefer to skip the button? This does the same job with the zip.
 
 1. Get a **Discogs token** and an **Anthropic API key** (step 1).
 2. Drag the zip onto **Netlify Drop** (step 2).
@@ -28,7 +32,7 @@ Allow about 10 minutes the first time. The detail is below, with what you should
 | Account | Cost | Why |
 | --- | --- | --- |
 | Discogs (discogs.com) | Free | The record database, and your collection |
-| Anthropic API (console.anthropic.com) | Pay as you go | Claude reads the photo of the label |
+| Anthropic API (platform.claude.com) | Pay as you go | Claude reads the photo of the label |
 | Netlify (netlify.com) | Free plan is fine | Hosts the app at your own web address |
 
 The Anthropic API is separate from a Claude chat subscription. A chat subscription does not give you API access, and you need to add credit to the API account.
