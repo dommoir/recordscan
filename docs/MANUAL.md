@@ -464,11 +464,14 @@ The same panel has **Mark in progress** and **Mark shipped** buttons, each with 
 
 ## Royal Mail Click & Drop file
 
-If you post with Royal Mail Click & Drop, the app can make the spreadsheet it imports. On the Sales tab, **Click & Drop file for N orders** covers every order still to post, and **Order details and status** has a **Click & Drop file** button for one order. The file has these columns, in this order: Order reference (the Discogs order number), First Name, Last Name, Address Line 1, 2 and 3, City, County, Postcode, Country and Email.
+On the Sales tab, **Post N orders** covers every order still to post, and **Order details and status** has a **Post this order** button for one. **Choose orders** puts a tick box on each order so you can post just some of them. Orders you have already posted from this device start unticked.
 
-**Choose orders** (next to that button) puts a tick box on each order so you can export just some of them. Orders you have already exported start unticked. If you do not use Click & Drop, open Settings, find **Posting** and choose **Plain spreadsheet**. The button then makes a simple file with one row per order: reference, name, address, email, how many records, what they are and any buyer notes. The choice is saved on that device.
+What Post makes depends on the choice in Settings, under **Posting**. It is saved on that device.
 
-**Print labels** and **Print packing slips** sit under the same buttons and cover the ticked orders, or every order still to post if none are being chosen. In Settings, under Posting, pick A4 or A5 and type your name or shop and return address. A5 prints one label or slip per sheet. A4 fits four labels to a sheet (cut along the dashed lines) or one slip. A PDF opens in the phone's share sheet: tap Print to send it to an AirPrint printer, or Save to Files to keep it. Nothing is stored: the details are read from Discogs each time.
+- **Click & Drop** saves the file Royal Mail Click & Drop imports, and a PDF with a packing list for each order. The file has these columns, in this order: Order reference (the Discogs order number), First Name, Last Name, Address Line 1, 2 and 3, City, County, Postcode, Country and Email.
+- **Label printer** makes one PDF with, for each order, an address label on its own sheet and then its packing list. No carrier account is needed.
+
+The order number is printed on both the address label and the packing list. The packing list shows the records with their condition, the postage and the total. In Settings, pick A4 or A5 and type your name or shop and return address, which go on the label and the packing list. The files open in the phone's share sheet: tap Print to send the PDF to an AirPrint printer, or Save to Files to keep it. Nothing is stored: the details are read from Discogs each time.
 
 In Click & Drop, go to Orders, then Import, upload the file, and match each column once. Click & Drop remembers the match as long as the columns stay in the same order, so later files import straight away. Pick the service and package size in Click & Drop, because the file does not set them.
 

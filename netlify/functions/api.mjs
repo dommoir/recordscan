@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "7 Dec 2026, build 123";
+const SERVER_BUILD = "7 Dec 2026, build 126";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2131,16 +2131,17 @@ async function printData(ids) {
   const want = [...new Set((Array.isArray(ids) ? ids : []).map(str))].filter(Boolean).slice(0, 25);
   if (!want.length) throw new ApiError("No orders to print.", 400);
   const doc = await readSales();
-  const orders = [], skipped = [];
+  const orders = [], skipped = [], rows = [CND_COLS.map(csvCell).join(",")];
   for (const id of want) {
     if (!doc.orders[id]) { skipped.push(id); continue; }
     const d = orderDetailFrom(await fetchOrderLive(id));
     if (/^cancel|refund|merged/i.test(d.status)) { skipped.push(id); continue; }
+    rows.push(cndRow(id, d.address, d.email).cells.map(csvCell).join(","));
     const a = splitAddress(d.address);
     const lines = [[a.first, a.last].filter(Boolean).join(" "), a.a1, a.a2, a.a3, a.city, a.county, a.postcode, a.country && !UK_NAMES.test(a.country) ? a.country : ""].filter(Boolean);
     orders.push({ id, buyer: d.buyer, lines, items: d.items, ship: d.ship, total: d.total, c: d.c, created: d.created, flags: a.flags });
   }
-  return { ok: true, orders, skipped };
+  return { ok: true, orders, skipped, csv: rows.join("\r\n") + "\r\n" };
 }
 
 async function fetchOrders() {

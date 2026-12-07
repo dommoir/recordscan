@@ -79,7 +79,7 @@ Open it from the new icon from now on.
 - **Dark mode:** Settings, then Appearance, to choose automatic, light or dark.
 - **Selling on Vinted too:** open a record and tap **Vinted**. It copies a ready-made title and description. You add your own photos in the Vinted app and post it yourself.
 - **Proving the condition to a buyer:** on the Sales tab, open an order's messages and tap the camera button. It adds a photo of the record to your message as a link, and the link stops working after 60 days.
-- **Posting an order:** on the Sales tab, open an order and tap **Order details and status** for the address and buttons to mark it in progress or shipped. If you post with Royal Mail Click & Drop, **Click & Drop file** makes the spreadsheet it imports. On the Sales tab, **Choose orders** lets you tick just the ones you want. Not using Click & Drop? In Settings, under **Posting**, pick **Plain spreadsheet** to get one row per order with the address and the records inside. **Print labels** and **Print packing slips** (A4 or A5, set in Settings) work without any carrier account.
+- **Posting an order:** on the Sales tab, open an order and tap **Order details and status** for the address and buttons to mark it in progress or shipped. On the Sales tab, **Post** covers every order you still have to post, and **Choose orders** lets you tick just some. In Settings, under **Posting**, pick how you post. With **Click & Drop** you get the file it imports plus a packing list for each order. With **Label printer** you get an address label and a packing list for each order, on A4 or A5. The order number is on both.
 - **Help:** the question mark at the top of the app explains the screens in plain words.
 
 ## Optional: sale alerts
