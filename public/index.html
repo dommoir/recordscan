@@ -4170,7 +4170,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "7 Dec 2026, build 123";
+  var PAGE_BUILD = "8 Dec 2026, build 124";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5314,7 +5314,7 @@ html.standalone #splash { display:flex; }
         '<p>If a record is for sale on both Discogs and Vinted, take it down on the other one as soon as it sells.</p>') +
       box("list", "Order details and status", '<p>On the Sales tab, open an order and tap <b>Order details and status</b>. It shows the postal address, the buyer\'s notes, the postage, Discogs\' fee and the total, with buttons to copy the address and to open the order on Discogs. The address is read from Discogs when you open it and is never saved in the app.</p>' +
         '<p>Under it are buttons to mark the order <b>in progress</b> or <b>shipped</b>. Each needs a second tap to confirm, and Discogs tells the buyer about every change. The app only offers a step Discogs says is allowed for that order. If one is missing, change it on Discogs.</p>') +
-      box("dl", "Royal Mail Click &amp; Drop file", '<p>On the Sales tab, <b>Click &amp; Drop file</b> saves a spreadsheet of the addresses for every order you still have to post. <b>Choose orders</b> lets you tick just the ones you want. One order has its own button inside <b>Order details and status</b>. Not a Click &amp; Drop user? In Settings, under <b>Posting</b>, pick <b>Plain spreadsheet</b> for a simple file with one row per order. <b>Print labels</b> and <b>Print packing slips</b> use the paper size and return address you set there. In Click &amp; Drop choose Orders, then Import, and upload it. The first time, match the columns to Click &amp; Drop\'s fields. It remembers them after that.</p>' +
+      box("dl", "Royal Mail Click &amp; Drop file", '<p>On the Sales tab, <b>Click &amp; Drop file</b> saves a spreadsheet of the addresses for every order you still have to post. <b>Choose orders</b> lets you tick just the ones you want. One order has its own button inside <b>Order details and status</b>. Not a Click &amp; Drop user? In Settings, under <b>Posting</b>, pick <b>Plain spreadsheet</b> for a simple file with one row per order. <b>Print labels</b> and <b>Print packing slips</b> make a PDF using the paper size and return address you set there. Tap Print in the share sheet. In Click &amp; Drop choose Orders, then Import, and upload it. The first time, match the columns to Click &amp; Drop\'s fields. It remembers them after that.</p>' +
         '<p>The addresses are read from Discogs when you tap and are never saved in the app. If one looks wrong, for example no postcode, the app says which order to check before you buy a label.</p>') +
       box("camera", "Condition photos for buyers", '<p>On the Sales tab, open an order and tap the speech bubble. The camera button adds a photo of the record to your message as a link. On the Discogs website the buyer can tap the link. In the Discogs phone app it shows as plain text, so the message tells them to copy and paste it into their browser. It settles condition questions before they start.</p>' +
         '<p>The link is short and readable, made by the free is.gd service, so it does not show your site. Anyone with the link can see the photo, nobody else can find it, and it is deleted after 60 days. Discogs messages cannot carry attachments, so a link is the way.</p>') +
@@ -6479,75 +6479,180 @@ html.standalone #splash { display:flex; }
     cnd.busy = false;
     if (cnd.pick) paintSales(); else paintCnd();
   }
-  // ---------- printed address labels and packing slips: built from the live orders, printed from the phone, never saved
-  function prnCss(paper) {
-    var a5 = paper === "A5";
-    return "#printArea{display:none}" +
-      "@media print{@page{size:" + paper + ";margin:" + (a5 ? "8mm" : "10mm") + "}" +
-      "html,body{background:#fff!important;color:#000!important}" +
-      "body>*:not(#printArea){display:none!important}#printArea{display:block!important;font-family:Helvetica,Arial,sans-serif;color:#000}" +
-      ".pg{page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}" +
-      ".lab-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:0;height:" + (a5 ? "186mm" : "268mm") + "}" +
-      ".lab{box-sizing:border-box;border:1px dashed #999;padding:" + (a5 ? "14mm" : "10mm") + ";display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}" +
-      ".lab.one{border:0;height:" + (a5 ? "186mm" : "268mm") + ";padding:" + (a5 ? "10mm" : "14mm") + "}" +
-      ".lab .to{font-size:" + (a5 ? "22pt" : "15pt") + ";line-height:1.3;font-weight:600}" +
-      ".lab.one .to{font-size:" + (a5 ? "26pt" : "30pt") + "}" +
-      ".lab .from{font-size:" + (a5 ? "10pt" : "8pt") + ";line-height:1.3;color:#333;border-top:1px solid #999;padding-top:3mm}" +
-      ".slip{font-size:" + (a5 ? "10pt" : "11pt") + ";line-height:1.35}" +
-      ".slip h1{font-size:" + (a5 ? "16pt" : "20pt") + ";margin:0 0 2mm}" +
-      ".slip .cols{display:flex;justify-content:space-between;gap:8mm;margin:4mm 0}" +
-      ".slip small{color:#444}" +
-      ".slip table{width:100%;border-collapse:collapse;margin-top:4mm}" +
-      ".slip td,.slip th{padding:2mm 1mm;border-bottom:1px solid #bbb;text-align:left;vertical-align:top}" +
-      ".slip td.r,.slip th.r{text-align:right;white-space:nowrap}" +
-      ".slip .tot td{border-bottom:0;font-weight:700}" +
-      ".slip .thanks{margin-top:8mm}}";
-  }
+  // ---------- printed address labels and packing slips, made as a PDF. A home screen app on an iPhone cannot open the print sheet,
+  // but it can open the share sheet, and that has Print (AirPrint) and Save to Files. Built from the live orders and never saved.
+  var PRN_DPI = 200, PRN_MM = PRN_DPI / 25.4, PRN_PT = PRN_DPI / 72;
+  var PRN_SIZE = { A4: [210, 297], A5: [148, 210] };
+  function prnFont(pt, bold) { return (bold ? "700 " : "400 ") + Math.round(pt * PRN_PT) + "px Helvetica, Arial, sans-serif"; }
   function prnLines(t) { return String(t || "").split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); }
-  function prnBr(arr) { return arr.map(esc).join("<br>"); }
-  function prnLabels(orders, paper, from) {
-    var fromHtml = from.length ? "<div class=\"from\">From: " + prnBr(from).replace(/<br>/g, ", ") + "</div>" : "<div></div>";
-    function cell(o, one) { return '<div class="lab' + (one ? " one" : "") + '"><div class="to">' + prnBr(o.lines) + "</div>" + fromHtml + "</div>"; }
-    if (paper === "A5") return orders.map(function (o) { return '<div class="pg">' + cell(o, true) + "</div>"; }).join("");
-    var pages = [];
-    for (var i = 0; i < orders.length; i += 4) pages.push('<div class="pg"><div class="lab-grid">' + orders.slice(i, i + 4).map(function (o) { return cell(o, false); }).join("") + "</div></div>");
-    return pages.join("");
+  function prnWrap(ctx, text, maxW) {
+    var out = [], cur = "";
+    String(text).split(/\s+/).forEach(function (w) {
+      var t = cur ? cur + " " + w : w;
+      if (cur && ctx.measureText(t).width > maxW) { out.push(cur); cur = w; } else cur = t;
+    });
+    if (cur) out.push(cur);
+    return out;
   }
-  function prnSlips(orders, paper, from) {
-    return orders.map(function (o) {
-      var when = ""; try { when = o.created ? new Date(o.created).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : ""; } catch (e) {}
-      var rows = o.items.map(function (i) {
-        return "<tr><td>" + esc(i.d) + (i.mc || i.sc ? "<br><small>" + esc([i.mc, i.sc].filter(Boolean).join(" / ")) + "</small>" : "") + '</td><td class="r">' + esc(saleMoney(i.p, o.c)) + "</td></tr>";
-      }).join("");
-      return '<div class="pg slip"><h1>Packing slip</h1><small>Order ' + esc(o.id) + (when ? " &middot; " + esc(when) : "") + "</small>" +
-        '<div class="cols"><div><small>Send to</small><br>' + prnBr(o.lines) + "</div>" + (from.length ? "<div><small>From</small><br>" + prnBr(from) + "</div>" : "") + "</div>" +
-        '<table><tr><th>Records</th><th class="r">Price</th></tr>' + rows +
-        (o.ship && o.ship.v ? '<tr><td>Postage' + (o.ship.method ? " <small>" + esc(o.ship.method) + "</small>" : "") + '</td><td class="r">' + esc(saleMoney(o.ship.v, o.ship.c)) + "</td></tr>" : "") +
-        '<tr class="tot"><td>Total</td><td class="r">' + esc(saleMoney(o.total, o.c)) + "</td></tr></table>" +
-        '<p class="thanks">Thank you for your order.</p></div>';
-    }).join("");
+  function prnNewPage(paper) {
+    var sz = PRN_SIZE[paper], c = document.createElement("canvas");
+    c.width = Math.round(sz[0] * PRN_MM); c.height = Math.round(sz[1] * PRN_MM);
+    var ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = "#000"; ctx.textBaseline = "top";
+    return { c: c, ctx: ctx };
+  }
+  // Each finished page is squeezed to a JPEG straight away, so a phone never holds many big pictures at once
+  function prnDoc(paper) {
+    return {
+      paper: paper, pages: [],
+      add: async function (c) {
+        var blob = await new Promise(function (res) { c.toBlob(res, "image/jpeg", 0.92); });
+        if (!blob) throw new Error("This phone could not draw the page.");
+        this.pages.push({ d: new Uint8Array(await blob.arrayBuffer()), w: c.width, h: c.height });
+        c.width = 1; c.height = 1;
+      }
+    };
+  }
+  function prnPdf(doc) {
+    var sz = PRN_SIZE[doc.paper], wPt = (sz[0] * 72 / 25.4).toFixed(2), hPt = (sz[1] * 72 / 25.4).toFixed(2);
+    var enc = new TextEncoder(), parts = [], offs = [], len = 0, n = doc.pages.length;
+    function put(x) { var u = typeof x === "string" ? enc.encode(x) : x; parts.push(u); len += u.length; }
+    function obj(num, dict, data) {
+      offs[num] = len;
+      put(num + " 0 obj\n" + dict + "\n");
+      if (data) { put("stream\n"); put(data); put("\nendstream\n"); }
+      put("endobj\n");
+    }
+    put("%PDF-1.4\n");
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    var kids = []; for (var i = 0; i < n; i++) kids.push((3 + 3 * i) + " 0 R");
+    obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>");
+    doc.pages.forEach(function (p, i) {
+      var pg = 3 + 3 * i, ct = pg + 1, im = pg + 2, draw = enc.encode("q " + wPt + " 0 0 " + hPt + " 0 0 cm /Im0 Do Q");
+      obj(pg, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + wPt + " " + hPt + "] /Resources << /XObject << /Im0 " + im + " 0 R >> >> /Contents " + ct + " 0 R >>");
+      obj(ct, "<< /Length " + draw.length + " >>", draw);
+      obj(im, "<< /Type /XObject /Subtype /Image /Width " + p.w + " /Height " + p.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + p.d.length + " >>", p.d);
+    });
+    var total = 3 + 3 * n, xref = len, x = "xref\n0 " + total + "\n0000000000 65535 f \n";
+    for (var k = 1; k < total; k++) x += String(offs[k]).padStart(10, "0") + " 00000 n \n";
+    put(x + "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+    return new Blob(parts, { type: "application/pdf" });
+  }
+  function prnLabelCell(ctx, o, b, from) {
+    var pad = (b.one ? 12 : 10) * PRN_MM, x = b.x + pad, w = b.w - 2 * pad, top = b.y + pad, bottom = b.y + b.h - pad, fromH = 0;
+    if (from.length) {
+      var fpt = b.one ? 10 : 8.5, fl = fpt * PRN_PT * 1.3;
+      ctx.font = prnFont(fpt, false);
+      var fromLines = prnWrap(ctx, "From: " + from.join(", "), w);
+      ctx.fillStyle = "#333";
+      fromLines.forEach(function (l, k) { ctx.fillText(l, x, bottom - fromLines.length * fl + k * fl); });
+      ctx.fillStyle = "#000";
+      fromH = fromLines.length * fl + 4 * PRN_MM;
+      ctx.strokeStyle = "#999"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, bottom - fromH + 1 * PRN_MM); ctx.lineTo(x + w, bottom - fromH + 1 * PRN_MM); ctx.stroke();
+    }
+    var pt = b.one ? 26 : 15, avail = bottom - fromH - top - 4 * PRN_MM, rows = [];
+    for (; pt >= 8; pt--) {
+      ctx.font = prnFont(pt, true);
+      rows = [];
+      o.lines.forEach(function (l) { prnWrap(ctx, l, w).forEach(function (r) { rows.push(r); }); });
+      if (rows.length * pt * PRN_PT * 1.3 <= avail && rows.every(function (r) { return ctx.measureText(r).width <= w; })) break;
+    }
+    rows.forEach(function (r, k) { ctx.fillText(r, x, top + k * pt * PRN_PT * 1.3); });
+  }
+  async function prnLabelsPdf(doc, orders, from) {
+    var a5 = doc.paper === "A5", sz = PRN_SIZE[doc.paper], W = sz[0] * PRN_MM, H = sz[1] * PRN_MM, m = 10 * PRN_MM, per = a5 ? 1 : 4;
+    for (var i = 0; i < orders.length; i += per) {
+      var pg = prnNewPage(doc.paper);
+      for (var j = 0; j < per && i + j < orders.length; j++) {
+        var box;
+        if (a5) box = { x: m, y: m, w: W - 2 * m, h: H - 2 * m, one: true };
+        else {
+          var cw = (W - 2 * m) / 2, ch = (H - 2 * m) / 2;
+          box = { x: m + (j % 2) * cw, y: m + Math.floor(j / 2) * ch, w: cw, h: ch, one: false };
+          pg.ctx.save(); pg.ctx.setLineDash([12, 10]); pg.ctx.strokeStyle = "#999"; pg.ctx.lineWidth = 2; pg.ctx.strokeRect(box.x, box.y, box.w, box.h); pg.ctx.restore();
+        }
+        prnLabelCell(pg.ctx, orders[i + j], box, from);
+      }
+      await doc.add(pg.c);
+    }
+  }
+  async function prnSlipsPdf(doc, orders, from) {
+    var a5 = doc.paper === "A5", sz = PRN_SIZE[doc.paper], W = sz[0] * PRN_MM, H = sz[1] * PRN_MM, m = (a5 ? 9 : 14) * PRN_MM;
+    var body = a5 ? 10 : 11, head = a5 ? 16 : 20, L = m, R = W - m, priceW = 30 * PRN_MM;
+    function lh(p) { return p * PRN_PT * 1.35; }
+    for (var oi = 0; oi < orders.length; oi++) {
+      var o = orders[oi], pg = prnNewPage(doc.paper), ctx = pg.ctx, y = m, when = "";
+      try { when = o.created ? new Date(o.created).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : ""; } catch (e) {}
+      ctx.font = prnFont(head, true); ctx.fillText("Packing slip", L, y); y += lh(head);
+      ctx.font = prnFont(body - 1, false); ctx.fillStyle = "#444";
+      ctx.fillText("Order " + o.id + (when ? "  -  " + when : ""), L, y); y += lh(body - 1) + 5 * PRN_MM;
+      var colX = from.length ? W * 0.55 : L, top = y, yEnd = y;
+      [["Send to", o.lines, L], ["From", from, colX]].forEach(function (blk) {
+        if (!blk[1].length) return;
+        var yy = top;
+        ctx.font = prnFont(body - 2, false); ctx.fillStyle = "#444"; ctx.fillText(blk[0], blk[2], yy); yy += lh(body - 2);
+        ctx.font = prnFont(body, false); ctx.fillStyle = "#000";
+        blk[1].forEach(function (l) { ctx.fillText(l, blk[2], yy); yy += lh(body); });
+        if (yy > yEnd) yEnd = yy;
+      });
+      y = yEnd + 6 * PRN_MM;
+      ctx.font = prnFont(body, true); ctx.fillText("Records", L, y); ctx.textAlign = "right"; ctx.fillText("Price", R, y); ctx.textAlign = "left";
+      y += lh(body) + 1 * PRN_MM;
+      ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); y += 2 * PRN_MM;
+      var rowsOut = o.items.map(function (i) { return { d: i.d, sub: [i.mc, i.sc].filter(Boolean).join(" / "), p: saleMoney(i.p, o.c), bold: false }; });
+      if (o.ship && o.ship.v) rowsOut.push({ d: "Postage" + (o.ship.method ? " (" + o.ship.method + ")" : ""), sub: "", p: saleMoney(o.ship.v, o.ship.c), bold: false });
+      rowsOut.push({ d: "Total", sub: "", p: saleMoney(o.total, o.c), bold: true, last: true });
+      for (var ri = 0; ri < rowsOut.length; ri++) {
+        var r = rowsOut[ri];
+        ctx.font = prnFont(body, r.bold);
+        var dl = prnWrap(ctx, r.d, R - L - priceW - 4 * PRN_MM), rh = dl.length * lh(body) + (r.sub ? lh(body - 2) : 0) + 3 * PRN_MM;
+        if (y + rh > H - m) { await doc.add(pg.c); pg = prnNewPage(doc.paper); ctx = pg.ctx; y = m; ctx.font = prnFont(body, r.bold); }
+        ctx.fillStyle = "#000";
+        dl.forEach(function (l, k) { ctx.fillText(l, L, y + k * lh(body)); });
+        ctx.textAlign = "right"; ctx.fillText(r.p, R, y); ctx.textAlign = "left";
+        var yy = y + dl.length * lh(body);
+        if (r.sub) { ctx.font = prnFont(body - 2, false); ctx.fillStyle = "#444"; ctx.fillText(r.sub, L, yy); yy += lh(body - 2); ctx.fillStyle = "#000"; }
+        y = yy + 1.5 * PRN_MM;
+        if (!r.last) { ctx.strokeStyle = "#bbb"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); }
+        y += 1.5 * PRN_MM;
+      }
+      ctx.font = prnFont(body, false); ctx.fillStyle = "#000";
+      if (y + lh(body) + 8 * PRN_MM < H - m) ctx.fillText("Thank you for your order.", L, y + 8 * PRN_MM);
+      await doc.add(pg.c);
+    }
+  }
+  // Hand the finished PDF to the phone's share sheet (Print, Save to Files), the same way the spreadsheets go
+  async function saveFile(file) {
+    var touch = ("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 0;
+    if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: file.name }); return; }
+      catch (e) {
+        if (e && e.name === "AbortError") return;
+        if (e && e.name === "NotAllowedError") { openFileSheet(file); return; }
+      }
+    }
+    anchorDownload(file, file.name);
   }
   async function printOrders(kind, ids) {
     if (cnd.busy) return;
     if (!ids.length) { cnd.msg = "Tick at least one order first."; return paintCnd(); }
-    cnd.busy = true; cnd.msg = ""; paintCnd();
+    cnd.busy = true; cnd.msg = "Making the PDF..."; paintCnd();
     try {
       var out = await api("/api/sales/print", { orders: ids });
       if (!out.orders.length) throw new Error("Nothing to print: those orders are cancelled or unknown.");
-      var paper = paperNow(), from = prnLines(fromNow());
-      var old = $("printArea"); if (old) old.remove();
-      var oldCss = $("printCss"); if (oldCss) oldCss.remove();
-      var st = document.createElement("style"); st.id = "printCss"; st.textContent = prnCss(paper); document.head.appendChild(st);
-      var box = document.createElement("div"); box.id = "printArea";
-      box.innerHTML = kind === "labels" ? prnLabels(out.orders, paper, from) : prnSlips(out.orders, paper, from);
-      document.body.appendChild(box);
+      var paper = paperNow(), from = prnLines(fromNow()), doc = prnDoc(paper);
+      if (kind === "labels") await prnLabelsPdf(doc, out.orders, from); else await prnSlipsPdf(doc, out.orders, from);
+      var blob = prnPdf(doc), d = new Date(), pad = function (x) { return (x < 10 ? "0" : "") + x; };
+      var name = (kind === "labels" ? "labels-" : "packing-slips-") + paper + "-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".pdf";
+      var file; try { file = new File([blob], name, { type: "application/pdf" }); } catch (e) { file = blob; file.name = name; }
       var flagged = out.orders.filter(function (o) { return o.flags && o.flags.length; });
-      cnd.msg = "Made " + out.orders.length + (kind === "labels" ? (out.orders.length === 1 ? " label" : " labels") : (out.orders.length === 1 ? " packing slip" : " packing slips")) + " on " + paper + "." + (out.skipped.length ? " Left out: " + out.skipped.length + " cancelled or unknown." : "") +
+      var made = out.orders.length;
+      cnd.msg = "Made " + made + (kind === "labels" ? (made === 1 ? " label" : " labels") : (made === 1 ? " packing slip" : " packing slips")) + " on " + paper + ". In the share sheet, tap Print." + (out.skipped.length ? " Left out: " + out.skipped.length + " cancelled or unknown." : "") +
         (flagged.length ? " Check before you post: " + flagged.map(function (o) { return "<b>" + esc(o.buyer || o.id) + "</b> (" + esc(o.flags.join(", ")) + ")"; }).join("; ") + "." : "");
       cnd.busy = false; paintCnd();
-      var done = function () { var a = $("printArea"); if (a) a.remove(); var c = $("printCss"); if (c) c.remove(); window.removeEventListener("afterprint", done); };
-      window.addEventListener("afterprint", done);
-      setTimeout(function () { window.print(); }, 150);
+      await saveFile(file);
       return;
     } catch (e) { cnd.msg = esc(e.message || "Could not make that."); }
     cnd.busy = false; paintCnd();
