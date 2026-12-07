@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "7 Dec 2026, build 120";
+const SERVER_BUILD = "7 Dec 2026, build 121";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2053,7 +2053,7 @@ function csvCell(v) {
 // Discogs gives the address as lines: name, street lines, then "town, county, POSTCODE", then the country.
 export function splitAddress(text) {
   const flags = [];
-  const lines = str(text).split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = str(text).split("\n").map((l) => l.replace(/\s+,/g, ",").replace(/\s{2,}/g, " ").trim()).filter(Boolean);
   const out = { first: "", last: "", a1: "", a2: "", a3: "", city: "", county: "", postcode: "", country: "", flags };
   if (!lines.length) { flags.push("No address from Discogs"); return out; }
   const name = neatCase(lines[0]);
@@ -2062,6 +2062,7 @@ export function splitAddress(text) {
   out.first = bits[0] || "";
   out.last = bits.slice(1).join(" ");
   if (/[^\u0000-\u024F]/.test(name)) flags.push("Name has characters Royal Mail may not accept");
+  if (/\s@\s|@/.test(name)) flags.push("Name includes a business: check the name");
   let rest = lines.slice(1);
   if (rest.length && !/\d/.test(rest[rest.length - 1])) out.country = neatCase(rest.pop());
   if (rest.length < 2) flags.push("Address looks short");

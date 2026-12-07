@@ -1,5 +1,5 @@
 {
-  "build": 120,
+  "build": 121,
   "date": "7 Dec 2026",
-  "notes": "A Click and Drop file of the addresses to post, for one order or all of them."
+  "notes": "Click and Drop file tidies stray spaces in addresses and flags business names."
 }
