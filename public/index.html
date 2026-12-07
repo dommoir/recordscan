@@ -4170,7 +4170,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "8 Dec 2026, build 127";
+  var PAGE_BUILD = "8 Dec 2026, build 128";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6526,12 +6526,27 @@ html.standalone #splash { display:flex; }
     }
     rows.forEach(function (r, k) { ctx.fillText(r, x, top + k * pt * PRN_PT * 1.3); });
   }
-  // One label to a sheet, A4 or A5
+  // Corner marks just outside a rectangle, so it can be cut out
+  function prnCropMarks(ctx, x, y, w, h) {
+    var gap = 3 * PRN_MM, len = 7 * PRN_MM;
+    ctx.save(); ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.beginPath();
+    [[x, y, -1, -1], [x + w, y, 1, -1], [x, y + h, -1, 1], [x + w, y + h, 1, 1]].forEach(function (c) {
+      ctx.moveTo(c[0] + c[2] * gap, c[1]); ctx.lineTo(c[0] + c[2] * (gap + len), c[1]);
+      ctx.moveTo(c[0], c[1] + c[3] * gap); ctx.lineTo(c[0], c[1] + c[3] * (gap + len));
+    });
+    ctx.stroke(); ctx.restore();
+  }
+  // One label per order. On A5 it fills the sheet. On A4 it is an A5 label in the middle of the sheet with crop marks, so it can be trimmed.
   async function prnLabelsPdf(doc, orders, from) {
-    var sz = PRN_SIZE[doc.paper], W = sz[0] * PRN_MM, H = sz[1] * PRN_MM, m = 10 * PRN_MM;
+    var sz = PRN_SIZE[doc.paper], W = sz[0] * PRN_MM, H = sz[1] * PRN_MM, m = 10 * PRN_MM, a5 = PRN_SIZE.A5;
     for (var i = 0; i < orders.length; i++) {
-      var pg = prnNewPage(doc.paper);
-      prnLabelCell(pg.ctx, orders[i], { x: m, y: m, w: W - 2 * m, h: H - 2 * m, one: true }, from);
+      var pg = prnNewPage(doc.paper), box;
+      if (doc.paper === "A4") {
+        var bw = a5[0] * PRN_MM, bh = a5[1] * PRN_MM;
+        box = { x: (W - bw) / 2, y: (H - bh) / 2, w: bw, h: bh, one: true };
+        prnCropMarks(pg.ctx, box.x, box.y, box.w, box.h);
+      } else box = { x: m, y: m, w: W - 2 * m, h: H - 2 * m, one: true };
+      prnLabelCell(pg.ctx, orders[i], box, from);
       await doc.add(pg.c);
     }
   }
