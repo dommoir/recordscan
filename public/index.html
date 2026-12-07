@@ -4170,7 +4170,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "8 Dec 2026, build 124";
+  var PAGE_BUILD = "8 Dec 2026, build 125";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6645,7 +6645,9 @@ html.standalone #splash { display:flex; }
       var paper = paperNow(), from = prnLines(fromNow()), doc = prnDoc(paper);
       if (kind === "labels") await prnLabelsPdf(doc, out.orders, from); else await prnSlipsPdf(doc, out.orders, from);
       var blob = prnPdf(doc), d = new Date(), pad = function (x) { return (x < 10 ? "0" : "") + x; };
-      var name = (kind === "labels" ? "labels-" : "packing-slips-") + paper + "-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".pdf";
+      // Named by order number: one order gives 1234567-8-label-A4.pdf, a few are joined, more become the first plus a count
+      var refs = out.orders.map(function (o) { return String(o.id).replace(/[^A-Za-z0-9-]/g, ""); }), ref = refs.length <= 3 ? refs.join("_") : refs[0] + "_plus" + (refs.length - 1);
+      var name = ref + "-" + (kind === "labels" ? (refs.length === 1 ? "label" : "labels") : (refs.length === 1 ? "packing-slip" : "packing-slips")) + "-" + paper + ".pdf";
       var file; try { file = new File([blob], name, { type: "application/pdf" }); } catch (e) { file = blob; file.name = name; }
       var flagged = out.orders.filter(function (o) { return o.flags && o.flags.length; });
       var made = out.orders.length;
