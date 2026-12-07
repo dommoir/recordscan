@@ -4170,7 +4170,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "8 Dec 2026, build 128";
+  var PAGE_BUILD = "8 Dec 2026, build 129";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5394,7 +5394,6 @@ html.standalone #splash { display:flex; }
     }
 
     if (act === "sectheme") { setTheme(el.getAttribute("data-v")); return; }
-    if (act === "secpaper") { setPaper(el.getAttribute("data-v")); return; }
     if (act === "secpost") { setPostFmt(el.getAttribute("data-v")); return; }
     if (act === "sechello") { openHello(); return; }
     if (act === "sechelloon") { setHelloOn(true, el); return; }
@@ -6388,16 +6387,9 @@ html.standalone #splash { display:flex; }
   function postNote() {
     return postFmt() === "label" ? "Post makes one PDF: each order's address label, then its packing list." : "Post saves the file Royal Mail Click & Drop imports (Orders, then Import) and a PDF of packing lists.";
   }
-  function paperNow() { try { return localStorage.getItem("rs_paper") === "A5" ? "A5" : "A4"; } catch (e) { return "A4"; } }
+  // Everything prints on A4: the label is an A5-sized area on an A4 sheet, and the packing list is A4
+  function paperNow() { return "A4"; }
   function fromNow() { try { return localStorage.getItem("rs_from") || ""; } catch (e) { return ""; } }
-  function setPaper(v) {
-    try { localStorage.setItem("rs_paper", v === "A5" ? "A5" : "A4"); } catch (e) {}
-    var seg = $("paperSeg");
-    if (seg) Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
-      var on = b.getAttribute("data-v") === paperNow();
-      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-  }
   function postHtml() {
     var cur = postFmt();
     return '<h4 class="coll-h" style="margin-top:14px">Posting</h4>' +
@@ -6406,12 +6398,8 @@ html.standalone #splash { display:flex; }
         return '<button class="seg-b' + (cur === o[0] ? " on" : "") + '" type="button" data-act="secpost" data-v="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + esc(o[1]) + "</button>";
       }).join("") + "</div>" +
       '<p class="coll-note" id="postNote">' + esc(postNote()) + "</p>" +
-      '<h4 class="coll-h" style="margin-top:14px">Paper and return address</h4>' +
-      '<div class="seg" id="paperSeg" role="group" aria-label="Paper size">' +
-      [["A4", "A4"], ["A5", "A5"]].map(function (o) {
-        return '<button class="seg-b' + (paperNow() === o[0] ? " on" : "") + '" type="button" data-act="secpaper" data-v="' + o[0] + '" aria-pressed="' + (paperNow() === o[0]) + '">' + o[1] + "</button>";
-      }).join("") + "</div>" +
-      '<p class="coll-note">Each label and packing list prints on its own sheet.</p>' +
+      '<h4 class="coll-h" style="margin-top:14px">Return address</h4>' +
+      '<p class="coll-note">Everything prints on A4. The address label is an A5-sized area in the middle of the sheet, with crop marks to trim to.</p>' +
       '<label class="field" for="postFrom" style="margin-top:8px">Your name or shop, and return address</label>' +
       '<textarea id="postFrom" class="msg-input" rows="3" maxlength="300" autocomplete="off" placeholder="Record Shop&#10;1 High Street&#10;Town, AB1 2CD">' + esc(fromNow()) + "</textarea>" +
       '<p class="coll-note">Printed on labels and packing lists. Saved on this device only.</p>';
@@ -6536,16 +6524,12 @@ html.standalone #splash { display:flex; }
     });
     ctx.stroke(); ctx.restore();
   }
-  // One label per order. On A5 it fills the sheet. On A4 it is an A5 label in the middle of the sheet with crop marks, so it can be trimmed.
+  // One label per order: an A5-sized area in the middle of an A4 sheet, with crop marks to trim to.
   async function prnLabelsPdf(doc, orders, from) {
-    var sz = PRN_SIZE[doc.paper], W = sz[0] * PRN_MM, H = sz[1] * PRN_MM, m = 10 * PRN_MM, a5 = PRN_SIZE.A5;
+    var sz = PRN_SIZE[doc.paper], W = sz[0] * PRN_MM, H = sz[1] * PRN_MM, a5 = PRN_SIZE.A5, bw = a5[0] * PRN_MM, bh = a5[1] * PRN_MM;
     for (var i = 0; i < orders.length; i++) {
-      var pg = prnNewPage(doc.paper), box;
-      if (doc.paper === "A4") {
-        var bw = a5[0] * PRN_MM, bh = a5[1] * PRN_MM;
-        box = { x: (W - bw) / 2, y: (H - bh) / 2, w: bw, h: bh, one: true };
-        prnCropMarks(pg.ctx, box.x, box.y, box.w, box.h);
-      } else box = { x: m, y: m, w: W - 2 * m, h: H - 2 * m, one: true };
+      var pg = prnNewPage(doc.paper), box = { x: (W - bw) / 2, y: (H - bh) / 2, w: bw, h: bh, one: true };
+      prnCropMarks(pg.ctx, box.x, box.y, box.w, box.h);
       prnLabelCell(pg.ctx, orders[i], box, from);
       await doc.add(pg.c);
     }
