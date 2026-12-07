@@ -1375,6 +1375,7 @@ html.standalone #splash { display:flex; }
         <button class="seg-b" type="button" data-sf="x" aria-pressed="false">Refunded</button>
       </div>
       <input id="salesFind" class="stylefind" type="search" placeholder="Find a buyer or record" aria-label="Find a buyer or record" autocomplete="off">
+      <div id="cndBar"></div>
       <ul class="sales-list" id="salesList"></ul>
       <div class="past-wrap" id="pastWrap"></div>
       <div id="salesMore"></div>
@@ -4169,7 +4170,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "7 Dec 2026, build 119";
+  var PAGE_BUILD = "7 Dec 2026, build 120";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5310,6 +5311,8 @@ html.standalone #splash { display:flex; }
         '<p>If a record is for sale on both Discogs and Vinted, take it down on the other one as soon as it sells.</p>') +
       box("list", "Order details and status", '<p>On the Sales tab, open an order and tap <b>Order details and status</b>. It shows the postal address, the buyer\'s notes, the postage, Discogs\' fee and the total, with buttons to copy the address and to open the order on Discogs. The address is read from Discogs when you open it and is never saved in the app.</p>' +
         '<p>Under it are buttons to mark the order <b>in progress</b> or <b>shipped</b>. Each needs a second tap to confirm, and Discogs tells the buyer about every change. The app only offers a step Discogs says is allowed for that order. If one is missing, change it on Discogs.</p>') +
+      box("dl", "Royal Mail Click &amp; Drop file", '<p>On the Sales tab, <b>Click &amp; Drop file</b> saves a spreadsheet of the addresses for every order you still have to post. One order has its own button inside <b>Order details and status</b>. In Click &amp; Drop choose Orders, then Import, and upload it. The first time, match the columns to Click &amp; Drop\'s fields. It remembers them after that.</p>' +
+        '<p>The addresses are read from Discogs when you tap and are never saved in the app. If one looks wrong, for example no postcode, the app says which order to check before you buy a label.</p>') +
       box("camera", "Condition photos for buyers", '<p>On the Sales tab, open an order and tap the speech bubble. The camera button adds a photo of the record to your message as a link. On the Discogs website the buyer can tap the link. In the Discogs phone app it shows as plain text, so the message tells them to copy and paste it into their browser. It settles condition questions before they start.</p>' +
         '<p>The link is short and readable, made by the free is.gd service, so it does not show your site. Anyone with the link can see the photo, nobody else can find it, and it is deleted after 60 days. Discogs messages cannot carry attachments, so a link is the way.</p>') +
       box("check", "Settings, setup check and updates", '<p><b>Check my setup</b> in Settings tests your Claude key and balance, your Discogs token, your passphrase and saving, and says which one needs fixing.</p>' +
@@ -6299,7 +6302,8 @@ html.standalone #splash { display:flex; }
       "<h5>Status</h5><p>" + esc(d.status) + "</p>" +
       '<div class="ord-btns">' + (d.address ? '<button class="btn withic" type="button" data-act="ordcopy" data-k="addr">' + ico("copy") + "Copy address</button>" : "") +
       (d.email ? '<button class="btn withic" type="button" data-act="ordcopy" data-k="email">' + ico("copy") + "Copy email</button>" : "") +
-      '<button class="btn withic" type="button" data-act="ordcopy" data-k="all">' + ico("copy") + "Copy all</button>" + ordDiscogs(o) + "</div>" +
+      '<button class="btn withic" type="button" data-act="ordcopy" data-k="all">' + ico("copy") + "Copy all</button>" + ordDiscogs(o) +
+      (/ship|cancel|refund|merged/i.test(d.status) ? "" : '<button class="btn withic" type="button" data-act="ordcnd" data-oid="' + esc(o.id) + '">' + ico("dl") + "Click &amp; Drop file</button>") + "</div>" +
       (moves ? '<div class="ord-btns">' + moves + "</div>" : ordLiveMove(d)) +
       (ord.err ? '<p class="ord-err">' + esc(ord.err) + "</p>" : "") + "</div>";
   }
@@ -6342,6 +6346,8 @@ html.standalone #splash { display:flex; }
   }
   function ordAction(act, b) {
     var oid = b.getAttribute("data-oid");
+    if (act === "ordcndall") return cndExport(cndIds(), true);
+    if (act === "ordcnd") return cndExport([oid], false);
     if (act === "ordopen") return ordOpen(oid);
     if (act === "ordclose") { ord.open = ""; ord.data = null; ord.armed = ""; ord.err = ""; return ordPaint(); }
     if (act === "ordmove") return ordMove(oid, b.getAttribute("data-st"));
@@ -6353,6 +6359,33 @@ html.standalone #splash { display:flex; }
       return copyToClipboard(text).then(function (ok) { toast(ok ? "Copied." : "Could not copy that."); });
     }
   }
+
+  // ---------- Royal Mail Click & Drop: a spreadsheet of the addresses to post, read live from Discogs and never saved in the app
+  var cnd = { busy: false, msg: "" };
+  function cndIds() { return sales.orders.filter(function (o) { var g = stageOf(o.st); return g === "progress" || g === "sold"; }).map(function (o) { return o.id; }); }
+  function cndBarHtml() {
+    var n = cndIds().length;
+    if (!n || salesUi.f === "shipped" || salesUi.f === "x") return "";
+    return '<div class="ord-btns" style="margin:0 0 10px"><button class="btn withic" type="button" data-act="ordcndall"' + (cnd.busy ? " disabled" : "") + ">" + ico("dl") + (cnd.busy ? "Making the file..." : "Click &amp; Drop file for " + n + (n === 1 ? " order" : " orders")) + "</button></div>" +
+      (cnd.msg ? '<p class="coll-note" style="margin:0 0 10px">' + cnd.msg + "</p>" : "");
+  }
+  function cndFlagsHtml(out) {
+    return out.flagged.length ? "Check before you buy labels: " + out.flagged.map(function (f) { return "<b>" + esc(f.b || f.id) + "</b> (" + esc(f.flags.join(", ")) + ")"; }).join("; ") + "." : "";
+  }
+  async function cndExport(ids, many) {
+    if (cnd.busy) return;
+    cnd.busy = true; cnd.msg = ""; paintCnd();
+    try {
+      var out = await api("/api/sales/cnd", { orders: ids });
+      var d = new Date(), pad = function (x) { return (x < 10 ? "0" : "") + x; };
+      await saveText("click-and-drop-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".csv", out.csv);
+      var flags = cndFlagsHtml(out);
+      cnd.msg = "Saved " + out.count + (out.count === 1 ? " order" : " orders") + ". In Click & Drop choose Orders, then Import, and upload the file." + (flags ? " " + flags : "") + (out.skipped.length ? " Left out: " + out.skipped.length + " cancelled or unknown." : "");
+      if (!many) toast(flags ? "Saved. Check the address before you buy the label." : "Saved for Click & Drop.");
+    } catch (e) { cnd.msg = esc(e.message || "Could not make the file."); }
+    cnd.busy = false; paintCnd();
+  }
+  function paintCnd() { $("cndBar").innerHTML = cndBarHtml(); }
 
   // ---------- buyer messages, read and answered through Discogs
   var msg = { open: "", list: [], busy: false, text: "", err: "", fresh: false };
@@ -6552,6 +6585,7 @@ html.standalone #splash { display:flex; }
     var writing = msg.open && !msg.fresh && typeof document !== "undefined" && document.activeElement && document.activeElement.id === "msgInput";
     if (writing) typing = true;
     var vis = salesFiltered();
+    paintCnd();
     if (!typing) $("salesList").innerHTML = vis.slice(0, salesUi.page).map(function (o) {
       if (isPastOrder(o) && !o.act) return pastRowHtml(o);
       var isNew = !o.seen && orderLive(o), open = accIsOpen(o);
@@ -7624,6 +7658,10 @@ html.standalone #splash { display:flex; }
     if (b) return salesAction(b);
     var a = ev.target.closest ? ev.target.closest("button[data-acc]") : null;
     if (a) { var id = a.getAttribute("data-acc"); salesOpen[id] = !salesOpen[id]; paintSales(); }
+  });
+  $("cndBar").addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("button[data-act]") : null;
+    if (b) return salesAction(b);
   });
   $("pastWrap").addEventListener("click", function (ev) {
     var ab = ev.target.closest ? ev.target.closest("button[data-act]") : null;

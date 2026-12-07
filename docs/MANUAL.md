@@ -462,6 +462,16 @@ Open an order on the Sales tab and tap **Order details and status**. The app ask
 
 The same panel has **Mark in progress** and **Mark shipped** buttons, each with a second tap to confirm. The app reads the steps Discogs allows for that order (its `next_status` list) and only offers In Progress and Shipped when they are on it. The Discogs API lists In Progress as settable but does not list Shipped, so whether Shipped appears depends on Discogs. If it is missing, the panel says so and the order can be changed on Discogs. Discogs sends the buyer a "Seller changed status" notice for every change, and the order's status in the Sales list updates at once.
 
+## Royal Mail Click & Drop file
+
+If you post with Royal Mail Click & Drop, the app can make the spreadsheet it imports. On the Sales tab, **Click & Drop file for N orders** covers every order still to post, and **Order details and status** has a **Click & Drop file** button for one order. The file has these columns, in this order: Order reference (the Discogs order number), First Name, Last Name, Address Line 1, 2 and 3, City, County, Postcode, Country and Email.
+
+In Click & Drop, go to Orders, then Import, upload the file, and match each column once. Click & Drop remembers the match as long as the columns stay in the same order, so later files import straight away. Pick the service and package size in Click & Drop, because the file does not set them.
+
+The app reads each address live from Discogs and splits it into those columns: the first line is the name, the last is the country, and the line holding the postcode gives the town, county and postcode. Names and streets that arrive all in lower case or all in capitals are tidied to normal capitals. It never saves the address.
+
+Some addresses are not safe to split without a look: no postcode, a non-UK address, a very short address, or a name with characters Royal Mail may not accept. The app lists those orders under the button, so check them before you buy labels. Up to 25 orders go in one file.
+
 ## Condition photos in order messages
 
 On the Sales screen, the message box has a **Condition photo** button. It shrinks the photo, saves it on your own site under a long random address, and adds that link to your message. Discogs messages cannot carry attachments, so a link is the way. On the Discogs website the link is tappable. In the Discogs phone app it shows as plain text, so the first photo in a message adds a short line asking app users to copy and paste it into their browser. Link markup such as `[url=...]` is not used: the website turns it into a neat link, but the app shows the raw brackets.

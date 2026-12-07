@@ -79,7 +79,7 @@ Open it from the new icon from now on.
 - **Dark mode:** Settings, then Appearance, to choose automatic, light or dark.
 - **Selling on Vinted too:** open a record and tap **Vinted**. It copies a ready-made title and description. You add your own photos in the Vinted app and post it yourself.
 - **Proving the condition to a buyer:** on the Sales tab, open an order's messages and tap the camera button. It adds a photo of the record to your message as a link, and the link stops working after 60 days.
-- **Posting an order:** on the Sales tab, open an order and tap **Order details and status** for the address and buttons to mark it in progress or shipped.
+- **Posting an order:** on the Sales tab, open an order and tap **Order details and status** for the address and buttons to mark it in progress or shipped. If you post with Royal Mail Click & Drop, **Click & Drop file** makes the spreadsheet it imports.
 - **Help:** the question mark at the top of the app explains the screens in plain words.
 
 ## Optional: sale alerts

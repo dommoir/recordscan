@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "7 Dec 2026, build 119";
+const SERVER_BUILD = "7 Dec 2026, build 120";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2034,6 +2034,88 @@ async function setOrderStatus(oid, want) {
   return { ok: true, st: o.st, la: o.la || "", order: orderDetailFrom(after) };
 }
 
+// ---------- Royal Mail Click & Drop file: buyers' addresses as a spreadsheet you import in one go. Read live from Discogs, never saved.
+const CND_COLS = ["Order reference", "First Name", "Last Name", "Address Line 1", "Address Line 2", "Address Line 3", "City", "County", "Postcode", "Country", "Email"];
+const UK_POSTCODE = /\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i;
+const UK_NAMES = /^(united kingdom|uk|u\.k\.|great britain|gb|england|scotland|wales|northern ireland)$/i;
+
+// All lower case or all upper case becomes Title Case. Anything already mixed is left as typed.
+function neatCase(v) {
+  const t = str(v).trim();
+  if (!t || (t !== t.toLowerCase() && t !== t.toUpperCase())) return t;
+  return t.toLowerCase().replace(/(^|[\s'\u2019(\/-])([a-z\u00e0-\u00ff])/g, (m, a, b) => a + b.toUpperCase());
+}
+function csvCell(v) {
+  const t = str(v).replace(/^[=+\-@]+/, "").replace(/[\r\n]+/g, " ").trim();
+  return /[",]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+
+// Discogs gives the address as lines: name, street lines, then "town, county, POSTCODE", then the country.
+export function splitAddress(text) {
+  const flags = [];
+  const lines = str(text).split("\n").map((l) => l.trim()).filter(Boolean);
+  const out = { first: "", last: "", a1: "", a2: "", a3: "", city: "", county: "", postcode: "", country: "", flags };
+  if (!lines.length) { flags.push("No address from Discogs"); return out; }
+  const name = neatCase(lines[0]);
+  const bits = name.split(/\s+/);
+  if (bits.length > 2 && /^(mr|mrs|ms|miss|mx|dr|prof)\.?$/i.test(bits[0])) bits.shift();
+  out.first = bits[0] || "";
+  out.last = bits.slice(1).join(" ");
+  if (/[^\u0000-\u024F]/.test(name)) flags.push("Name has characters Royal Mail may not accept");
+  let rest = lines.slice(1);
+  if (rest.length && !/\d/.test(rest[rest.length - 1])) out.country = neatCase(rest.pop());
+  if (rest.length < 2) flags.push("Address looks short");
+  let at = -1, m = null;
+  for (let i = rest.length - 1; i >= 0 && !m; i--) { const hit = rest[i].match(UK_POSTCODE); if (hit) { m = hit; at = i; } }
+  let street = rest;
+  if (m) {
+    const before = rest[at].slice(0, m.index).replace(/[,\s]+$/, "");
+    const parts = before ? before.split(",").map((x) => x.trim()).filter(Boolean) : [];
+    out.postcode = (m[1] + " " + m[2]).toUpperCase();
+    street = rest.slice(0, at);
+    if (parts.length) { out.city = neatCase(parts[0]); out.county = neatCase(parts.slice(1).join(", ")); if (parts.length > 2) flags.push("Check the town and county"); }
+    else if (street.length) out.city = neatCase(street.pop());
+    if (out.country && !UK_NAMES.test(out.country)) flags.push("UK postcode but the country is " + out.country);
+  } else {
+    flags.push(!out.country || UK_NAMES.test(out.country) ? "No postcode found" : "Not a UK address: check town and postcode");
+    const last = rest.length ? rest[rest.length - 1] : "";
+    const tokens = last.split(/[\s,]+/).filter(Boolean);
+    const digit = tokens.find((t) => /\d/.test(t));
+    street = rest.slice(0, -1);
+    if (digit) { out.postcode = digit.toUpperCase(); out.city = neatCase(tokens.filter((t) => t !== digit).join(" ")); }
+    else out.city = neatCase(last);
+  }
+  if (!street.length && out.city) { street = [out.city]; flags.push("No street line found"); }
+  out.a1 = neatCase(street[0] || "");
+  out.a2 = neatCase(street[1] || "");
+  out.a3 = street.slice(2).map(neatCase).join(", ");
+  if (!out.a1) flags.push("No street line found");
+  if (!out.city) flags.push("No town found");
+  return out;
+}
+
+export function cndRow(id, address, email) {
+  const a = splitAddress(address);
+  return { cells: [id, a.first, a.last, a.a1, a.a2, a.a3, a.city, a.county, a.postcode, a.country, email], flags: a.flags };
+}
+
+async function clickAndDrop(ids) {
+  const want = [...new Set((Array.isArray(ids) ? ids : []).map(str))].filter(Boolean).slice(0, 25);
+  if (!want.length) throw new ApiError("No orders to send.", 400);
+  const doc = await readSales();
+  const rows = [CND_COLS.map(csvCell).join(",")], flagged = [], skipped = [];
+  for (const id of want) {
+    const o = doc.orders[id];
+    if (!o) { skipped.push(id); continue; }
+    const d = orderDetailFrom(await fetchOrderLive(id));
+    if (/^cancel|refund|merged/i.test(d.status)) { skipped.push(id); continue; }
+    const r = cndRow(id, d.address, d.email);
+    rows.push(r.cells.map(csvCell).join(","));
+    if (r.flags.length) flagged.push({ id, b: str(o.b), flags: r.flags });
+  }
+  return { ok: true, csv: rows.join("\r\n") + "\r\n", count: rows.length - 1, flagged, skipped };
+}
+
 async function fetchOrders() {
   const res = await httpJson("https://api.discogs.com/marketplace/orders?sort=created&sort_order=desc&per_page=25", { headers: discogsHeaders() });
   if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
@@ -2797,6 +2879,7 @@ const handle = async (req) => {
       if (route === "/sales/messages/send") return reply(await orderMessages(body.order, body.message));
       if (route === "/sales/order") return reply(await orderDetail(body.order));
       if (route === "/sales/status") return reply(await setOrderStatus(body.order, body.status));
+      if (route === "/sales/cnd") return reply(await clickAndDrop(body.orders));
       if (route === "/sales/seen") return reply(await markSalesSeen());
       if (route === "/push/subscribe") return reply(await addSubscription(body));
       if (route === "/push/prune") return reply(await pruneSubscriptions(body.keep));
