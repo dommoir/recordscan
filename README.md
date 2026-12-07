@@ -25,7 +25,7 @@ The app, the hosting and the Discogs account are free. The only cost is Claude r
 ## What it does
 
 - **Scan** a label or a barcode and match the right Discogs pressing.
-- **Log** what you have, with notes and locations, and download it as a spreadsheet.
+- **Log** what you have, with notes and locations.
 - **Browse** your Discogs collection and compare pressings.
 - **Sell** from your phone: list on Discogs, change prices, move listings between draft and live, and get an alert when something sells.
 - **Look after orders:** see the address, copy it, mark an order in progress or shipped, and message the buyer, with condition photos if you like.
