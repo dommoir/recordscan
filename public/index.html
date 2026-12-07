@@ -1000,6 +1000,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .trk-line b { color:var(--ink); font-weight:700; letter-spacing:0.02em; }
 .trk-line a { color:var(--accent); }
 .trk-line .muted { color:var(--muted); }
+.ord-ref { display:inline-flex; align-items:center; gap:6px; margin:6px 0 0; padding:0; border:0; background:none; color:var(--muted); font:inherit; font-size:13px; cursor:pointer; }
+.ord-ref .ico { width:14px; height:14px; }
 .ord-open { width:100%; margin-top:14px; justify-content:center; }
 .ord-panel { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; font-size:14px; }
 .ord-panel h5 { margin:12px 0 4px; font-size:12px; letter-spacing:0.06em; text-transform:uppercase; color:var(--muted); font-weight:700; }
@@ -4167,7 +4169,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "7 Dec 2026, build 118";
+  var PAGE_BUILD = "7 Dec 2026, build 119";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6271,6 +6273,9 @@ html.standalone #splash { display:flex; }
   function ordDiscogs(o) {
     return '<a class="btn withic" style="text-decoration:none" href="https://www.discogs.com/sell/order/' + encodeURIComponent(o.id) + '" target="_blank" rel="noopener">' + ico("ext") + "View on Discogs</a>";
   }
+  function ordRef(o) {
+    return '<p style="margin:0"><button class="ord-ref" type="button" data-act="ordcopy" data-k="ref" data-oid="' + esc(o.id) + '" aria-label="Copy order number">Order ' + esc(o.id) + ico("copy") + "</button></p>";
+  }
   function ordHtml(o) {
     if (ord.open !== o.id) return '<button class="btn withic ord-open" type="button" data-act="ordopen" data-oid="' + esc(o.id) + '">' + ico("list") + "Order details and status</button>";
     var d = ord.data && ord.data.id === o.id ? ord.data : null;
@@ -6340,6 +6345,9 @@ html.standalone #splash { display:flex; }
     if (act === "ordopen") return ordOpen(oid);
     if (act === "ordclose") { ord.open = ""; ord.data = null; ord.armed = ""; ord.err = ""; return ordPaint(); }
     if (act === "ordmove") return ordMove(oid, b.getAttribute("data-st"));
+    if (act === "ordcopy" && b.getAttribute("data-k") === "ref") {
+      return copyToClipboard(oid).then(function (ok) { toast(ok ? "Order number copied." : "Could not copy that."); });
+    }
     if (act === "ordcopy" && ord.data) {
       var k = b.getAttribute("data-k"), text = k === "addr" ? ord.data.address : k === "email" ? ord.data.email : ordText(ord.data);
       return copyToClipboard(text).then(function (ok) { toast(ok ? "Copied." : "Could not copy that."); });
@@ -6551,7 +6559,7 @@ html.standalone #splash { display:flex; }
         '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
         '<span class="acc-end"><span class="sale-count" aria-label="' + saleCount(o) + ' records">' + saleCount(o) + '</span>' +
         '<small class="acc-price">' + esc(saleMoney(o.v, o.c)) + '</small></span></button>' + msgBtn(o) + '</div>' +
-        '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + saleItemsHtml(o) + ordHtml(o) + trackHtml(o) + msgHtml(o) + saleActionHtml(o) + "</div></li>";
+        '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) + saleItemsHtml(o) + ordHtml(o) + trackHtml(o) + msgHtml(o) + saleActionHtml(o) + "</div></li>";
     }).join("");
     if (!typing) {
       paintPast();
@@ -6575,7 +6583,7 @@ html.standalone #splash { display:flex; }
     return '<li class="sale past' + (open ? " open" : "") + '"><div class="acc-row"><button class="acc-head" type="button" data-acc="' + esc(o.id) + '" aria-expanded="' + open + '">' +
       '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
       '<span class="acc-end"><b class="past-val">' + esc(saleMoney(o.v, o.c)) + "</b></span></button>" + msgBtn(o) + '</div>' +
-      '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, when, c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" +
+      '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, when, c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) +
       saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b></p>" : "") + msgHtml(o) + "</div></li>";
   }
   // The old "Past orders" button is gone: the Sales tab has filters instead
