@@ -989,8 +989,6 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sale-top + .saleit { margin-top:10px; }
 .saleit span { display:block; font-size:14px; line-height:1.3; }
 .saleit small em { font-style:normal; opacity:.7; }
-.sale-price { display:flex; align-items:center; gap:6px; width:fit-content; margin-top:10px; font-size:15px; color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
-.sale-price .ico { width:16px; height:16px; }
 .sale-act { display:block; margin-top:22px; padding-top:18px; border-top:1px solid var(--line); }
 .loc-tools { margin:10px 0 0; }
 .loc-edit { margin-top:14px; }
@@ -1002,7 +1000,7 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .trk-line b { color:var(--ink); font-weight:700; letter-spacing:0.02em; }
 .trk-line a { color:var(--accent); }
 .trk-line .muted { color:var(--muted); }
-.ord-line { margin:14px 0 0; font-size:13px; }
+.ord-open { width:100%; margin-top:14px; justify-content:center; }
 .ord-panel { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; font-size:14px; }
 .ord-panel h5 { margin:12px 0 4px; font-size:12px; letter-spacing:0.06em; text-transform:uppercase; color:var(--muted); font-weight:700; }
 .ord-panel h5:first-child { margin-top:0; }
@@ -4169,7 +4167,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "7 Dec 2026, build 114";
+  var PAGE_BUILD = "7 Dec 2026, build 115";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5308,7 +5306,7 @@ html.standalone #splash { display:flex; }
       box("copy", "Selling on Vinted too", '<p>Open a record in Collection and tap <b>Vinted</b>, next to Update on Discogs. It copies a ready-to-paste title and description for that copy: label, format, year, both grades, your flags in plain English and your notes. The message that appears also tells you the price to type in.</p>' +
         '<p>Then open the Vinted app, add your own photos and post it yourself. RecordScan cannot post for you, because Vinted does not allow other apps to do that.</p>' +
         '<p>If a record is for sale on both Discogs and Vinted, take it down on the other one as soon as it sells.</p>') +
-      box("list", "Order details and status", '<p>On the Sales tab, open an order and tap <b>Order details and status</b>. It shows the postal address, the buyer\'s notes, the postage, Discogs\' fee and the total, with buttons to copy the address. The address is read from Discogs when you open it and is never saved in the app.</p>' +
+      box("list", "Order details and status", '<p>On the Sales tab, open an order and tap <b>Order details and status</b>. It shows the postal address, the buyer\'s notes, the postage, Discogs\' fee and the total, with buttons to copy the address and to open the order on Discogs. The address is read from Discogs when you open it and is never saved in the app.</p>' +
         '<p>Under it are buttons to mark the order <b>in progress</b> or <b>shipped</b>. Each needs a second tap to confirm, and Discogs tells the buyer about every change. The app only offers a step Discogs says is allowed for that order. If one is missing, change it on Discogs.</p>') +
       box("camera", "Condition photos for buyers", '<p>On the Sales tab, open an order and tap the speech bubble. The camera button adds a photo of the record to your message as a link. On the Discogs website the buyer can tap the link. In the Discogs phone app it shows as plain text, so the message tells them to copy and paste it into their browser. It settles condition questions before they start.</p>' +
         '<p>The link is short and readable, made by the free is.gd service, so it does not show your site. Anyone with the link can see the photo, nobody else can find it, and it is deleted after 60 days. Discogs messages cannot carry attachments, so a link is the way.</p>') +
@@ -6269,12 +6267,14 @@ html.standalone #splash { display:flex; }
     var have = (d.next || []).map(function (n) { return n.toLowerCase(); }), now = String(d.status || "").toLowerCase();
     return [["In Progress", "Mark in progress"], ["Shipped", "Mark shipped"]].filter(function (m) { return have.indexOf(m[0].toLowerCase()) >= 0 && m[0].toLowerCase() !== now; });
   }
+  function ordDiscogs(o) {
+    return '<a class="btn withic" style="text-decoration:none" href="https://www.discogs.com/sell/order/' + encodeURIComponent(o.id) + '" target="_blank" rel="noopener">' + ico("ext") + "View on Discogs</a>";
+  }
   function ordHtml(o) {
-    if (!orderLive(o) && !o.trk && ord.open !== o.id) return "";
-    if (ord.open !== o.id) return '<p class="ord-line"><button class="linkbtn" type="button" data-act="ordopen" data-oid="' + esc(o.id) + '">Order details and status</button></p>';
+    if (ord.open !== o.id) return '<button class="btn withic ord-open" type="button" data-act="ordopen" data-oid="' + esc(o.id) + '">' + ico("list") + "Order details and status</button>";
     var d = ord.data && ord.data.id === o.id ? ord.data : null;
     var head = '<div class="ord-panel"><div class="ord-row"><b>Order details</b><button class="linkbtn" type="button" data-act="ordclose">Close</button></div>';
-    if (!d) return head + (ord.err ? '<p class="ord-err">' + esc(ord.err) + "</p>" : '<p class="msg-empty">' + (ord.busy ? "Loading..." : "Nothing to show.") + "</p>") + "</div>";
+    if (!d) return head + (ord.err ? '<p class="ord-err">' + esc(ord.err) + "</p>" : '<p class="msg-empty">' + (ord.busy ? "Loading..." : "Nothing to show.") + "</p>") + '<div class="ord-btns">' + ordDiscogs(o) + "</div></div>";
     var moves = ordMoves(d).map(function (m) {
       var armed = ord.armed === m[0];
       return '<button class="btn' + (armed ? " primary" : "") + '" type="button" data-act="ordmove" data-oid="' + esc(o.id) + '" data-st="' + esc(m[0]) + '"' + (ord.busy ? " disabled" : "") + ">" + esc(armed ? "Tap again to confirm" : m[1]) + "</button>";
@@ -6291,13 +6291,13 @@ html.standalone #splash { display:flex; }
       '<div class="ord-row"><b>Total</b><b>' + esc(ordMoneyOf(d.total, d.c)) + "</b></div>" +
       "<h5>Status</h5><p>" + esc(d.status) + "</p>" +
       '<div class="ord-btns">' + (d.address ? '<button class="btn withic" type="button" data-act="ordcopy" data-k="addr">' + ico("copy") + "Copy address</button>" : "") +
-      '<button class="btn withic" type="button" data-act="ordcopy" data-k="all">' + ico("copy") + "Copy all</button></div>" +
+      '<button class="btn withic" type="button" data-act="ordcopy" data-k="all">' + ico("copy") + "Copy all</button>" + ordDiscogs(o) + "</div>" +
       (moves ? '<div class="ord-btns">' + moves + "</div>" : ordLiveMove(d)) +
       (ord.err ? '<p class="ord-err">' + esc(ord.err) + "</p>" : "") + "</div>";
   }
   function ordLiveMove(d) {
     var done = /ship/i.test(d.status) || /cancel|refund|merged/i.test(d.status);
-    return done ? "" : '<p class="muted" style="margin:10px 0 0">Discogs offers no further step for this order from here.</p>';
+    return done ? '<p class="muted" style="margin:10px 0 0">Nothing more to do here.</p>' : '<p class="muted" style="margin:10px 0 0">Discogs offers no further step for this order from here.</p>';
   }
   async function ordOpen(oid) {
     ord.open = oid; ord.data = null; ord.err = ""; ord.armed = ""; ord.busy = true;
@@ -6548,7 +6548,7 @@ html.standalone #splash { display:flex; }
         '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
         '<span class="acc-end"><span class="sale-count" aria-label="' + saleCount(o) + ' records">' + saleCount(o) + '</span>' +
         '<small class="acc-price">' + esc(saleMoney(o.v, o.c)) + '</small></span></button>' + msgBtn(o) + '</div>' +
-        '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + saleItemsHtml(o) + '<a class="sale-price" href="https://www.discogs.com/sell/order/' + encodeURIComponent(o.id) + '" target="_blank" rel="noopener">' + esc(saleMoney(o.v, o.c)) + " \u00b7 Order on Discogs" + ico("ext") + "</a>" + ordHtml(o) + trackHtml(o) + msgHtml(o) + saleActionHtml(o) + "</div></li>";
+        '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + saleItemsHtml(o) + ordHtml(o) + trackHtml(o) + msgHtml(o) + saleActionHtml(o) + "</div></li>";
     }).join("");
     if (!typing) {
       paintPast();
@@ -6573,8 +6573,7 @@ html.standalone #splash { display:flex; }
       '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
       '<span class="acc-end"><b class="past-val">' + esc(saleMoney(o.v, o.c)) + "</b></span></button>" + msgBtn(o) + '</div>' +
       '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, when, c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" +
-      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b></p>" : "") + msgHtml(o) +
-      '<a class="sale-price" href="https://www.discogs.com/sell/order/' + encodeURIComponent(o.id) + '" target="_blank" rel="noopener">Order on Discogs' + ico("ext") + '</a></div></li>';
+      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b></p>" : "") + msgHtml(o) + "</div></li>";
   }
   // The old "Past orders" button is gone: the Sales tab has filters instead
   function paintPast() { var el = $("pastWrap"); if (el) el.innerHTML = ""; }

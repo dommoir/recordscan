@@ -1,5 +1,5 @@
 {
-  "build": 114,
+  "build": 115,
   "date": "7 Dec 2026",
-  "notes": "Fixed marking an order in progress when Discogs already has it that way."
+  "notes": "Order details and status now leads on each order, with View on Discogs inside it."
 }
