@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "7 Dec 2026, build 126";
+const SERVER_BUILD = "8 Dec 2026, build 127";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1980,6 +1980,7 @@ function orderDetailFrom(d) {
     buyer: str(d.buyer && d.buyer.username).slice(0, 60),
     created: str(d.created),
     items: items.slice(0, 40).map((i) => ({
+      r: str(i && i.release && i.release.id),
       d: (str(i && i.release && i.release.description) || "A record").slice(0, 120),
       p: Number(i && i.price && i.price.value) || 0,
       mc: str(i && i.media_condition).slice(0, 40),
@@ -2126,11 +2127,25 @@ async function clickAndDrop(ids, format) {
   return { ok: true, csv: rows.join("\r\n") + "\r\n", count: rows.length - 1, flagged, skipped, format: plain ? "csv" : "cnd" };
 }
 
+// Where a record in an order is kept. A record already marked sold remembers where it lived (sold_from).
+// Prefer the copy sold on this very order, then one still in stock, then one sold with no order recorded.
+function whereIs(rows, orderId, rel) {
+  if (!rel) return "";
+  const same = rows.filter((r) => str(r.discogs_id) === rel);
+  const sold = same.filter((r) => r.status === "sold" && str(r.sold_order) === orderId);
+  const stock = same.filter(isActive);
+  const loose = same.filter((r) => r.status === "sold" && !str(r.sold_order));
+  const pick = sold.length ? sold : stock.length ? stock : loose;
+  const where = pick.map((r) => (r.status === "sold" ? str(r.sold_from) : str(r.location))).filter((w) => w && w !== SOLD_LOC);
+  return [...new Set(where)].join(", ").slice(0, 80);
+}
+
 // Everything a printed label or packing slip needs, read live from Discogs and never saved
 async function printData(ids) {
   const want = [...new Set((Array.isArray(ids) ? ids : []).map(str))].filter(Boolean).slice(0, 25);
   if (!want.length) throw new ApiError("No orders to print.", 400);
   const doc = await readSales();
+  const log = await readLog();
   const orders = [], skipped = [], rows = [CND_COLS.map(csvCell).join(",")];
   for (const id of want) {
     if (!doc.orders[id]) { skipped.push(id); continue; }
@@ -2139,7 +2154,7 @@ async function printData(ids) {
     rows.push(cndRow(id, d.address, d.email).cells.map(csvCell).join(","));
     const a = splitAddress(d.address);
     const lines = [[a.first, a.last].filter(Boolean).join(" "), a.a1, a.a2, a.a3, a.city, a.county, a.postcode, a.country && !UK_NAMES.test(a.country) ? a.country : ""].filter(Boolean);
-    orders.push({ id, buyer: d.buyer, lines, items: d.items, ship: d.ship, total: d.total, c: d.c, created: d.created, flags: a.flags });
+    orders.push({ id, buyer: d.buyer, lines, items: d.items.map((i) => ({ ...i, w: whereIs(log, id, i.r) })), ship: d.ship, total: d.total, c: d.c, created: d.created, flags: a.flags });
   }
   return { ok: true, orders, skipped, csv: rows.join("\r\n") + "\r\n" };
 }

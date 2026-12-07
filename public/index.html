@@ -4170,7 +4170,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "8 Dec 2026, build 126";
+  var PAGE_BUILD = "8 Dec 2026, build 127";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6557,22 +6557,33 @@ html.standalone #splash { display:flex; }
         if (yy > yEnd) yEnd = yy;
       });
       y = yEnd + 6 * PRN_MM;
-      ctx.font = prnFont(body, true); ctx.fillText("Records", L, y); ctx.textAlign = "right"; ctx.fillText("Price", R, y); ctx.textAlign = "left";
+      // Records are listed in storage order, with where each one lives, so the list works for picking too
+      var items = o.items.slice().sort(function (p, q) {
+        if (!p.w !== !q.w) return p.w ? -1 : 1;
+        return String(p.w || "").localeCompare(String(q.w || ""), "en", { numeric: true, sensitivity: "base" });
+      });
+      var hasWhere = items.some(function (i) { return i.w; }), whereW = hasWhere ? (a5 ? 30 : 36) * PRN_MM : 0, DX = L + whereW;
+      ctx.font = prnFont(body, true);
+      if (hasWhere) ctx.fillText("Where", L, y);
+      ctx.fillText("Records", DX, y); ctx.textAlign = "right"; ctx.fillText("Price", R, y); ctx.textAlign = "left";
       y += lh(body) + 1 * PRN_MM;
       ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); y += 2 * PRN_MM;
-      var rowsOut = o.items.map(function (i) { return { d: i.d, sub: [i.mc, i.sc].filter(Boolean).join(" / "), p: saleMoney(i.p, o.c), bold: false }; });
+      var rowsOut = items.map(function (i) { return { d: i.d, w: i.w || (hasWhere ? "-" : ""), sub: [i.mc, i.sc].filter(Boolean).join(" / "), p: saleMoney(i.p, o.c), bold: false }; });
       if (o.ship && o.ship.v) rowsOut.push({ d: "Postage" + (o.ship.method ? " (" + o.ship.method + ")" : ""), sub: "", p: saleMoney(o.ship.v, o.ship.c), bold: false });
       rowsOut.push({ d: "Total", sub: "", p: saleMoney(o.total, o.c), bold: true, last: true });
       for (var ri = 0; ri < rowsOut.length; ri++) {
         var r = rowsOut[ri];
         ctx.font = prnFont(body, r.bold);
-        var dl = prnWrap(ctx, r.d, R - L - priceW - 4 * PRN_MM), rh = dl.length * lh(body) + (r.sub ? lh(body - 2) : 0) + 3 * PRN_MM;
+        var dl = prnWrap(ctx, r.d, R - DX - priceW - 4 * PRN_MM), wl = [];
+        if (r.w) { ctx.font = prnFont(body, true); wl = prnWrap(ctx, r.w, whereW - 4 * PRN_MM); ctx.font = prnFont(body, r.bold); }
+        var rh = Math.max(dl.length * lh(body) + (r.sub ? lh(body - 2) : 0), wl.length * lh(body)) + 3 * PRN_MM;
         if (y + rh > H - m) { await doc.add(pg.c); pg = prnNewPage(doc.paper); ctx = pg.ctx; y = m; ctx.font = prnFont(body, r.bold); }
         ctx.fillStyle = "#000";
-        dl.forEach(function (l, k) { ctx.fillText(l, L, y + k * lh(body)); });
+        dl.forEach(function (l, k) { ctx.fillText(l, DX, y + k * lh(body)); });
+        if (wl.length) { ctx.font = prnFont(body, true); wl.forEach(function (l, k) { ctx.fillText(l, L, y + k * lh(body)); }); ctx.font = prnFont(body, r.bold); }
         ctx.textAlign = "right"; ctx.fillText(r.p, R, y); ctx.textAlign = "left";
         var yy = y + dl.length * lh(body);
-        if (r.sub) { ctx.font = prnFont(body - 2, false); ctx.fillStyle = "#444"; ctx.fillText(r.sub, L, yy); yy += lh(body - 2); ctx.fillStyle = "#000"; }
+        if (r.sub) { ctx.font = prnFont(body - 2, false); ctx.fillStyle = "#444"; ctx.fillText(r.sub, DX, yy); yy += lh(body - 2); ctx.fillStyle = "#000"; }
         y = yy + 1.5 * PRN_MM;
         if (!r.last) { ctx.strokeStyle = "#bbb"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); }
         y += 1.5 * PRN_MM;
