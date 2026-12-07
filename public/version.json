@@ -1,5 +1,5 @@
 {
-  "build": 116,
+  "build": 117,
   "date": "7 Dec 2026",
-  "notes": "Order details show the buyer's email when Discogs includes one."
+  "notes": "A short, friendly README. The full reference moved to docs/MANUAL.md."
 }

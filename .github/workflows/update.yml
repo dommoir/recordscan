@@ -36,6 +36,7 @@ jobs:
           if [ "${NEW:-0}" -le "${OLD:-0}" ]; then echo "Already up to date."; exit 0; fi
           rm -rf public netlify
           cp -r /tmp/upstream/public /tmp/upstream/netlify .
+          [ -d /tmp/upstream/docs ] && { rm -rf docs; cp -r /tmp/upstream/docs .; }
           for f in package.json netlify.toml LICENSE GUIDE.md README.md; do
             [ -f "/tmp/upstream/$f" ] && cp "/tmp/upstream/$f" .
           done

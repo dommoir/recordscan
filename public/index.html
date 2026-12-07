@@ -4167,7 +4167,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "7 Dec 2026, build 116";
+  var PAGE_BUILD = "7 Dec 2026, build 117";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6648,7 +6648,7 @@ html.standalone #splash { display:flex; }
   function timerNote() {
     var gap = sales.cronAt ? Date.now() - sales.cronAt : 0;
     return !sales.cron
-      ? "Alerts are on, but the timer is not set up yet. See the README."
+      ? "Alerts are on, but the timer is not set up yet. See the full manual on GitHub (docs/MANUAL.md)."
       : sales.cronAt && gap < 30 * 60000
         ? ""
         : "Alerts are on, but the timer has not run " + (sales.cronAt ? "for " + agoText(gap) : "yet") + ".";

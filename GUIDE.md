@@ -47,7 +47,7 @@ This is what you type to open the app. Make it 12 or more characters. Three or f
 ## Step 4: Put the app online
 
 1. Open the project page: https://github.com/dommoir/recordscan
-2. Scroll down to the README and click the **Deploy to Netlify** button.
+2. Scroll down and click the **Deploy to Netlify** button.
 3. Click **Connect to GitHub** when asked, and allow it.
 4. You will see three boxes. Paste in:
    - **ACCESS_PIN:** your passphrase from step 3
@@ -88,7 +88,7 @@ Get a phone alert when something sells on Discogs.
 
 1. On iPhone the app must be on your Home Screen first (step 5).
 2. Settings, then **Turn on alerts**, then **Send a test**.
-3. For alerts to arrive on their own, follow **Set up the ten-minute timer** in the README: https://github.com/dommoir/recordscan#set-up-the-ten-minute-timer
+3. For alerts to arrive on their own, follow **Set up the ten-minute timer** in the full manual: https://github.com/dommoir/recordscan/blob/main/docs/MANUAL.md#set-up-the-ten-minute-timer
 
 ## Looking after it
 
@@ -105,6 +105,6 @@ Get a phone alert when something sells on Discogs.
 - **Blank page or stuck on the logo:** close the app fully and reopen it.
 - **"Failed to fetch" or no match found:** check your Claude balance is not empty and the keys were pasted with no spaces.
 - **Cannot sign in:** the passphrase is exactly what you put in ACCESS_PIN. To change it, go to Netlify, then your site, then Site configuration, then Environment variables.
-- **Anything else:** the README has a longer troubleshooting section: https://github.com/dommoir/recordscan#if-something-goes-wrong
+- **Anything else:** the full manual has a longer troubleshooting section: https://github.com/dommoir/recordscan/blob/main/docs/MANUAL.md#if-something-goes-wrong
 
 RecordScan is free. If it saves you time, you can buy the maker a coffee: https://buymeacoffee.com/realhouseradio
