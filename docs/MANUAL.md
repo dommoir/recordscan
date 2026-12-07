@@ -466,6 +466,8 @@ The same panel has **Mark in progress** and **Mark shipped** buttons, each with 
 
 If you post with Royal Mail Click & Drop, the app can make the spreadsheet it imports. On the Sales tab, **Click & Drop file for N orders** covers every order still to post, and **Order details and status** has a **Click & Drop file** button for one order. The file has these columns, in this order: Order reference (the Discogs order number), First Name, Last Name, Address Line 1, 2 and 3, City, County, Postcode, Country and Email.
 
+**Choose orders** (next to that button) puts a tick box on each order so you can export just some of them. Orders you have already exported start unticked. If you do not use Click & Drop, open Settings, find **Posting** and choose **Plain spreadsheet**. The button then makes a simple file with one row per order: reference, name, address, email, how many records, what they are and any buyer notes. The choice is saved on that device.
+
 In Click & Drop, go to Orders, then Import, upload the file, and match each column once. Click & Drop remembers the match as long as the columns stay in the same order, so later files import straight away. Pick the service and package size in Click & Drop, because the file does not set them.
 
 The app reads each address live from Discogs and splits it into those columns: the first line is the name, the last is the country, and the line holding the postcode gives the town, county and postcode. Names and streets that arrive all in lower case or all in capitals are tidied to normal capitals. It never saves the address.

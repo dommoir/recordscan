@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "7 Dec 2026, build 121";
+const SERVER_BUILD = "7 Dec 2026, build 122";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2035,6 +2035,7 @@ async function setOrderStatus(oid, want) {
 }
 
 // ---------- Royal Mail Click & Drop file: buyers' addresses as a spreadsheet you import in one go. Read live from Discogs, never saved.
+const PLAIN_COLS = ["Order reference", "Name", "Address Line 1", "Address Line 2", "Address Line 3", "City", "County", "Postcode", "Country", "Email", "Records", "Contents", "Buyer notes"];
 const CND_COLS = ["Order reference", "First Name", "Last Name", "Address Line 1", "Address Line 2", "Address Line 3", "City", "County", "Postcode", "Country", "Email"];
 const UK_POSTCODE = /\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i;
 const UK_NAMES = /^(united kingdom|uk|u\.k\.|great britain|gb|england|scotland|wales|northern ireland)$/i;
@@ -2100,21 +2101,29 @@ export function cndRow(id, address, email) {
   return { cells: [id, a.first, a.last, a.a1, a.a2, a.a3, a.city, a.county, a.postcode, a.country, email], flags: a.flags };
 }
 
-async function clickAndDrop(ids) {
+// A plain spreadsheet for anyone who does not use Click & Drop: one row per order, with the records inside it
+export function plainRow(id, d) {
+  const a = splitAddress(d.address);
+  const items = Array.isArray(d.items) ? d.items : [];
+  return { cells: [id, [a.first, a.last].filter(Boolean).join(" "), a.a1, a.a2, a.a3, a.city, a.county, a.postcode, a.country, d.email, items.length, items.map((i) => i.d).join(" | "), d.instr], flags: a.flags };
+}
+
+async function clickAndDrop(ids, format) {
+  const plain = format === "csv";
   const want = [...new Set((Array.isArray(ids) ? ids : []).map(str))].filter(Boolean).slice(0, 25);
   if (!want.length) throw new ApiError("No orders to send.", 400);
   const doc = await readSales();
-  const rows = [CND_COLS.map(csvCell).join(",")], flagged = [], skipped = [];
+  const rows = [(plain ? PLAIN_COLS : CND_COLS).map(csvCell).join(",")], flagged = [], skipped = [];
   for (const id of want) {
     const o = doc.orders[id];
     if (!o) { skipped.push(id); continue; }
     const d = orderDetailFrom(await fetchOrderLive(id));
     if (/^cancel|refund|merged/i.test(d.status)) { skipped.push(id); continue; }
-    const r = cndRow(id, d.address, d.email);
+    const r = plain ? plainRow(id, d) : cndRow(id, d.address, d.email);
     rows.push(r.cells.map(csvCell).join(","));
     if (r.flags.length) flagged.push({ id, b: str(o.b), flags: r.flags });
   }
-  return { ok: true, csv: rows.join("\r\n") + "\r\n", count: rows.length - 1, flagged, skipped };
+  return { ok: true, csv: rows.join("\r\n") + "\r\n", count: rows.length - 1, flagged, skipped, format: plain ? "csv" : "cnd" };
 }
 
 async function fetchOrders() {
@@ -2880,7 +2889,7 @@ const handle = async (req) => {
       if (route === "/sales/messages/send") return reply(await orderMessages(body.order, body.message));
       if (route === "/sales/order") return reply(await orderDetail(body.order));
       if (route === "/sales/status") return reply(await setOrderStatus(body.order, body.status));
-      if (route === "/sales/cnd") return reply(await clickAndDrop(body.orders));
+      if (route === "/sales/cnd") return reply(await clickAndDrop(body.orders, body.format));
       if (route === "/sales/seen") return reply(await markSalesSeen());
       if (route === "/push/subscribe") return reply(await addSubscription(body));
       if (route === "/push/prune") return reply(await pruneSubscriptions(body.keep));
