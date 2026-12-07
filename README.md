@@ -456,6 +456,12 @@ You then open the Vinted app, add your own photos and post it yourself. RecordSc
 
 If a record is for sale on both sites, take it down on the other one as soon as it sells.
 
+## Order details and status
+
+Open an order on the Sales tab and tap **Order details and status**. The app asks Discogs for the full order and shows the postal address, the buyer's notes, each record's condition, the postage method and cost, Discogs' fee and the total. **Copy address** and **Copy all** put them on the clipboard. The address is read live each time and is never saved in your app's storage.
+
+The same panel has **Mark in progress** and **Mark shipped** buttons, each with a second tap to confirm. The app reads the steps Discogs allows for that order (its `next_status` list) and only offers In Progress and Shipped when they are on it. The Discogs API lists In Progress as settable but does not list Shipped, so whether Shipped appears depends on Discogs. If it is missing, the panel says so and the order can be changed on Discogs. Discogs sends the buyer a "Seller changed status" notice for every change, and the order's status in the Sales list updates at once.
+
 ## Condition photos in order messages
 
 On the Sales screen, the message box has a **Condition photo** button. It shrinks the photo, saves it on your own site under a long random address, and adds that link to your message. Discogs messages cannot carry attachments, so a link is the way. On the Discogs website the link is tappable. In the Discogs phone app it shows as plain text, so the first photo in a message adds a short line asking app users to copy and paste it into their browser. Link markup such as `[url=...]` is not used: the website turns it into a neat link, but the app shows the raw brackets.

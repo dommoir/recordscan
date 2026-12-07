@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "7 Dec 2026, build 111";
+const SERVER_BUILD = "7 Dec 2026, build 112";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1942,6 +1942,79 @@ async function orderMessages(oid, text) {
   return { ok: true, order: id, messages: normaliseMessages(res.data, o.b) };
 }
 
+// The full order, read live from Discogs when you open it. The postal address is personal data, so it is shown and then dropped: it is never saved in the app.
+function addressText(a) {
+  if (!a) return "";
+  if (typeof a === "string") return a.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).join("\n").slice(0, 600);
+  if (typeof a === "object") {
+    const parts = [a.name, a.address1, a.address2, a.address, a.street, a.city, a.state, a.region, a.zip, a.postal_code, a.country];
+    return parts.map((x) => str(x).trim()).filter(Boolean).join("\n").slice(0, 600);
+  }
+  return "";
+}
+
+function orderDetailFrom(d) {
+  const items = Array.isArray(d.items) ? d.items : [];
+  return {
+    id: str(d.id),
+    status: str(d.status),
+    next: (Array.isArray(d.next_status) ? d.next_status : []).map(str).filter(Boolean).slice(0, 12),
+    address: addressText(d.shipping_address),
+    instr: str(d.additional_instructions).slice(0, 1000),
+    ship: { method: str(d.shipping && d.shipping.method).slice(0, 80), v: Number(d.shipping && d.shipping.value) || 0, c: str(d.shipping && d.shipping.currency) || "GBP" },
+    fee: Number(d.fee && d.fee.value) || 0,
+    total: Number(d.total && d.total.value) || 0,
+    c: str(d.total && d.total.currency) || "GBP",
+    buyer: str(d.buyer && d.buyer.username).slice(0, 60),
+    created: str(d.created),
+    items: items.slice(0, 40).map((i) => ({
+      d: (str(i && i.release && i.release.description) || "A record").slice(0, 120),
+      p: Number(i && i.price && i.price.value) || 0,
+      mc: str(i && i.media_condition).slice(0, 40),
+      sc: str(i && i.sleeve_condition).slice(0, 40),
+    })),
+  };
+}
+
+async function fetchOrderLive(id) {
+  const res = await httpJson("https://api.discogs.com/marketplace/orders/" + encodeURIComponent(id), { headers: discogsHeaders() });
+  if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
+  if (res.status !== 200 || !res.data) throw new ApiError("Discogs did not send that order: " + why(res.status) + ".", 502);
+  return res.data;
+}
+
+async function orderDetail(oid) {
+  const id = str(oid);
+  const doc = await readSales();
+  if (!doc.orders[id]) throw new ApiError("That order was not found.", 404);
+  return { ok: true, order: orderDetailFrom(await fetchOrderLive(id)) };
+}
+
+// Only these two moves are offered, and only when Discogs lists them as allowed for this order. Discogs tells the buyer about every change.
+const STATUS_MOVES = ["In Progress", "Shipped"];
+async function setOrderStatus(oid, want) {
+  const id = str(oid);
+  const status = STATUS_MOVES.find((m) => m.toLowerCase() === str(want).trim().toLowerCase());
+  if (!status) throw new ApiError("That status cannot be set from here.", 400);
+  const doc = await readSales();
+  const o = doc.orders[id];
+  if (!o) throw new ApiError("That order was not found.", 404);
+  const live = await fetchOrderLive(id);
+  const next = (Array.isArray(live.next_status) ? live.next_status : []).map(str);
+  const allowed = next.find((n) => n.toLowerCase() === status.toLowerCase());
+  if (!allowed) {
+    throw new ApiError("Discogs does not allow \"" + status + "\" for this order right now" + (str(live.status) ? " (it is " + str(live.status) + ")" : "") + ". Change it on Discogs.", 409);
+  }
+  const res = await httpJson("https://api.discogs.com/marketplace/orders/" + encodeURIComponent(id), { method: "POST", headers: discogsHeaders(true), body: { status: allowed } });
+  if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
+  if (res.status < 200 || res.status >= 300) throw new ApiError("Discogs did not change the status: " + why(res.status) + ".", 502);
+  const after = res.data && res.data.id ? res.data : await fetchOrderLive(id);
+  o.st = str(after.status) || allowed;
+  if (after.last_activity) o.la = str(after.last_activity);
+  await saveSales(doc);
+  return { ok: true, st: o.st, la: o.la || "", order: orderDetailFrom(after) };
+}
+
 async function fetchOrders() {
   const res = await httpJson("https://api.discogs.com/marketplace/orders?sort=created&sort_order=desc&per_page=25", { headers: discogsHeaders() });
   if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
@@ -2703,6 +2776,8 @@ const handle = async (req) => {
       if (route === "/sales/check") return reply(await runSalesCheck({ push: false }));
       if (route === "/sales/messages") return reply(await orderMessages(body.order));
       if (route === "/sales/messages/send") return reply(await orderMessages(body.order, body.message));
+      if (route === "/sales/order") return reply(await orderDetail(body.order));
+      if (route === "/sales/status") return reply(await setOrderStatus(body.order, body.status));
       if (route === "/sales/seen") return reply(await markSalesSeen());
       if (route === "/push/subscribe") return reply(await addSubscription(body));
       if (route === "/push/prune") return reply(await pruneSubscriptions(body.keep));

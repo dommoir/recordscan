@@ -1,5 +1,5 @@
 {
-  "build": 111,
+  "build": 112,
   "date": "7 Dec 2026",
-  "notes": "The photo line now says app users should copy and paste the link."
+  "notes": "Order details with the postal address, and buttons to mark an order in progress or shipped."
 }
