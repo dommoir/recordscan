@@ -989,7 +989,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sale-top + .saleit { margin-top:10px; }
 .saleit span { display:block; font-size:14px; line-height:1.3; }
 .saleit small em { font-style:normal; opacity:.7; }
-.sale-price { display:block; margin-top:10px; font-size:15px; }
+.sale-price { display:flex; align-items:center; gap:6px; width:fit-content; margin-top:10px; font-size:15px; color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+.sale-price .ico { width:16px; height:16px; }
 .sale-act { display:block; margin-top:22px; padding-top:18px; border-top:1px solid var(--line); }
 .loc-tools { margin:10px 0 0; }
 .loc-edit { margin-top:14px; }
@@ -4158,7 +4159,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "7 Dec 2026, build 109";
+  var PAGE_BUILD = "7 Dec 2026, build 110";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6444,7 +6445,7 @@ html.standalone #splash { display:flex; }
         '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
         '<span class="acc-end"><span class="sale-count" aria-label="' + saleCount(o) + ' records">' + saleCount(o) + '</span>' +
         '<small class="acc-price">' + esc(saleMoney(o.v, o.c)) + '</small></span></button>' + msgBtn(o) + '</div>' +
-        '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + saleItemsHtml(o) + '<a class="sale-price" href="https://www.discogs.com/sell/order/' + encodeURIComponent(o.id) + '" target="_blank" rel="noopener">' + esc(saleMoney(o.v, o.c)) + " \u00b7 Order on Discogs</a>" + trackHtml(o) + msgHtml(o) + saleActionHtml(o) + "</div></li>";
+        '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + saleItemsHtml(o) + '<a class="sale-price" href="https://www.discogs.com/sell/order/' + encodeURIComponent(o.id) + '" target="_blank" rel="noopener">' + esc(saleMoney(o.v, o.c)) + " \u00b7 Order on Discogs" + ico("ext") + "</a>" + trackHtml(o) + msgHtml(o) + saleActionHtml(o) + "</div></li>";
     }).join("");
     if (!typing) {
       paintPast();
@@ -6470,7 +6471,7 @@ html.standalone #splash { display:flex; }
       '<span class="acc-end"><b class="past-val">' + esc(saleMoney(o.v, o.c)) + "</b></span></button>" + msgBtn(o) + '</div>' +
       '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, when, c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" +
       saleItemsHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b></p>" : "") + msgHtml(o) +
-      '<a class="sale-price" href="https://www.discogs.com/sell/order/' + encodeURIComponent(o.id) + '" target="_blank" rel="noopener">Order on Discogs</a></div></li>';
+      '<a class="sale-price" href="https://www.discogs.com/sell/order/' + encodeURIComponent(o.id) + '" target="_blank" rel="noopener">Order on Discogs' + ico("ext") + '</a></div></li>';
   }
   // The old "Past orders" button is gone: the Sales tab has filters instead
   function paintPast() { var el = $("pastWrap"); if (el) el.innerHTML = ""; }
