@@ -69,6 +69,8 @@ Console menu names move around from time to time. If something is not where this
 
 You should now see a live address, something like `random-name-1234.netlify.app`. If you open it now, the page will load but the app will say it needs a passphrase to be set up. That is expected. You add the settings next.
 
+Every Netlify site needs a name nobody else has, so you cannot reuse `recordscan` (that one belongs to the maker). Netlify picks a random name for you, which is fine. To choose your own, open the site in Netlify, then **Site configuration**, then **Change site name**, and add something personal like `recordscan-sam`. If it says the name is taken, try another. Your address changes to match, so use the new one for your phone's Home Screen and for the cron address in the sales alerts section.
+
 Make sure you are logged in when you drop the zip, so the project belongs to your account. A project made without logging in has to be claimed first before you can add settings.
 
 ## Step 3: Add your settings, then drop the zip again

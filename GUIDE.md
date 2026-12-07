@@ -56,6 +56,8 @@ This is what you type to open the app. Make it 12 or more characters. Three or f
 5. Click **Save & Deploy**. Wait a minute or two.
 6. When it says the site is live, click the link. That address is your app. Copy it somewhere safe.
 
+**Your app needs its own name.** Netlify names are shared by everyone, so `recordscan` is already taken and yours cannot use it. Netlify gives you a random one (like `bright-otter-1234`), and that is fine. If you would rather pick your own, go to your site in Netlify, then **Site configuration**, then **Change site name**, and add something that is yours, like `recordscan-sam`. If Netlify says the name is taken, try another. Your address becomes `your-name.netlify.app`, so use the new one when you add the app to your phone.
+
 If the page will not open, check the site's visibility setting in Netlify. It should be public. The app asks for your passphrase, so only you can use it.
 
 ## Step 5: Put it on your phone
