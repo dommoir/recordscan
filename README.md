@@ -458,7 +458,7 @@ If a record is for sale on both sites, take it down on the other one as soon as 
 
 ## Condition photos in order messages
 
-On the Sales screen, the message box has a **Condition photo** button. It shrinks the photo, saves it on your own site under a long random address, and adds that link to your message. Discogs messages cannot carry attachments, so a link is the way. Discogs also does not turn the link into a tappable one (it ignores link markup in order messages), so the first photo in a message adds a short line asking the buyer to copy and paste it into their browser.
+On the Sales screen, the message box has a **Condition photo** button. It shrinks the photo, saves it on your own site under a long random address, and adds that link to your message. Discogs messages cannot carry attachments, so a link is the way. On the Discogs website the link is tappable. In the Discogs phone app it shows as plain text, so the first photo in a message adds a short line asking app users to copy and paste it into their browser. Link markup such as `[url=...]` is not used: the website turns it into a neat link, but the app shows the raw brackets.
 
 The link is shortened by the free **is.gd** service so it reads like `is.gd/condition_image_fish_482` and does not show your site's address. is.gd is sent the photo's web address to make this, and nothing else. If is.gd is down, the app uses the full link instead. To turn shortening off, add an environment variable `PHOTO_SHORTEN` with the value `off` in Netlify.
 
