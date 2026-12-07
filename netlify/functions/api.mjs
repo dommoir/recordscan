@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "7 Dec 2026, build 112";
+const SERVER_BUILD = "7 Dec 2026, build 113";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2007,7 +2007,7 @@ async function setOrderStatus(oid, want) {
   }
   const res = await httpJson("https://api.discogs.com/marketplace/orders/" + encodeURIComponent(id), { method: "POST", headers: discogsHeaders(true), body: { status: allowed } });
   if (res.status === 429) throw new ApiError("Discogs asked us to slow down. Try again in a minute.", 429);
-  if (res.status < 200 || res.status >= 300) throw new ApiError("Discogs did not change the status: " + why(res.status) + ".", 502);
+  if (res.status < 200 || res.status >= 300) throw new ApiError("Discogs did not change the status (" + res.status + "): " + why(res.status) + "." + theirWords(res.data), 502);
   const after = res.data && res.data.id ? res.data : await fetchOrderLive(id);
   o.st = str(after.status) || allowed;
   if (after.last_activity) o.la = str(after.last_activity);

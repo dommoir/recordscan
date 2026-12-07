@@ -1,5 +1,5 @@
 {
-  "build": 112,
+  "build": 113,
   "date": "7 Dec 2026",
-  "notes": "Order details with the postal address, and buttons to mark an order in progress or shipped."
+  "notes": "A refused status change now shows Discogs' own reason."
 }
