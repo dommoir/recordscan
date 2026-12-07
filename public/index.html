@@ -4170,7 +4170,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "7 Dec 2026, build 122";
+  var PAGE_BUILD = "7 Dec 2026, build 123";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5268,6 +5268,8 @@ html.standalone #splash { display:flex; }
     loadInstalls();
     var bkf = $("bkFile");
     if (bkf) bkf.addEventListener("change", bkRead);
+    var pf = $("postFrom");
+    if (pf) pf.addEventListener("input", function () { try { localStorage.setItem("rs_from", pf.value.slice(0, 300)); } catch (e) {} });
     // find out the real alert state, and what the server knows about the timer
     refreshAlerts();
     loadSales(false);
@@ -5312,7 +5314,7 @@ html.standalone #splash { display:flex; }
         '<p>If a record is for sale on both Discogs and Vinted, take it down on the other one as soon as it sells.</p>') +
       box("list", "Order details and status", '<p>On the Sales tab, open an order and tap <b>Order details and status</b>. It shows the postal address, the buyer\'s notes, the postage, Discogs\' fee and the total, with buttons to copy the address and to open the order on Discogs. The address is read from Discogs when you open it and is never saved in the app.</p>' +
         '<p>Under it are buttons to mark the order <b>in progress</b> or <b>shipped</b>. Each needs a second tap to confirm, and Discogs tells the buyer about every change. The app only offers a step Discogs says is allowed for that order. If one is missing, change it on Discogs.</p>') +
-      box("dl", "Royal Mail Click &amp; Drop file", '<p>On the Sales tab, <b>Click &amp; Drop file</b> saves a spreadsheet of the addresses for every order you still have to post. <b>Choose orders</b> lets you tick just the ones you want. One order has its own button inside <b>Order details and status</b>. Not a Click &amp; Drop user? In Settings, under <b>Posting</b>, pick <b>Plain spreadsheet</b> for a simple file with one row per order. In Click &amp; Drop choose Orders, then Import, and upload it. The first time, match the columns to Click &amp; Drop\'s fields. It remembers them after that.</p>' +
+      box("dl", "Royal Mail Click &amp; Drop file", '<p>On the Sales tab, <b>Click &amp; Drop file</b> saves a spreadsheet of the addresses for every order you still have to post. <b>Choose orders</b> lets you tick just the ones you want. One order has its own button inside <b>Order details and status</b>. Not a Click &amp; Drop user? In Settings, under <b>Posting</b>, pick <b>Plain spreadsheet</b> for a simple file with one row per order. <b>Print labels</b> and <b>Print packing slips</b> use the paper size and return address you set there. In Click &amp; Drop choose Orders, then Import, and upload it. The first time, match the columns to Click &amp; Drop\'s fields. It remembers them after that.</p>' +
         '<p>The addresses are read from Discogs when you tap and are never saved in the app. If one looks wrong, for example no postcode, the app says which order to check before you buy a label.</p>') +
       box("camera", "Condition photos for buyers", '<p>On the Sales tab, open an order and tap the speech bubble. The camera button adds a photo of the record to your message as a link. On the Discogs website the buyer can tap the link. In the Discogs phone app it shows as plain text, so the message tells them to copy and paste it into their browser. It settles condition questions before they start.</p>' +
         '<p>The link is short and readable, made by the free is.gd service, so it does not show your site. Anyone with the link can see the photo, nobody else can find it, and it is deleted after 60 days. Discogs messages cannot carry attachments, so a link is the way.</p>') +
@@ -5392,6 +5394,7 @@ html.standalone #splash { display:flex; }
     }
 
     if (act === "sectheme") { setTheme(el.getAttribute("data-v")); return; }
+    if (act === "secpaper") { setPaper(el.getAttribute("data-v")); return; }
     if (act === "secpost") { setPostFmt(el.getAttribute("data-v")); return; }
     if (act === "sechello") { openHello(); return; }
     if (act === "sechelloon") { setHelloOn(true, el); return; }
@@ -6350,6 +6353,8 @@ html.standalone #splash { display:flex; }
     var oid = b.getAttribute("data-oid");
     if (act === "ordcndall") return cndExport(cndIds(), true);
     if (act === "ordcndsel") return cndExport(cndPicked(), true);
+    if (act === "ordprnlab") return printOrders("labels", cnd.pick ? cndPicked() : cndIds());
+    if (act === "ordprnslip") return printOrders("slips", cnd.pick ? cndPicked() : cndIds());
     if (act === "ordcndpick") return cndPickStart();
     if (act === "ordcndstop") return cndPickStop();
     if (act === "ordcndallpick") { var all = cndIds(), full = cndPicked().length === all.length; cnd.sel = {}; if (!full) all.forEach(function (id) { cnd.sel[id] = true; }); return paintSales(); }
@@ -6391,7 +6396,26 @@ html.standalone #splash { display:flex; }
       [["cnd", "Click & Drop"], ["csv", "Plain spreadsheet"]].map(function (o) {
         return '<button class="seg-b' + (cur === o[0] ? " on" : "") + '" type="button" data-act="secpost" data-v="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + esc(o[1]) + "</button>";
       }).join("") + "</div>" +
-      '<p class="coll-note" id="postNote">' + esc(postNote()) + "</p>";
+      '<p class="coll-note" id="postNote">' + esc(postNote()) + "</p>" +
+      '<h4 class="coll-h" style="margin-top:14px">Labels and packing slips</h4>' +
+      '<div class="seg" id="paperSeg" role="group" aria-label="Paper size">' +
+      [["A4", "A4"], ["A5", "A5"]].map(function (o) {
+        return '<button class="seg-b' + (paperNow() === o[0] ? " on" : "") + '" type="button" data-act="secpaper" data-v="' + o[0] + '" aria-pressed="' + (paperNow() === o[0]) + '">' + o[1] + "</button>";
+      }).join("") + "</div>" +
+      '<p class="coll-note">A5 prints one label or slip per sheet. A4 fits four labels to a sheet, or one slip.</p>' +
+      '<label class="field" for="postFrom" style="margin-top:8px">Your name or shop, and return address</label>' +
+      '<textarea id="postFrom" class="msg-input" rows="3" maxlength="300" autocomplete="off" placeholder="Record Shop&#10;1 High Street&#10;Town, AB1 2CD">' + esc(fromNow()) + "</textarea>" +
+      '<p class="coll-note">Printed on labels and packing slips. Saved on this device only.</p>';
+  }
+  function paperNow() { try { return localStorage.getItem("rs_paper") === "A5" ? "A5" : "A4"; } catch (e) { return "A4"; } }
+  function fromNow() { try { return localStorage.getItem("rs_from") || ""; } catch (e) { return ""; } }
+  function setPaper(v) {
+    try { localStorage.setItem("rs_paper", v === "A5" ? "A5" : "A4"); } catch (e) {}
+    var seg = $("paperSeg");
+    if (seg) Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+      var on = b.getAttribute("data-v") === paperNow();
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
   }
   function postFileName() {
     var d = new Date(), pad = function (x) { return (x < 10 ? "0" : "") + x; };
@@ -6429,7 +6453,11 @@ html.standalone #splash { display:flex; }
       btns = '<button class="btn withic" type="button" data-act="ordcndall"' + (cnd.busy ? " disabled" : "") + ">" + ico("dl") + (cnd.busy ? "Making the file..." : postWord() + " for " + n + (n === 1 ? " order" : " orders")) + "</button>" +
         (n > 1 && !cnd.busy ? '<button class="btn" type="button" data-act="ordcndpick">Choose orders</button>' : "");
     }
+    var cntP = cnd.pick ? cndPicked().length : n;
+    var prn = '<button class="btn" type="button" data-act="ordprnlab"' + (cnd.busy || !cntP ? " disabled" : "") + '>Print labels</button>' +
+      '<button class="btn" type="button" data-act="ordprnslip"' + (cnd.busy || !cntP ? " disabled" : "") + '>Print packing slips</button>';
     return '<div class="ord-btns" style="margin:0 0 10px">' + btns + "</div>" +
+      '<div class="ord-btns" style="margin:0 0 10px">' + prn + "</div>" +
       (cnd.msg ? '<p class="coll-note" style="margin:0 0 10px">' + cnd.msg + "</p>" : "");
   }
   function cndFlagsHtml(out) {
@@ -6450,6 +6478,79 @@ html.standalone #splash { display:flex; }
     } catch (e) { cnd.msg = esc(e.message || "Could not make the file."); }
     cnd.busy = false;
     if (cnd.pick) paintSales(); else paintCnd();
+  }
+  // ---------- printed address labels and packing slips: built from the live orders, printed from the phone, never saved
+  function prnCss(paper) {
+    var a5 = paper === "A5";
+    return "#printArea{display:none}" +
+      "@media print{@page{size:" + paper + ";margin:" + (a5 ? "8mm" : "10mm") + "}" +
+      "html,body{background:#fff!important;color:#000!important}" +
+      "body>*:not(#printArea){display:none!important}#printArea{display:block!important;font-family:Helvetica,Arial,sans-serif;color:#000}" +
+      ".pg{page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}" +
+      ".lab-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:0;height:" + (a5 ? "186mm" : "268mm") + "}" +
+      ".lab{box-sizing:border-box;border:1px dashed #999;padding:" + (a5 ? "14mm" : "10mm") + ";display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}" +
+      ".lab.one{border:0;height:" + (a5 ? "186mm" : "268mm") + ";padding:" + (a5 ? "10mm" : "14mm") + "}" +
+      ".lab .to{font-size:" + (a5 ? "22pt" : "15pt") + ";line-height:1.3;font-weight:600}" +
+      ".lab.one .to{font-size:" + (a5 ? "26pt" : "30pt") + "}" +
+      ".lab .from{font-size:" + (a5 ? "10pt" : "8pt") + ";line-height:1.3;color:#333;border-top:1px solid #999;padding-top:3mm}" +
+      ".slip{font-size:" + (a5 ? "10pt" : "11pt") + ";line-height:1.35}" +
+      ".slip h1{font-size:" + (a5 ? "16pt" : "20pt") + ";margin:0 0 2mm}" +
+      ".slip .cols{display:flex;justify-content:space-between;gap:8mm;margin:4mm 0}" +
+      ".slip small{color:#444}" +
+      ".slip table{width:100%;border-collapse:collapse;margin-top:4mm}" +
+      ".slip td,.slip th{padding:2mm 1mm;border-bottom:1px solid #bbb;text-align:left;vertical-align:top}" +
+      ".slip td.r,.slip th.r{text-align:right;white-space:nowrap}" +
+      ".slip .tot td{border-bottom:0;font-weight:700}" +
+      ".slip .thanks{margin-top:8mm}}";
+  }
+  function prnLines(t) { return String(t || "").split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  function prnBr(arr) { return arr.map(esc).join("<br>"); }
+  function prnLabels(orders, paper, from) {
+    var fromHtml = from.length ? "<div class=\"from\">From: " + prnBr(from).replace(/<br>/g, ", ") + "</div>" : "<div></div>";
+    function cell(o, one) { return '<div class="lab' + (one ? " one" : "") + '"><div class="to">' + prnBr(o.lines) + "</div>" + fromHtml + "</div>"; }
+    if (paper === "A5") return orders.map(function (o) { return '<div class="pg">' + cell(o, true) + "</div>"; }).join("");
+    var pages = [];
+    for (var i = 0; i < orders.length; i += 4) pages.push('<div class="pg"><div class="lab-grid">' + orders.slice(i, i + 4).map(function (o) { return cell(o, false); }).join("") + "</div></div>");
+    return pages.join("");
+  }
+  function prnSlips(orders, paper, from) {
+    return orders.map(function (o) {
+      var when = ""; try { when = o.created ? new Date(o.created).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : ""; } catch (e) {}
+      var rows = o.items.map(function (i) {
+        return "<tr><td>" + esc(i.d) + (i.mc || i.sc ? "<br><small>" + esc([i.mc, i.sc].filter(Boolean).join(" / ")) + "</small>" : "") + '</td><td class="r">' + esc(saleMoney(i.p, o.c)) + "</td></tr>";
+      }).join("");
+      return '<div class="pg slip"><h1>Packing slip</h1><small>Order ' + esc(o.id) + (when ? " &middot; " + esc(when) : "") + "</small>" +
+        '<div class="cols"><div><small>Send to</small><br>' + prnBr(o.lines) + "</div>" + (from.length ? "<div><small>From</small><br>" + prnBr(from) + "</div>" : "") + "</div>" +
+        '<table><tr><th>Records</th><th class="r">Price</th></tr>' + rows +
+        (o.ship && o.ship.v ? '<tr><td>Postage' + (o.ship.method ? " <small>" + esc(o.ship.method) + "</small>" : "") + '</td><td class="r">' + esc(saleMoney(o.ship.v, o.ship.c)) + "</td></tr>" : "") +
+        '<tr class="tot"><td>Total</td><td class="r">' + esc(saleMoney(o.total, o.c)) + "</td></tr></table>" +
+        '<p class="thanks">Thank you for your order.</p></div>';
+    }).join("");
+  }
+  async function printOrders(kind, ids) {
+    if (cnd.busy) return;
+    if (!ids.length) { cnd.msg = "Tick at least one order first."; return paintCnd(); }
+    cnd.busy = true; cnd.msg = ""; paintCnd();
+    try {
+      var out = await api("/api/sales/print", { orders: ids });
+      if (!out.orders.length) throw new Error("Nothing to print: those orders are cancelled or unknown.");
+      var paper = paperNow(), from = prnLines(fromNow());
+      var old = $("printArea"); if (old) old.remove();
+      var oldCss = $("printCss"); if (oldCss) oldCss.remove();
+      var st = document.createElement("style"); st.id = "printCss"; st.textContent = prnCss(paper); document.head.appendChild(st);
+      var box = document.createElement("div"); box.id = "printArea";
+      box.innerHTML = kind === "labels" ? prnLabels(out.orders, paper, from) : prnSlips(out.orders, paper, from);
+      document.body.appendChild(box);
+      var flagged = out.orders.filter(function (o) { return o.flags && o.flags.length; });
+      cnd.msg = "Made " + out.orders.length + (kind === "labels" ? (out.orders.length === 1 ? " label" : " labels") : (out.orders.length === 1 ? " packing slip" : " packing slips")) + " on " + paper + "." + (out.skipped.length ? " Left out: " + out.skipped.length + " cancelled or unknown." : "") +
+        (flagged.length ? " Check before you post: " + flagged.map(function (o) { return "<b>" + esc(o.buyer || o.id) + "</b> (" + esc(o.flags.join(", ")) + ")"; }).join("; ") + "." : "");
+      cnd.busy = false; paintCnd();
+      var done = function () { var a = $("printArea"); if (a) a.remove(); var c = $("printCss"); if (c) c.remove(); window.removeEventListener("afterprint", done); };
+      window.addEventListener("afterprint", done);
+      setTimeout(function () { window.print(); }, 150);
+      return;
+    } catch (e) { cnd.msg = esc(e.message || "Could not make that."); }
+    cnd.busy = false; paintCnd();
   }
   function paintCnd() { $("cndBar").innerHTML = cndBarHtml(); }
 
