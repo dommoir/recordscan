@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "7 Dec 2026, build 115";
+const SERVER_BUILD = "7 Dec 2026, build 116";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1953,13 +1953,25 @@ function addressText(a) {
   return "";
 }
 
+// Discogs has no email field on the order, but a buyer's address text can carry one (the docs show a PayPal address in it). Pull it out so it can be shown and copied on its own.
+const EMAIL_RE = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/;
+function splitEmail(d) {
+  const text = addressText(d.shipping_address);
+  const hit = str(d.buyer && d.buyer.email) || str(d.email) || str(d.buyer_email) || (text.match(EMAIL_RE) || [""])[0];
+  const email = (hit.match(EMAIL_RE) || [""])[0].slice(0, 120);
+  const address = email ? text.split("\n").map((l) => l.replace(email, "").replace(/^\s*(e-?mail|paypal)\s*:?\s*$/i, "").trim()).filter(Boolean).join("\n") : text;
+  return { address, email };
+}
+
 function orderDetailFrom(d) {
   const items = Array.isArray(d.items) ? d.items : [];
+  const split = splitEmail(d);
   return {
     id: str(d.id),
     status: str(d.status),
     next: (Array.isArray(d.next_status) ? d.next_status : []).map(str).filter(Boolean).slice(0, 12),
-    address: addressText(d.shipping_address),
+    address: split.address,
+    email: split.email,
     instr: str(d.additional_instructions).slice(0, 1000),
     ship: { method: str(d.shipping && d.shipping.method).slice(0, 80), v: Number(d.shipping && d.shipping.value) || 0, c: str(d.shipping && d.shipping.currency) || "GBP" },
     fee: Number(d.fee && d.fee.value) || 0,

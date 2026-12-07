@@ -4167,7 +4167,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "7 Dec 2026, build 115";
+  var PAGE_BUILD = "7 Dec 2026, build 116";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6258,6 +6258,7 @@ html.standalone #splash { display:flex; }
   function ordText(d) {
     var l = [];
     if (d.address) l.push(d.address);
+    if (d.email) l.push("Email: " + d.email);
     if (d.instr) l.push("", "Buyer notes: " + d.instr);
     l.push("", d.items.map(function (i) { return i.d + (i.mc || i.sc ? " (" + [i.mc, i.sc].filter(Boolean).join(" / ") + ")" : "") + " - " + ordMoneyOf(i.p, d.c); }).join("\n"));
     l.push("Postage" + (d.ship.method ? " (" + d.ship.method + ")" : "") + ": " + ordMoneyOf(d.ship.v, d.ship.c), "Total: " + ordMoneyOf(d.total, d.c), "Order " + d.id + " from " + d.buyer);
@@ -6281,6 +6282,7 @@ html.standalone #splash { display:flex; }
     }).join("");
     return head +
       '<h5>Send to</h5>' + (d.address ? '<p class="ord-addr">' + esc(d.address) + "</p>" : '<p class="muted">Discogs did not give an address.</p>') +
+      (d.email ? '<h5>Email</h5><p class="ord-addr">' + esc(d.email) + "</p>" : "") +
       (d.instr ? "<h5>Buyer notes</h5><p>" + esc(d.instr) + "</p>" : "") +
       "<h5>Records</h5>" + d.items.map(function (i) {
         return '<div class="ord-row"><span>' + esc(i.d) + (i.mc || i.sc ? "<br><small>" + esc([i.mc, i.sc].filter(Boolean).join(" / ")) + "</small>" : "") + "</span><span>" + esc(ordMoneyOf(i.p, d.c)) + "</span></div>";
@@ -6291,6 +6293,7 @@ html.standalone #splash { display:flex; }
       '<div class="ord-row"><b>Total</b><b>' + esc(ordMoneyOf(d.total, d.c)) + "</b></div>" +
       "<h5>Status</h5><p>" + esc(d.status) + "</p>" +
       '<div class="ord-btns">' + (d.address ? '<button class="btn withic" type="button" data-act="ordcopy" data-k="addr">' + ico("copy") + "Copy address</button>" : "") +
+      (d.email ? '<button class="btn withic" type="button" data-act="ordcopy" data-k="email">' + ico("copy") + "Copy email</button>" : "") +
       '<button class="btn withic" type="button" data-act="ordcopy" data-k="all">' + ico("copy") + "Copy all</button>" + ordDiscogs(o) + "</div>" +
       (moves ? '<div class="ord-btns">' + moves + "</div>" : ordLiveMove(d)) +
       (ord.err ? '<p class="ord-err">' + esc(ord.err) + "</p>" : "") + "</div>";
@@ -6338,7 +6341,7 @@ html.standalone #splash { display:flex; }
     if (act === "ordclose") { ord.open = ""; ord.data = null; ord.armed = ""; ord.err = ""; return ordPaint(); }
     if (act === "ordmove") return ordMove(oid, b.getAttribute("data-st"));
     if (act === "ordcopy" && ord.data) {
-      var text = b.getAttribute("data-k") === "addr" ? ord.data.address : ordText(ord.data);
+      var k = b.getAttribute("data-k"), text = k === "addr" ? ord.data.address : k === "email" ? ord.data.email : ordText(ord.data);
       return copyToClipboard(text).then(function (ok) { toast(ok ? "Copied." : "Could not copy that."); });
     }
   }
