@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "7 Dec 2026, build 113";
+const SERVER_BUILD = "7 Dec 2026, build 114";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2001,6 +2001,13 @@ async function setOrderStatus(oid, want) {
   if (!o) throw new ApiError("That order was not found.", 404);
   const live = await fetchOrderLive(id);
   const next = (Array.isArray(live.next_status) ? live.next_status : []).map(str);
+  // Already there on Discogs (changed there, or the Sales list was out of date): nothing to send, just bring the app up to date.
+  if (str(live.status).toLowerCase() === status.toLowerCase()) {
+    o.st = str(live.status);
+    if (live.last_activity) o.la = str(live.last_activity);
+    await saveSales(doc);
+    return { ok: true, st: o.st, la: o.la || "", same: true, order: orderDetailFrom(live) };
+  }
   const allowed = next.find((n) => n.toLowerCase() === status.toLowerCase());
   if (!allowed) {
     throw new ApiError("Discogs does not allow \"" + status + "\" for this order right now" + (str(live.status) ? " (it is " + str(live.status) + ")" : "") + ". Change it on Discogs.", 409);

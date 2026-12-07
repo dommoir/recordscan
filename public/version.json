@@ -1,5 +1,5 @@
 {
-  "build": 113,
+  "build": 114,
   "date": "7 Dec 2026",
-  "notes": "A refused status change now shows Discogs' own reason."
+  "notes": "Fixed marking an order in progress when Discogs already has it that way."
 }
