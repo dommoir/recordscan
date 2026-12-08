@@ -4170,7 +4170,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "8 Dec 2026, build 130";
+  var PAGE_BUILD = "8 Dec 2026, build 131";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6393,7 +6393,7 @@ html.standalone #splash { display:flex; }
       }).join("") + "</div>" +
       '<p class="coll-note" id="postNote">' + esc(postNote()) + "</p>" +
       '<h4 class="coll-h" style="margin-top:14px">Return address</h4>' +
-      '<p class="coll-note">Everything prints on A4. The address label is an A5-sized area in the middle of the sheet, with crop marks to trim to.</p>' +
+      '<p class="coll-note">Everything prints on A4. The address label is an A5 band across the middle of the sheet: two straight cuts at the marks free it.</p>' +
       '<label class="field" for="postFrom" style="margin-top:8px">Your name or shop, and return address</label>' +
       '<textarea id="postFrom" class="msg-input" rows="3" maxlength="300" autocomplete="off" placeholder="Record Shop&#10;1 High Street&#10;Town, AB1 2CD">' + esc(fromNow()) + "</textarea>" +
       '<p class="coll-note">Printed on labels and packing lists. Saved on this device only.</p>';
@@ -6508,22 +6508,20 @@ html.standalone #splash { display:flex; }
     }
     rows.forEach(function (r, k) { ctx.fillText(r, x, top + k * pt * PRN_PT * 1.3); });
   }
-  // Corner marks just outside a rectangle, so it can be cut out
-  function prnCropMarks(ctx, x, y, w, h) {
-    var gap = 3 * PRN_MM, len = 7 * PRN_MM;
+  // Two cut marks, one each side of the sheet, at the height of a straight cut across the page. Kept clear of the edge so a printer does not clip them.
+  function prnCutMarks(ctx, W, y) {
+    var from = 5 * PRN_MM, len = 8 * PRN_MM;
     ctx.save(); ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.beginPath();
-    [[x, y, -1, -1], [x + w, y, 1, -1], [x, y + h, -1, 1], [x + w, y + h, 1, 1]].forEach(function (c) {
-      ctx.moveTo(c[0] + c[2] * gap, c[1]); ctx.lineTo(c[0] + c[2] * (gap + len), c[1]);
-      ctx.moveTo(c[0], c[1] + c[3] * gap); ctx.lineTo(c[0], c[1] + c[3] * (gap + len));
-    });
+    ctx.moveTo(from, y); ctx.lineTo(from + len, y);
+    ctx.moveTo(W - from, y); ctx.lineTo(W - from - len, y);
     ctx.stroke(); ctx.restore();
   }
-  // One label per order: an A5-sized area in the middle of an A4 sheet, with crop marks to trim to.
+  // One label per order: an A5 landscape band the full width of an A4 sheet, in the middle. Two straight cuts across the page free it.
   async function prnLabelsPdf(doc, orders, from) {
-    var sz = PRN_SIZE[doc.paper], W = sz[0] * PRN_MM, H = sz[1] * PRN_MM, a5 = PRN_SIZE.A5, bw = a5[0] * PRN_MM, bh = a5[1] * PRN_MM;
+    var sz = PRN_SIZE[doc.paper], W = sz[0] * PRN_MM, H = sz[1] * PRN_MM, a5 = PRN_SIZE.A5, bw = a5[1] * PRN_MM, bh = a5[0] * PRN_MM;
     for (var i = 0; i < orders.length; i++) {
       var pg = prnNewPage(doc.paper), box = { x: (W - bw) / 2, y: (H - bh) / 2, w: bw, h: bh, one: true };
-      prnCropMarks(pg.ctx, box.x, box.y, box.w, box.h);
+      prnCutMarks(pg.ctx, W, box.y); prnCutMarks(pg.ctx, W, box.y + box.h);
       prnLabelCell(pg.ctx, orders[i], box, from);
       await doc.add(pg.c);
     }
