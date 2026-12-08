@@ -469,7 +469,7 @@ On the Sales tab, **Post N orders** covers every order still to post, and **Orde
 What Post makes depends on the choice in Settings, under **Posting**. It is saved on that device.
 
 - **Click & Drop** saves the file Royal Mail Click & Drop imports, and a PDF with a packing list for each order. The file has these columns, in this order: Order reference (the Discogs order number), First Name, Last Name, Address Line 1, 2 and 3, City, County, Postcode, Country and Email.
-- **Label printer** makes one PDF with, for each order, an address label on its own sheet and then its packing list. Everything prints on A4: the label is an A5 band across the middle of the sheet, freed with two straight guillotine cuts at the marks, and the packing list is a full A4 page. No carrier account is needed.
+- **Label printer** makes one PDF with, for each order, an address label on its own sheet and then its packing list. Everything prints on A4: the label fills the top half of the sheet, which is A5, and one straight guillotine cut across the middle at the marks frees it, and the packing list is a full A4 page. No carrier account is needed.
 
 Files are named so they match. One order: every file starts with its order number, like `249574-C-4-packing-list.pdf` and `249574-C-4-click-and-drop.csv`. A batch: every file starts with the same date and time, like `2026-12-08-0002-click-and-drop.csv` and `2026-12-08-0002-packing-lists.pdf`.
 
