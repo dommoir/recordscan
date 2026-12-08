@@ -1,5 +1,5 @@
 {
-  "build": 129,
+  "build": 130,
   "date": "8 Dec 2026",
-  "notes": "Everything prints on A4: an A5-sized address area with crop marks, then the A4 packing list."
+  "notes": "Click and Drop files are named to match the packing list, and the See what is new nag is gone."
 }

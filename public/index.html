@@ -4170,7 +4170,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "8 Dec 2026, build 129";
+  var PAGE_BUILD = "8 Dec 2026, build 130";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4180,12 +4180,10 @@ html.standalone #splash { display:flex; }
   paintStamp("");
 
   // Version checks. 1) This page against the server: if the server has moved on, the page is stale (a home-screen app can sit open for days).
-  // 2) The server against the original on GitHub: if the original has a newer build, say so, with a link.
   var upd = { page: 0, dismissed: "", shown: "" };
   upd.page = (/build\s+(\d+)/i.exec(PAGE_BUILD) || [0, 0])[1] * 1;
   function showUpdate(kind, msg, label, href) {
     var key = kind + ":" + msg;
-    try { if (kind === "git" && localStorage.getItem("rs_upd_dismiss") === msg) return; } catch (e) {}
     $("updMsg").textContent = msg;
     var go = $("updGo");
     go.textContent = label;
@@ -4203,20 +4201,16 @@ html.standalone #splash { display:flex; }
     try {
       var u = await api("/api/update?tz=" + encodeURIComponent(helloTz()));
       upd.info = u;
-      if (u && u.checked && u.latest > u.current) showUpdate("git", "A newer RecordScan is available (build " + u.latest + ").", "See what is new", u.url);
       // The page open on this phone can be older than the server: say so, and offer Reload. This one wins over the GitHub bar.
       if (u && u.current && upd.page && u.current > upd.page) showUpdate("page", "A new version is ready.", "Reload", "");
       return u;
     } catch (e) { return null; }
   }
   $("updGo").addEventListener("click", function () {
-    var k = this.getAttribute("data-kind");
-    if (k === "page") location.reload();
-    else if (k === "git") window.open(this.getAttribute("data-href") || "https://github.com/dommoir/recordscan", "_blank", "noopener");
+    if (this.getAttribute("data-kind") === "page") location.reload();
   });
   $("updX").addEventListener("click", function () {
     $("updBar").hidden = true;
-    try { if (upd.info && upd.info.latest) localStorage.setItem("rs_upd_dismiss", "A newer RecordScan is available (build " + upd.info.latest + ")."); } catch (e) {}
   });
 
   // Say hello: opens the phone's share sheet with a ready-written message to Dom. Nothing is sent by the app itself, and nothing is collected.
@@ -6621,12 +6615,12 @@ html.standalone #splash { display:flex; }
         if (mode === "label") await prnLabelsPdf(doc, [out.orders[i]], from);
         await prnSlipsPdf(doc, [out.orders[i]], from);
       }
-      var d = new Date(), pad = function (x) { return (x < 10 ? "0" : "") + x; };
-      var refs = out.orders.map(function (o) { return String(o.id).replace(/[^A-Za-z0-9-]/g, ""); });
-      var ref = refs.length <= 3 ? refs.join("_") : refs[0] + "_plus" + (refs.length - 1), one = refs.length === 1;
-      var pdfName = ref + "-" + (mode === "label" ? (one ? "label-and-packing-list" : "labels-and-packing-lists") : (one ? "packing-list" : "packing-lists")) + "-" + paper + ".pdf";
+      // One order: every file starts with its order number, to match the packing list. A batch: every file starts with the same timestamp.
+      var d = new Date(), pad = function (x) { return (x < 10 ? "0" : "") + x; }, one = out.orders.length === 1;
+      var pre = one ? String(out.orders[0].id).replace(/[^A-Za-z0-9-]/g, "") : d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes());
+      var pdfName = pre + "-" + (mode === "label" ? (one ? "label-and-packing-list" : "labels-and-packing-lists") : (one ? "packing-list" : "packing-lists")) + ".pdf";
       var files = [];
-      if (mode === "cnd") files.push(mkFile([out.csv], "click-and-drop-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".csv", "text/csv"));
+      if (mode === "cnd") files.push(mkFile([out.csv], pre + "-click-and-drop.csv", "text/csv"));
       files.push(mkFile([prnPdf(doc)], pdfName, "application/pdf"));
       var made = out.orders.length, flagged = out.orders.filter(function (o) { return o.flags && o.flags.length; });
       rememberExported(out.orders.map(function (o) { return o.id; }));
