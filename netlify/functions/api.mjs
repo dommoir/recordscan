@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "8 Dec 2026, build 133";
+const SERVER_BUILD = "8 Dec 2026, build 134";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1965,6 +1965,9 @@ function splitEmail(d) {
 
 function orderDetailFrom(d) {
   const items = Array.isArray(d.items) ? d.items : [];
+  // Discogs reports the total without postage, so what the buyer paid is the records plus postage
+  const goods = items.reduce((t, i) => t + (Number(i && i.price && i.price.value) || 0), 0);
+  const shipV = Number(d.shipping && d.shipping.value) || 0;
   const split = splitEmail(d);
   return {
     id: str(d.id),
@@ -1975,7 +1978,7 @@ function orderDetailFrom(d) {
     instr: str(d.additional_instructions).slice(0, 1000),
     ship: { method: str(d.shipping && d.shipping.method).slice(0, 80), v: Number(d.shipping && d.shipping.value) || 0, c: str(d.shipping && d.shipping.currency) || "GBP" },
     fee: Number(d.fee && d.fee.value) || 0,
-    total: Number(d.total && d.total.value) || 0,
+    total: goods > 0 ? Math.round((goods + shipV) * 100) / 100 : (Number(d.total && d.total.value) || 0),
     c: str(d.total && d.total.currency) || "GBP",
     buyer: str(d.buyer && d.buyer.username).slice(0, 60),
     created: str(d.created),
