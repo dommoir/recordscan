@@ -469,6 +469,7 @@ On the Sales tab, **Post N orders** covers every order still to post, and **Orde
 What Post makes depends on the choice in Settings, under **Posting**. It is saved on that device.
 
 - **Click & Drop** saves the file Royal Mail Click & Drop imports, and a PDF with a packing list for each order. The file has these columns, in this order: Order reference (the Discogs order number), First Name, Last Name, Address Line 1, 2 and 3, City, County, Postcode, Country and Email.
+- **Click & Drop direct** (optional, see below) sends the orders straight into Click & Drop, and saves a PDF with a packing list for each order. There is no file to import.
 - **Label printer** makes one PDF with, for each order, an address label on its own sheet and then its packing list. Everything prints on A4: the label fills the top half of the sheet, which is A5, and one straight guillotine cut across the middle at the marks frees it, and the packing list is a full A4 page. No carrier account is needed.
 
 Files are named so they match. One order: every file starts with its order number, like `249574-C-4-packing-list.pdf` and `249574-C-4-click-and-drop.csv`. A batch: every file starts with the same date and time, like `2026-12-08-0002-click-and-drop.csv` and `2026-12-08-0002-packing-lists.pdf`.
@@ -480,6 +481,19 @@ In Click & Drop, go to Orders, then Import, upload the file, and match each colu
 The app reads each address live from Discogs and splits it into those columns: the first line is the name, the last is the country, and the line holding the postcode gives the town, county and postcode. Names and streets that arrive all in lower case or all in capitals are tidied to normal capitals. It never saves the address.
 
 Some addresses are not safe to split without a look: no postcode, a non-UK address, a very short address, or a name with characters Royal Mail may not accept. The app lists those orders under the button, so check them before you buy labels. Up to 25 orders go in one file.
+
+### Click & Drop direct (optional)
+
+This skips the file. Post creates the orders in your Click & Drop account for you. It sends the buyer's name, address and email, the order date, the totals and any buyer notes. It does not choose a service, weight or package size, so you still do that in Click & Drop and buy the postage there, as with the file.
+
+To switch it on:
+
+1. In Click & Drop, open Settings, then Integrations, and add a **Click & Drop API** integration. Pick your trading name. Leave **Use shipping rules** off unless you want your rules applied automatically.
+2. Save it, then copy the key it shows you. Treat it like a password.
+3. In Netlify, open your site, then Site configuration, then Environment variables, and add one called `CLICKDROP_API_KEY` with the key as its value. Deploy again.
+4. In the app, open Settings, find **Posting** and choose **C&D direct**. The choice only appears once the key is in place.
+
+An order you have already sent is not sent twice in a batch. **Post this order** on a single order sends it again if you need that. Orders Click & Drop will not take, such as an address it rejects or a country the app does not recognise, are listed after Post so you can fix them. The packing lists are made either way. Royal Mail can only return labels through this connection for business (OBA) accounts, so with a pay-as-you-go account you buy the postage in Click & Drop.
 
 ## Condition photos in order messages
 

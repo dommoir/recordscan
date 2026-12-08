@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "8 Dec 2026, build 127";
+const SERVER_BUILD = "8 Dec 2026, build 133";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1874,7 +1874,7 @@ export function owedFrom(orders, rows) {
 function salesView(doc, rows) {
   const all = Object.entries(doc.orders).map(([id, o]) => ({ id, ...o }));
   const orders = all.sort((a, b) => String(b.n).localeCompare(String(a.n))).slice(0, 30);
-  return { orders, unseen: unseenCount(doc), at: doc.at, base: doc.base, cron: !!env("CRON_KEY"), cronAt: doc.cronAt, ...(rows ? owedFrom(all, rows) : { owed: {}, soldInfo: {} }) };
+  return { orders, unseen: unseenCount(doc), at: doc.at, base: doc.base, cron: !!env("CRON_KEY"), cd: !!env("CLICKDROP_API_KEY"), cronAt: doc.cronAt, ...(rows ? owedFrom(all, rows) : { owed: {}, soldInfo: {} }) };
 }
 
 function normaliseOrder(o) {
@@ -2127,6 +2127,71 @@ async function clickAndDrop(ids, format) {
   return { ok: true, csv: rows.join("\r\n") + "\r\n", count: rows.length - 1, flagged, skipped, format: plain ? "csv" : "cnd" };
 }
 
+// ---------------------------------------------------------------- Royal Mail Click & Drop API (optional)
+// With CLICKDROP_API_KEY set, Post can create the orders in Click & Drop directly, with no file to import.
+// Only the recipient, date and totals are sent. Weight, package size and service are left for Click & Drop, as with the file.
+const CD_URL = "https://api.parcel.royalmail.com/api/v1/orders";
+const CD_COUNTRIES = {
+  ireland: "IE", france: "FR", germany: "DE", netherlands: "NL", "the netherlands": "NL", belgium: "BE", spain: "ES", italy: "IT", portugal: "PT", austria: "AT",
+  switzerland: "CH", sweden: "SE", norway: "NO", denmark: "DK", finland: "FI", poland: "PL", "czech republic": "CZ", czechia: "CZ", hungary: "HU", greece: "GR",
+  romania: "RO", bulgaria: "BG", croatia: "HR", slovenia: "SI", slovakia: "SK", estonia: "EE", latvia: "LV", lithuania: "LT", luxembourg: "LU", iceland: "IS",
+  malta: "MT", cyprus: "CY", serbia: "RS", ukraine: "UA", turkey: "TR", jersey: "JE", guernsey: "GG", "isle of man": "IM",
+  "united states": "US", "united states of america": "US", usa: "US", us: "US", canada: "CA", australia: "AU", "new zealand": "NZ", japan: "JP", china: "CN",
+  "hong kong": "HK", singapore: "SG", "south korea": "KR", "korea, south": "KR", taiwan: "TW", israel: "IL", "south africa": "ZA", brazil: "BR", mexico: "MX",
+  argentina: "AR", chile: "CL", india: "IN", thailand: "TH", malaysia: "MY", indonesia: "ID", philippines: "PH", "united arab emirates": "AE",
+};
+export function cdCountry(name) {
+  const n = str(name).trim().toLowerCase();
+  if (!n || UK_NAMES.test(n)) return "GB";
+  return CD_COUNTRIES[n] || "";
+}
+// Click & Drop refuses empty strings for optional fields, so leave them out
+const cdPrune = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v !== undefined && v !== null));
+export function cdOrder(id, d, a, cc) {
+  const two = (v) => Math.round((Number(v) || 0) * 100) / 100;
+  const total = two(d.total), ship = two(d.ship && d.ship.v);
+  const when = new Date(d.created);
+  return cdPrune({
+    orderReference: str(id).slice(0, 40),
+    isRecipientABusiness: false,
+    recipient: cdPrune({
+      address: cdPrune({
+        fullName: [a.first, a.last].filter(Boolean).join(" ").slice(0, 210),
+        addressLine1: str(a.a1).slice(0, 100), addressLine2: str(a.a2).slice(0, 100), addressLine3: str(a.a3).slice(0, 100),
+        city: str(a.city).slice(0, 100), county: str(a.county).slice(0, 100), postcode: str(a.postcode).slice(0, 20), countryCode: cc,
+      }),
+      emailAddress: str(d.email).slice(0, 254),
+    }),
+    orderDate: (isNaN(when) ? new Date() : when).toISOString(),
+    subtotal: Math.max(two(total - ship), 0), shippingCostCharged: ship, total, currencyCode: str(d.c).slice(0, 3) || "GBP",
+    specialInstructions: str(d.instr).slice(0, 500),
+  });
+}
+async function readCdSent() {
+  const d = await store().get("cdsent", { type: "json" });
+  return d && typeof d === "object" && !Array.isArray(d) ? d : {};
+}
+const saveCdSent = (doc) => store().setJSON("cdsent", doc);
+// Create the orders in Click & Drop. Returns what was made and what was refused, in plain words.
+async function cdCreate(items) {
+  const key = env("CLICKDROP_API_KEY");
+  if (!key) throw new ApiError("No Click & Drop key is set. Add CLICKDROP_API_KEY in Netlify.", 400);
+  const res = await httpJson(CD_URL, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", Accept: "application/json" }, body: { items }, timeoutMs: 20000 });
+  if (res.status === 401 || res.status === 403) throw new ApiError("Click & Drop did not accept the key. Check CLICKDROP_API_KEY in Netlify.", 502);
+  if (res.status === 429) throw new ApiError("Click & Drop asked us to slow down. Try again in a minute.", 429);
+  const data = res.data || {};
+  if (res.status >= 400 && !Array.isArray(data.failedOrders) && !Array.isArray(data.createdOrders)) {
+    const bits = Array.isArray(data.errors) ? data.errors.map((e) => str(e && (e.errorMessage || e.message))).filter(Boolean) : [];
+    throw new ApiError("Click & Drop refused the orders: " + (bits.join("; ") || str(data.message) || why(res.status)).slice(0, 300), 502);
+  }
+  const made = (Array.isArray(data.createdOrders) ? data.createdOrders : []).map((o) => ({ ref: str(o.orderReference), cd: str(o.orderIdentifier) }));
+  const failed = (Array.isArray(data.failedOrders) ? data.failedOrders : []).map((f) => ({
+    ref: str(f && f.order && f.order.orderReference),
+    msg: (Array.isArray(f && f.errors) ? f.errors.map((e) => str(e && e.errorMessage)).filter(Boolean).join("; ") : "") || "Click & Drop refused it",
+  }));
+  return { made, failed };
+}
+
 // Where a record in an order is kept. A record already marked sold remembers where it lived (sold_from).
 // Prefer the copy sold on this very order, then one still in stock, then one sold with no order recorded.
 function whereIs(rows, orderId, rel) {
@@ -2141,12 +2206,15 @@ function whereIs(rows, orderId, rel) {
 }
 
 // Everything a printed label or packing slip needs, read live from Discogs and never saved
-async function printData(ids) {
+async function printData(ids, opts) {
+  const push = !!(opts && opts.push), again = !!(opts && opts.again);
   const want = [...new Set((Array.isArray(ids) ? ids : []).map(str))].filter(Boolean).slice(0, 25);
   if (!want.length) throw new ApiError("No orders to print.", 400);
   const doc = await readSales();
   const log = await readLog();
-  const orders = [], skipped = [], rows = [CND_COLS.map(csvCell).join(",")];
+  const orders = [], skipped = [], rows = [CND_COLS.map(csvCell).join(",")], cdItems = [], cdFailed = [];
+  const sent = push ? await readCdSent() : {};
+  const cd = { sent: [], already: [], failed: [], error: "" };
   for (const id of want) {
     if (!doc.orders[id]) { skipped.push(id); continue; }
     const d = orderDetailFrom(await fetchOrderLive(id));
@@ -2155,8 +2223,28 @@ async function printData(ids) {
     const a = splitAddress(d.address);
     const lines = [[a.first, a.last].filter(Boolean).join(" "), a.a1, a.a2, a.a3, a.city, a.county, a.postcode, a.country && !UK_NAMES.test(a.country) ? a.country : ""].filter(Boolean);
     orders.push({ id, buyer: d.buyer, lines, items: d.items.map((i) => ({ ...i, w: whereIs(log, id, i.r) })), ship: d.ship, total: d.total, c: d.c, created: d.created, flags: a.flags });
+    if (push) {
+      const cc = cdCountry(a.country);
+      if (sent[id] && !again) cd.already.push(id);
+      else if (!cc) cd.failed.push({ ref: id, msg: "Country not recognised: " + (a.country || "none given") });
+      else cdItems.push(cdOrder(id, d, a, cc));
+    }
   }
-  return { ok: true, orders, skipped, csv: rows.join("\r\n") + "\r\n" };
+  if (cdItems.length) {
+    try {
+      const out = await cdCreate(cdItems);
+      cd.failed.push(...out.failed);
+      cd.sent = out.made.map((m) => m.ref);
+      if (out.made.length) {
+        const latest = await readCdSent();
+        for (const m of out.made) latest[m.ref] = { cd: m.cd, at: new Date().toISOString() };
+        await saveCdSent(latest);
+      }
+    } catch (e) {
+      cd.error = (e && e.message) || "Could not reach Click & Drop.";
+    }
+  }
+  return { ok: true, orders, skipped, csv: rows.join("\r\n") + "\r\n", ...(push ? { cd } : {}) };
 }
 
 async function fetchOrders() {
@@ -2922,7 +3010,7 @@ const handle = async (req) => {
       if (route === "/sales/messages/send") return reply(await orderMessages(body.order, body.message));
       if (route === "/sales/order") return reply(await orderDetail(body.order));
       if (route === "/sales/status") return reply(await setOrderStatus(body.order, body.status));
-      if (route === "/sales/print") return reply(await printData(body.orders));
+      if (route === "/sales/print") return reply(await printData(body.orders, { push: body.push === true, again: body.again === true }));
       if (route === "/sales/cnd") return reply(await clickAndDrop(body.orders, body.format));
       if (route === "/sales/seen") return reply(await markSalesSeen());
       if (route === "/push/subscribe") return reply(await addSubscription(body));

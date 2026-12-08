@@ -4170,7 +4170,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "8 Dec 2026, build 132";
+  var PAGE_BUILD = "8 Dec 2026, build 133";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6171,6 +6171,7 @@ html.standalone #splash { display:flex; }
     sales.at = out.at || sales.at;
     sales.base = out.base === undefined ? sales.base : !!out.base;
     sales.cron = out.cron === undefined ? sales.cron : !!out.cron;
+    sales.cd = out.cd === undefined ? sales.cd : !!out.cd;
     sales.cronAt = out.cronAt || sales.cronAt;
     sales.owed = out.owed || {};
     sales.soldInfo = out.soldInfo || {};
@@ -6366,9 +6367,9 @@ html.standalone #splash { display:flex; }
   var cnd = { busy: false, msg: "", pick: false, sel: {} };
   // How this person posts. "cnd" is Royal Mail Click & Drop (a file to import, plus a packing list for each parcel).
   // "label" is their own label printer (an address label and a packing list for each parcel). Saved per device.
-  function postFmt() { try { var v = localStorage.getItem("rs_post_fmt"); return v === "label" || v === "csv" ? "label" : "cnd"; } catch (e) { return "cnd"; } }
+  function postFmt() { try { var v = localStorage.getItem("rs_post_fmt"); return v === "label" || v === "csv" ? "label" : v === "cdapi" && sales.cd ? "cdapi" : "cnd"; } catch (e) { return "cnd"; } }
   function setPostFmt(v) {
-    try { localStorage.setItem("rs_post_fmt", v === "label" ? "label" : "cnd"); } catch (e) {}
+    try { localStorage.setItem("rs_post_fmt", v === "label" ? "label" : v === "cdapi" ? "cdapi" : "cnd"); } catch (e) {}
     var seg = $("postSeg");
     if (seg) Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
       var on = b.getAttribute("data-v") === postFmt();
@@ -6379,7 +6380,10 @@ html.standalone #splash { display:flex; }
     cnd.msg = ""; paintCnd();
   }
   function postNote() {
-    return postFmt() === "label" ? "Post makes one PDF: each order's address label, then its packing list." : "Post saves the file Royal Mail Click & Drop imports (Orders, then Import) and a PDF of packing lists.";
+    var f = postFmt();
+    if (f === "label") return "Post makes one PDF: each order's address label, then its packing list.";
+    if (f === "cdapi") return "Post sends the orders straight into Royal Mail Click & Drop, and saves a packing list for each. Then open Click & Drop and buy the postage.";
+    return "Post saves the file Royal Mail Click & Drop imports (Orders, then Import) and a PDF of packing lists." + (sales.cd ? " Choose C&D direct to skip the file." : "");
   }
   // Everything prints on A4: the label is an A5-sized area on an A4 sheet, and the packing list is A4
   function paperNow() { return "A4"; }
@@ -6388,7 +6392,7 @@ html.standalone #splash { display:flex; }
     var cur = postFmt();
     return '<h4 class="coll-h" style="margin-top:14px">Posting</h4>' +
       '<div class="seg" id="postSeg" role="group" aria-label="How you post">' +
-      [["cnd", "Click & Drop"], ["label", "Label printer"]].map(function (o) {
+      [["cnd", sales.cd ? "C&D file" : "Click & Drop"], ["label", sales.cd ? "Labels" : "Label printer"]].concat(sales.cd ? [["cdapi", "C&D direct"]] : []).map(function (o) {
         return '<button class="seg-b' + (cur === o[0] ? " on" : "") + '" type="button" data-act="secpost" data-v="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + esc(o[1]) + "</button>";
       }).join("") + "</div>" +
       '<p class="coll-note" id="postNote">' + esc(postNote()) + "</p>" +
@@ -6606,9 +6610,10 @@ html.standalone #splash { display:flex; }
     if (!ids.length) { cnd.msg = "Tick at least one order first."; return paintCnd(); }
     cnd.busy = true; cnd.msg = "Getting your orders..."; paintCnd();
     try {
-      var out = await api("/api/sales/print", { orders: ids });
+      var mode = postFmt();
+      var out = await api("/api/sales/print", mode === "cdapi" ? { orders: ids, push: true, again: !many } : { orders: ids });
       if (!out.orders.length) throw new Error("Nothing to post: those orders are cancelled or unknown.");
-      var mode = postFmt(), paper = paperNow(), from = prnLines(fromNow()), doc = prnDoc(paper);
+      var paper = paperNow(), from = prnLines(fromNow()), doc = prnDoc(paper);
       for (var i = 0; i < out.orders.length; i++) {
         if (mode === "label") await prnLabelsPdf(doc, [out.orders[i]], from);
         await prnSlipsPdf(doc, [out.orders[i]], from);
@@ -6621,8 +6626,16 @@ html.standalone #splash { display:flex; }
       if (mode === "cnd") files.push(mkFile([out.csv], pre + "-click-and-drop.csv", "text/csv"));
       files.push(mkFile([prnPdf(doc)], pdfName, "application/pdf"));
       var made = out.orders.length, flagged = out.orders.filter(function (o) { return o.flags && o.flags.length; });
-      rememberExported(out.orders.map(function (o) { return o.id; }));
-      cnd.msg = (mode === "cnd" ? "Saved the Click & Drop file and " + made + (made === 1 ? " packing list" : " packing lists") + ". In Click & Drop choose Orders, then Import, and upload the file."
+      var cdn = out.cd || { sent: [], already: [], failed: [], error: "" };
+      rememberExported(mode === "cdapi" ? cdn.sent.concat(cdn.already) : out.orders.map(function (o) { return o.id; }));
+      var cdMsg = "";
+      if (mode === "cdapi") {
+        cdMsg = cdn.error ? esc(cdn.error) + " The packing " + (made === 1 ? "list was" : "lists were") + " still made."
+          : "Sent " + cdn.sent.length + (cdn.sent.length === 1 ? " order" : " orders") + " to Click & Drop and made " + made + (made === 1 ? " packing list" : " packing lists") + ". <a href=\"https://business.parcel.royalmail.com/\" target=\"_blank\" rel=\"noopener\">Open Click & Drop</a> to buy the postage." +
+            (cdn.already.length ? " Already there, so not sent again: " + cdn.already.map(esc).join(", ") + "." : "") +
+            (cdn.failed.length ? " Click & Drop would not take: " + cdn.failed.map(function (f) { return "<b>" + esc(f.ref) + "</b> (" + esc(f.msg) + ")"; }).join("; ") + "." : "");
+      }
+      cnd.msg = (mode === "cdapi" ? cdMsg : mode === "cnd" ? "Saved the Click & Drop file and " + made + (made === 1 ? " packing list" : " packing lists") + ". In Click & Drop choose Orders, then Import, and upload the file."
         : "Made " + made + (made === 1 ? " label and packing list" : " labels and packing lists") + " on " + paper + ". In the share sheet, tap Print.") +
         (out.skipped.length ? " Left out: " + out.skipped.length + " cancelled or unknown." : "") +
         (flagged.length ? " Check before you post: " + flagged.map(function (o) { return "<b>" + esc(o.buyer || o.id) + "</b> (" + esc(o.flags.join(", ")) + ")"; }).join("; ") + "." : "");
