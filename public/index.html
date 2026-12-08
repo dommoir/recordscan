@@ -4170,7 +4170,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "8 Dec 2026, build 136";
+  var PAGE_BUILD = "8 Dec 2026, build 137";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5308,7 +5308,11 @@ html.standalone #splash { display:flex; }
         '<p>If a record is for sale on both Discogs and Vinted, take it down on the other one as soon as it sells.</p>') +
       box("list", "Order details and status", '<p>On the Sales tab, open an order and tap <b>Order details and status</b>. It shows the postal address, the buyer\'s notes, the postage, Discogs\' fee and the total, with buttons to copy the address and to open the order on Discogs. The address is read from Discogs when you open it and is never saved in the app.</p>' +
         '<p>Under it are buttons to mark the order <b>in progress</b> or <b>shipped</b>. Each needs a second tap to confirm, and Discogs tells the buyer about every change. The app only offers a step Discogs says is allowed for that order. If one is missing, change it on Discogs.</p>') +
-      box("dl", "Royal Mail Click &amp; Drop file", '<p>On the Sales tab, <b>Post</b> covers every order you still have to post, and <b>Choose orders</b> lets you tick just some. In Settings, under <b>Posting</b>, pick how you post. <b>Click &amp; Drop</b> saves the spreadsheet it imports and a packing list for each order: in Click &amp; Drop choose Orders, then Import, and upload it. The first time, match the columns to Click &amp; Drop\'s fields. It remembers them after that. <b>Label printer</b> makes an address label, then a packing list, for each order. The order number is on both. Tap Print in the share sheet. One order has its own <b>Post this order</b> button inside <b>Order details and status</b>.</p>' +
+      box("dl", "Posting orders (Royal Mail Click & Drop)", '<p>On the Sales tab, <b>Post</b> covers every order you still have to post, and <b>Choose orders</b> lets you tick just some. One order has its own <b>Post this order</b> button inside <b>Order details and status</b>. In Settings, under <b>Posting</b>, pick how you post.</p>' +
+        '<p><b>C&amp;D file</b> saves the file Click &amp; Drop imports and a packing list for each order. In Click &amp; Drop choose Orders, then Import, and upload it. The first time, match the columns. It remembers them after that.</p>' +
+        '<p><b>C&amp;D direct</b> (only if your Click &amp; Drop key is set up) sends the orders into Click &amp; Drop for you, with no file. If an order was already sent, Post skips it and offers <b>Send again</b>, handy if you deleted it in Click &amp; Drop. You still choose the service and buy the postage there.</p>' +
+        '<p><b>Labels</b> makes an address label and then a packing list for each order, all on A4. The label fills the top half of the sheet, which is A5, and one straight cut at the marks frees it.</p>' +
+        '<p>The order number is on the label and the packing list. The packing list shows where each record is stored, in storage order, so you can pick from it, and its total is the records plus postage. Tap Print in the share sheet. Put your name and return address in Settings.</p>' +
         '<p>The addresses are read from Discogs when you tap and are never saved in the app. If one looks wrong, for example no postcode, the app says which order to check before you buy a label.</p>') +
       box("camera", "Condition photos for buyers", '<p>On the Sales tab, open an order and tap the speech bubble. The camera button adds a photo of the record to your message as a link. On the Discogs website the buyer can tap the link. In the Discogs phone app it shows as plain text, so the message tells them to copy and paste it into their browser. It settles condition questions before they start.</p>' +
         '<p>The link is short and readable, made by the free is.gd service, so it does not show your site. Anyone with the link can see the photo, nobody else can find it, and it is deleted after 60 days. Discogs messages cannot carry attachments, so a link is the way.</p>') +
