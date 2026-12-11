@@ -4183,7 +4183,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 141";
+  var PAGE_BUILD = "11 Dec 2026, build 142";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -8075,6 +8075,7 @@ html.standalone #splash { display:flex; }
     ev.target.value = "";
     qrAdd(f);
   });
+  document.body.appendChild($("qrCrop"));
   $("qrCanvas").addEventListener("pointerdown", qrcDown);
   $("qrCanvas").addEventListener("pointermove", qrcMove);
   $("qrCanvas").addEventListener("pointerup", function () { qrc.drag = null; });
