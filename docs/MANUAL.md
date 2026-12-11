@@ -495,6 +495,10 @@ To switch it on:
 
 An order you have already sent is not sent twice in a batch. The message after Post lists any it skipped, each with a **Send again** link. Use it if you deleted the order in Click & Drop and want it back. **Post this order** on a single order sends it again too. Orders Click & Drop will not take, such as an address it rejects or a country the app does not recognise, are listed after Post so you can fix them. The packing lists are made either way. Royal Mail can only return labels through this connection for business (OBA) accounts, so with a pay-as-you-go account you buy the postage in Click & Drop.
 
+## Royal Mail QR code on an order
+
+Royal Mail does not let apps fetch the QR code for a pay-as-you-go account, so RecordScan gives you a place to keep it. Buy the postage in Click & Drop, take a screenshot of the QR code, then on the Sales tab open **Order details and status** and tap **Add screenshot** under **Postage QR code**. Pick the screenshot from your photos. It shows on that order from then on, so you can hold up the phone at the counter. **Replace screenshot** swaps it and **Remove** deletes it. The picture is kept privately in your app and has no public link.
+
 ## Condition photos in order messages
 
 On the Sales screen, the message box has a **Condition photo** button. It shrinks the photo, saves it on your own site under a long random address, and adds that link to your message. Discogs messages cannot carry attachments, so a link is the way. On the Discogs website the link is tappable. In the Discogs phone app it shows as plain text, so the first photo in a message adds a short line asking app users to copy and paste it into their browser. Link markup such as `[url=...]` is not used: the website turns it into a neat link, but the app shows the raw brackets.

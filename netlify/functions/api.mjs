@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "8 Dec 2026, build 137";
+const SERVER_BUILD = "11 Dec 2026, build 138";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2798,6 +2798,32 @@ async function photoShorten(longUrl) {
   return "";
 }
 
+// A screenshot of the Royal Mail QR code for one order, kept privately in the app (never given a public link)
+const QR_BYTES = 2000000;
+async function qrKey(order) {
+  const id = str(order).replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);
+  const doc = await readSales();
+  if (!id || !doc.orders[id]) throw new ApiError("That order was not found.", 404);
+  return "qr:" + id;
+}
+async function qrGet(order) {
+  const d = await store().get(await qrKey(order), { type: "json" }).catch(() => null);
+  return { ok: true, image: d && d.b64 ? "data:image/jpeg;base64," + d.b64 : "" };
+}
+async function qrSave(order, image) {
+  const key = await qrKey(order);
+  const b64 = str(image).replace(/^data:image\/jpeg;base64,/, "");
+  if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new ApiError("That is not a photo.", 400);
+  const bytes = Buffer.from(b64, "base64");
+  if (bytes.length < 1000 || bytes.length > QR_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new ApiError("That picture is too large or not a picture. Try another.", 400);
+  await store().setJSON(key, { b64, at: new Date().toISOString() });
+  return { ok: true };
+}
+async function qrDelete(order) {
+  await store().delete(await qrKey(order)).catch(() => {});
+  return { ok: true };
+}
+
 async function photoSave(body, origin) {
   const b64 = str(body.image).replace(/^data:image\/jpeg;base64,/, "");
   if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new ApiError("That is not a photo.", 400);
@@ -3015,6 +3041,9 @@ const handle = async (req) => {
       if (route === "/sales/status") return reply(await setOrderStatus(body.order, body.status));
       if (route === "/sales/print") return reply(await printData(body.orders, { push: body.push === true, again: body.again === true }));
       if (route === "/sales/cnd") return reply(await clickAndDrop(body.orders, body.format));
+      if (route === "/sales/qr") return reply(await qrGet(body.order));
+      if (route === "/sales/qr/save") return reply(await qrSave(body.order, body.image));
+      if (route === "/sales/qr/delete") return reply(await qrDelete(body.order));
       if (route === "/sales/seen") return reply(await markSalesSeen());
       if (route === "/push/subscribe") return reply(await addSubscription(body));
       if (route === "/push/prune") return reply(await pruneSubscriptions(body.keep));
