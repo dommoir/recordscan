@@ -495,6 +495,16 @@ To switch it on:
 
 An order you have already sent is not sent twice in a batch. The message after Post lists any it skipped, each with a **Send again** link. Use it if you deleted the order in Click & Drop and want it back. **Post this order** on a single order sends it again too. Orders Click & Drop will not take, such as an address it rejects or a country the app does not recognise, are listed after Post so you can fix them. The packing lists are made either way. Royal Mail can only return labels through this connection for business (OBA) accounts, so with a pay-as-you-go account you buy the postage in Click & Drop.
 
+## Checking Click & Drop from an order
+
+If you use **C&D direct**, open an order, tap **Order details and status** and then **Check Click & Drop**. It asks Click & Drop whether the order is waiting for postage, bought, or shipped, and if a tracking number has appeared it saves it on the order for you. Nothing is sent to the buyer: tracking is kept in your app. Royal Mail only lets business (OBA) accounts download labels, but this lookup has no such limit. It has not been tried on every account type, so if it finds nothing, the order card still has **Add tracking number**. Click & Drop allows 5 calls a second, which is far more than the app uses.
+
+## Royal Mail QR code on an order
+
+Royal Mail does not let apps fetch the QR code for a pay-as-you-go account, so RecordScan gives you a place to keep it. Buy the postage in Click & Drop, take a screenshot of the QR code, then on the Sales tab open **Order details and status** and tap **Add screenshot** under **Postage QR code**. Pick the screenshot, then drag the corners on the full-screen crop to frame just the QR code (or tap **Whole picture**) and tap **Save**. The app stamps the order number above it in large type, with the Click & Drop number too when it knows it, so you can match it to the parcel. It shows on that order from then on, so you can hold up the phone at the counter. **Replace screenshot** swaps it and **Remove** deletes it.
+
+The picture is kept privately in your app with no public link, and it clears itself 14 days after you save it, since a postage QR is no use once the parcel is posted.
+
 ## Condition photos in order messages
 
 On the Sales screen, the message box has a **Condition photo** button. It shrinks the photo, saves it on your own site under a long random address, and adds that link to your message. Discogs messages cannot carry attachments, so a link is the way. On the Discogs website the link is tappable. In the Discogs phone app it shows as plain text, so the first photo in a message adds a short line asking app users to copy and paste it into their browser. Link markup such as `[url=...]` is not used: the website turns it into a neat link, but the app shows the raw brackets.

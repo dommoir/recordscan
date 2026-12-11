@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "8 Dec 2026, build 137";
+const SERVER_BUILD = "11 Dec 2026, build 142";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2195,6 +2195,44 @@ async function cdCreate(items) {
   return { made, failed };
 }
 
+// What Click & Drop knows about orders we sent it: has postage been bought, has it shipped, and what is the tracking number.
+// This lookup has no account restriction (the label download does), but it is untested on pay-as-you-go accounts, so we only report what comes back.
+export function cdStatusFrom(list, ids) {
+  const by = {};
+  for (const o of Array.isArray(list) ? list : []) if (o && o.orderReference) by[str(o.orderReference)] = o;
+  return ids.map((id) => {
+    const o = by[id];
+    if (!o) return { id, state: "none", tracking: "" };
+    const pk = (Array.isArray(o.packages) ? o.packages : []).find((p) => p && p.trackingNumber);
+    const tracking = str(o.trackingNumber || (pk && pk.trackingNumber)).trim();
+    const state = o.shippedOn ? "shipped" : o.printedOn || tracking ? "bought" : "waiting";
+    return { id, state, tracking, printedOn: str(o.printedOn), shippedOn: str(o.shippedOn) };
+  });
+}
+async function cdStatus(orders) {
+  const key = env("CLICKDROP_API_KEY");
+  if (!key) throw new ApiError("No Click & Drop key is set. Add CLICKDROP_API_KEY in Netlify.", 400);
+  const ids = [...new Set((Array.isArray(orders) ? orders : []).map((x) => str(x).replace(/[^A-Za-z0-9-]/g, "")).filter(Boolean))].slice(0, 25);
+  if (!ids.length) throw new ApiError("Pick an order first.", 400);
+  const sent = await readCdSent();
+  const path = ids.map((id) => (sent[id] && /^\d+$/.test(str(sent[id].cd)) ? str(sent[id].cd) : encodeURIComponent('"' + id + '"'))).join(";");
+  const res = await httpJson(CD_URL + "/" + path, { headers: { Authorization: "Bearer " + key, Accept: "application/json" }, timeoutMs: 15000 });
+  if (res.status === 401 || res.status === 403) throw new ApiError("Click & Drop did not accept the key. Check CLICKDROP_API_KEY in Netlify.", 502);
+  if (res.status === 429) throw new ApiError("Click & Drop asked us to slow down. Try again in a minute.", 429);
+  const list = res.status === 404 ? [] : res.data;
+  if (res.status >= 400 && res.status !== 404) throw new ApiError("Click & Drop would not answer that: " + why(res.status) + ".", 502);
+  const out = cdStatusFrom(list, ids);
+  // A tracking number we do not have yet is kept straight away (it is stored in the app only, so nothing is sent to the buyer)
+  const doc = await readSales();
+  for (const r of out) {
+    const o = doc.orders[r.id];
+    if (r.tracking && o && !o.trk) {
+      try { await setTracking(r.id, r.tracking, true); r.saved = true; } catch (e) { r.saved = false; }
+    }
+  }
+  return { ok: true, orders: out };
+}
+
 // Where a record in an order is kept. A record already marked sold remembers where it lived (sold_from).
 // Prefer the copy sold on this very order, then one still in stock, then one sold with no order recorded.
 function whereIs(rows, orderId, rel) {
@@ -2798,6 +2836,59 @@ async function photoShorten(longUrl) {
   return "";
 }
 
+// A screenshot of the Royal Mail QR code for one order, kept privately in the app (never given a public link).
+// The key carries the day it clears itself: qr:<order>:<expiry>. A postage QR is of no use after the parcel is posted, so it goes after QR_DAYS.
+const QR_BYTES = 2000000;
+const QR_DAYS = 14;
+let qrSwept = 0;
+async function qrOrderId(order) {
+  const id = str(order).replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);
+  const doc = await readSales();
+  if (!id || !doc.orders[id]) throw new ApiError("That order was not found.", 404);
+  return id;
+}
+async function qrKeys(id) {
+  const { blobs } = await store().list({ prefix: "qr:" + id + ":" });
+  return (blobs || []).map((b) => b.key);
+}
+async function qrSweep(force) {
+  if (!force && Date.now() - qrSwept < 3600000) return;
+  qrSwept = Date.now();
+  try {
+    const { blobs } = await store().list({ prefix: "qr:" });
+    for (const b of blobs || []) {
+      const exp = parseInt(String(b.key).split(":")[2] || "", 36);
+      if (exp && exp < Date.now()) await store().delete(b.key).catch(() => {});
+    }
+  } catch (e) { /* clearing out can wait for next time */ }
+}
+async function qrGet(order) {
+  const id = await qrOrderId(order);
+  const keys = await qrKeys(id);
+  const key = keys.length ? keys[keys.length - 1] : "qr:" + id;
+  const d = await store().get(key, { type: "json" }).catch(() => null);
+  const sent = await readCdSent();
+  return { ok: true, image: d && d.b64 ? "data:image/jpeg;base64," + d.b64 : "", cd: sent[id] ? str(sent[id].cd) : "", days: QR_DAYS };
+}
+async function qrSave(order, image) {
+  const id = await qrOrderId(order);
+  const b64 = str(image).replace(/^data:image\/jpeg;base64,/, "");
+  if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new ApiError("That is not a photo.", 400);
+  const bytes = Buffer.from(b64, "base64");
+  if (bytes.length < 1000 || bytes.length > QR_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new ApiError("That picture is too large or not a picture. Try another.", 400);
+  for (const k of await qrKeys(id)) await store().delete(k).catch(() => {});
+  await store().delete("qr:" + id).catch(() => {});
+  await store().setJSON("qr:" + id + ":" + (Date.now() + QR_DAYS * 86400000).toString(36), { b64, at: new Date().toISOString() });
+  await qrSweep(true);
+  return { ok: true, days: QR_DAYS };
+}
+async function qrDelete(order) {
+  const id = await qrOrderId(order);
+  for (const k of await qrKeys(id)) await store().delete(k).catch(() => {});
+  await store().delete("qr:" + id).catch(() => {});
+  return { ok: true };
+}
+
 async function photoSave(body, origin) {
   const b64 = str(body.image).replace(/^data:image\/jpeg;base64,/, "");
   if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new ApiError("That is not a photo.", 400);
@@ -2936,7 +3027,7 @@ const handle = async (req) => {
       if (route === "/hello/state") { const h = await helloState(); return reply({ on: !!h.on, email: h.email || "", scans: !!h.scans }); }
       if (route === "/installs") return reply(await installsView());
       if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD });
-      if (route === "/sales") return reply(salesView(await readSales(), await readLog()));
+      if (route === "/sales") { await qrSweep(false); return reply(salesView(await readSales(), await readLog())); }
       if (route === "/listings") return reply(listingsView(await readListings()));
       if (route === "/push/key") return reply({ key: vapidPublic(await pushKeys()) });
       if (route === "/collection") return reply(await collectionPage(url.searchParams.get("page")));
@@ -3015,6 +3106,10 @@ const handle = async (req) => {
       if (route === "/sales/status") return reply(await setOrderStatus(body.order, body.status));
       if (route === "/sales/print") return reply(await printData(body.orders, { push: body.push === true, again: body.again === true }));
       if (route === "/sales/cnd") return reply(await clickAndDrop(body.orders, body.format));
+      if (route === "/sales/cdstatus") return reply(await cdStatus(body.orders));
+      if (route === "/sales/qr") return reply(await qrGet(body.order));
+      if (route === "/sales/qr/save") return reply(await qrSave(body.order, body.image));
+      if (route === "/sales/qr/delete") return reply(await qrDelete(body.order));
       if (route === "/sales/seen") return reply(await markSalesSeen());
       if (route === "/push/subscribe") return reply(await addSubscription(body));
       if (route === "/push/prune") return reply(await pruneSubscriptions(body.keep));
