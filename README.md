@@ -12,9 +12,17 @@ You do not need to know anything about code or GitHub. Allow 20 to 30 minutes th
 
 The short version:
 1. Make four free accounts (the guide lists them).
-2. Press the button below to put your own copy online.
-3. Add it to your phone's Home Screen.
-4. Photograph a record.
+2. Press the button below to put your own copy online. It asks for three settings: `ACCESS_PIN` (a passphrase of 12 or more characters), `DISCOGS_TOKEN` and `ANTHROPIC_API_KEY`.
+3. Open your address on your phone, sign in, then tap Settings, then **Check my setup**. All ticks means it is ready.
+4. Add it to your phone's Home Screen, set up Face ID, and photograph a record.
+
+That is all a collector needs: scan, match, log.
+
+**Only if you sell on Discogs:** add a free Royal Mail Click & Drop key (`CLICKDROP_API_KEY`) to post orders in one tap. Skip it and you still get address labels and packing lists. A free timer (`CRON_KEY`) can check for new sales every 10 minutes.
+
+**Gmail users only, and optional:** a small Gmail script can bring Royal Mail QR codes into your orders by itself. On any other mail, add the QR as a screenshot.
+
+The [full manual](docs/MANUAL.md) has every step.
 
 [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/dommoir/recordscan)
 
