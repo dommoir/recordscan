@@ -4172,7 +4172,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 139";
+  var PAGE_BUILD = "11 Dec 2026, build 140";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6262,7 +6262,7 @@ html.standalone #splash { display:flex; }
   }
 
   // ---------- the full order (address, notes, costs) and moving it on, read live from Discogs and never saved in the app
-  var ord = { open: "", data: null, busy: false, err: "", armed: "", timer: 0, qr: "", qrBusy: false, qrErr: "" };
+  var ord = { open: "", data: null, busy: false, err: "", armed: "", timer: 0, qr: "", qrBusy: false, qrErr: "", cdMsg: "", cdBusy: false };
   function ordPaint() { trk.fresh = true; msg.fresh = true; paintSales(); trk.fresh = false; msg.fresh = false; }
   function ordMoneyOf(v, c) { return saleMoney(v, c); }
   function ordText(d) {
@@ -6316,11 +6316,29 @@ html.standalone #splash { display:flex; }
   // The Royal Mail QR code for this order: a screenshot you add yourself (Royal Mail does not hand it to apps), kept privately in the app
   function qrHtml(oid) {
     var has = !!ord.qr;
-    return "<h5>Postage QR code</h5>" +
+    return (sales.cd ? "<h5>Click &amp; Drop</h5>" + (ord.cdMsg ? '<p style="margin:0 0 6px">' + ord.cdMsg + "</p>" : '<p class="muted" style="margin:0 0 6px">See if the postage is bought and the tracking number is in.</p>') +
+        '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordcdcheck" data-oid="' + esc(oid) + '"' + (ord.cdBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.cdBusy ? "Checking..." : "Check Click &amp; Drop") + "</button></div>" : "") +
+      "<h5>Postage QR code</h5>" +
       (has ? '<img class="qr-img" alt="Royal Mail QR code for this order" src="' + ord.qr + '">' : '<p class="muted" style="margin:0">Screenshot the QR code from Royal Mail and keep it here, ready to scan at the counter.</p>') +
       '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordqradd" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("camera") + (ord.qrBusy ? "Saving..." : has ? "Replace screenshot" : "Add screenshot") + "</button>" +
       (has ? '<button class="btn withic" type="button" data-act="ordqrdel" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("x") + "Remove</button>" : "") + "</div>" +
       (ord.qrErr ? '<p class="ord-err">' + esc(ord.qrErr) + "</p>" : "");
+  }
+  async function cdCheck(oid) {
+    if (ord.cdBusy) return;
+    ord.cdBusy = true; ord.cdMsg = ""; ordPaint();
+    try {
+      var out = await api("/api/sales/cdstatus", { orders: [oid] });
+      var r = (out.orders || [])[0] || { state: "none" };
+      var o = sales.orders.filter(function (x) { return x.id === oid; })[0];
+      if (r.tracking && o && !o.trk) { o.trk = r.tracking; o.trk_at = o.trk_at || ""; }
+      ord.cdMsg = r.state === "none" ? "Click &amp; Drop does not have this order yet. Use Post with C&amp;D direct first, or it may have been deleted there."
+        : r.state === "waiting" ? "It is in Click &amp; Drop, waiting for you to choose the service and buy the postage."
+        : (r.state === "shipped" ? "Shipped." : "Postage bought.") + (r.tracking ? " Tracking <b>" + esc(r.tracking) + "</b>" + (r.saved ? " saved to this order." : ".") : " No tracking number yet.");
+      if (r.saved) loadSold();
+    } catch (e) { ord.cdMsg = esc(e.message || "Could not check Click &amp; Drop."); }
+    ord.cdBusy = false;
+    ordPaint();
   }
   async function qrLoad(oid) {
     try {
@@ -6355,7 +6373,7 @@ html.standalone #splash { display:flex; }
     return done ? '<p class="muted" style="margin:10px 0 0">Nothing more to do here.</p>' : '<p class="muted" style="margin:10px 0 0">Discogs offers no further step for this order from here.</p>';
   }
   async function ordOpen(oid) {
-    ord.open = oid; ord.data = null; ord.err = ""; ord.armed = ""; ord.busy = true; ord.qr = ""; ord.qrErr = ""; ord.qrBusy = false;
+    ord.open = oid; ord.data = null; ord.err = ""; ord.armed = ""; ord.busy = true; ord.qr = ""; ord.qrErr = ""; ord.qrBusy = false; ord.cdMsg = ""; ord.cdBusy = false;
     ordPaint();
     qrLoad(oid);
     try {
@@ -6397,6 +6415,7 @@ html.standalone #splash { display:flex; }
     if (act === "ordcndallpick") { var all = cndIds(), full = cndPicked().length === all.length; cnd.sel = {}; if (!full) all.forEach(function (id) { cnd.sel[id] = true; }); return paintSales(); }
     if (act === "ordcnd") return postOrders([oid], false);
     if (act === "ordopen") return ordOpen(oid);
+    if (act === "ordcdcheck") return cdCheck(oid);
     if (act === "ordqradd") { var qf = $("qrFile"); if (qf && !ord.qrBusy) qf.click(); return; }
     if (act === "ordqrdel") return qrRemove(oid);
     if (act === "ordclose") { ord.open = ""; ord.data = null; ord.armed = ""; ord.err = ""; return ordPaint(); }
