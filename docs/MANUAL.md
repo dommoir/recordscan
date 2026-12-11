@@ -499,6 +499,8 @@ An order you have already sent is not sent twice in a batch. The message after P
 
 If you use **C&D direct**, open an order, tap **Order details and status** and then **Check Click & Drop**. It asks Click & Drop whether the order is waiting for postage, bought, or shipped, and if a tracking number has appeared it saves it on the order for you. Nothing is sent to the buyer: tracking is kept in your app. Royal Mail only lets business (OBA) accounts download labels, but this lookup has no such limit. It has not been tried on every account type, so if it finds nothing, the order card still has **Add tracking number**. Click & Drop allows 5 calls a second, which is far more than the app uses.
 
+To check every order still to ship in one go, tap **Check Click & Drop** at the top of the Sales tab, next to **Post**. It reports how many have postage bought, how many are shipped, how many are still waiting for you to buy postage, and which are not in Click & Drop, and it saves any tracking numbers it finds.
+
 ## Royal Mail QR code on an order
 
 Royal Mail does not let apps fetch the QR code for a pay-as-you-go account, so RecordScan gives you a place to keep it. Buy the postage in Click & Drop, take a screenshot of the QR code, then on the Sales tab open **Order details and status** and tap **Add screenshot** under **Postage QR code**. Pick the screenshot, then drag the corners on the full-screen crop to frame just the QR code (or tap **Whole picture**) and tap **Save**. The app stamps the order number above it in large type, with the Click & Drop number too when it knows it, so you can match it to the parcel. It shows on that order from then on, so you can hold up the phone at the counter. **Replace screenshot** swaps it and **Remove** deletes it.

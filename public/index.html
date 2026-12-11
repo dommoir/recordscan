@@ -4183,7 +4183,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 142";
+  var PAGE_BUILD = "11 Dec 2026, build 143";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6497,6 +6497,7 @@ html.standalone #splash { display:flex; }
     if (act === "ordcndall") return postOrders(cndIds(), true);
     if (act === "ordcndsel") return postOrders(cndPicked(), true);
     if (act === "ordcndpick") return cndPickStart();
+    if (act === "ordcdall") return cdCheckAll();
     if (act === "ordcndstop") return cndPickStop();
     if (act === "ordcndallpick") { var all = cndIds(), full = cndPicked().length === all.length; cnd.sel = {}; if (!full) all.forEach(function (id) { cnd.sel[id] = true; }); return paintSales(); }
     if (act === "ordcnd") return postOrders([oid], false);
@@ -6565,6 +6566,39 @@ html.standalone #splash { display:flex; }
   }
   function cndIds() { return sales.orders.filter(function (o) { var g = stageOf(o.st); return g === "progress" || g === "sold"; }).map(function (o) { return o.id; }); }
   function cndPicked() { return cndIds().filter(function (id) { return cnd.sel[id]; }); }
+  // Ask Click & Drop about every order still to ship: which have postage bought, and pick up any tracking numbers
+  async function cdCheckAll() {
+    if (cnd.busy) return;
+    var ids = cndIds();
+    if (!ids.length) { cnd.msg = "No orders to check."; return paintCnd(); }
+    cnd.busy = true; cnd.msg = "Asking Click &amp; Drop..."; paintCnd();
+    try {
+      var all = [];
+      for (var i = 0; i < ids.length; i += 25) {
+        var out = await api("/api/sales/cdstatus", { orders: ids.slice(i, i + 25) });
+        all = all.concat(out.orders || []);
+      }
+      var bought = 0, shipped = 0, waiting = 0, none = 0, saved = [];
+      all.forEach(function (r) {
+        if (r.state === "shipped") shipped++; else if (r.state === "bought") bought++; else if (r.state === "waiting") waiting++; else none++;
+        if (r.saved) {
+          saved.push(r.id);
+          var o = sales.orders.filter(function (x) { return x.id === r.id; })[0];
+          if (o && !o.trk) o.trk = r.tracking;
+        }
+      });
+      var bits = [];
+      if (bought) bits.push(bought + " with postage bought");
+      if (shipped) bits.push(shipped + " shipped");
+      if (waiting) bits.push(waiting + " waiting for you to buy postage");
+      if (none) bits.push(none + " not in Click &amp; Drop");
+      cnd.msg = "Checked " + all.length + (all.length === 1 ? " order: " : " orders: ") + (bits.join(", ") || "nothing found") + "." +
+        (saved.length ? " Tracking saved for " + saved.map(esc).join(", ") + "." : "");
+      if (saved.length) loadSold();
+    } catch (e) { cnd.msg = esc(e.message || "Could not check Click &amp; Drop."); }
+    cnd.busy = false;
+    if (cnd.pick) paintSales(); else paintSales();
+  }
   function cndPickStart() {
     var done = exportedMap();
     cnd.pick = true; cnd.msg = ""; cnd.sel = {};
@@ -6579,7 +6613,8 @@ html.standalone #splash { display:flex; }
     var main = '<button class="btn withic" type="button" data-act="' + (cnd.pick ? "ordcndsel" : "ordcndall") + '"' + (cnd.busy || !k ? " disabled" : "") + ">" + ico("send") + (cnd.busy ? "Making the files..." : "Post " + k + (k === 1 ? " order" : " orders")) + "</button>";
     var btns = cnd.pick
       ? main + '<button class="btn" type="button" data-act="ordcndallpick">' + (k === n ? "Clear all" : "Select all") + "</button>" + '<button class="btn" type="button" data-act="ordcndstop">Done</button>'
-      : main + (n > 1 && !cnd.busy ? '<button class="btn" type="button" data-act="ordcndpick">Choose orders</button>' : "");
+      : main + (n > 1 && !cnd.busy ? '<button class="btn" type="button" data-act="ordcndpick">Choose orders</button>' : "") +
+        (sales.cd ? '<button class="btn withic" type="button" data-act="ordcdall"' + (cnd.busy ? " disabled" : "") + ">" + ico("refresh") + "Check Click &amp; Drop</button>" : "");
     return '<div class="ord-btns" style="margin:0 0 10px">' + btns + "</div>" +
       (cnd.msg ? '<p class="coll-note" style="margin:0 0 10px">' + cnd.msg + "</p>" : "");
   }
