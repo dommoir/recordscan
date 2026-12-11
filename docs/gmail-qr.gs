@@ -40,20 +40,25 @@ function checkMail() {
   var added = 0;
   var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
   var threads = GmailApp.search('from:no-reply@royalmail.com subject:"Payment confirmation" -label:"' + LABEL + '" newer_than:7d');
+  Logger.log("Emails to look at: " + threads.length + " (site " + SITE + ")");
   threads.forEach(function (th) {
     var ok = true;
     th.getMessages().forEach(function (msg) {
-      parseOrders(msg.getBody()).forEach(function (o) {
+      var found = parseOrders(msg.getBody());
+      Logger.log("Email " + msg.getDate() + ": " + found.length + " order(s) with a QR code");
+      found.forEach(function (o) {
         try {
           var img = UrlFetchApp.fetch(o.qr, { muteHttpExceptions: true });
+          Logger.log("Order " + o.cd + ": QR image answered " + img.getResponseCode());
           if (img.getResponseCode() !== 200) { ok = false; return; }
           o.image = Utilities.base64Encode(img.getContent());
           var res = UrlFetchApp.fetch(SITE + "/api/inbound/qr", {
             method: "post", contentType: "application/json", headers: { "x-cron-key": KEY },
             payload: JSON.stringify(o), muteHttpExceptions: true
           });
+          Logger.log("Order " + o.cd + ": RecordScan answered " + res.getResponseCode() + " " + res.getContentText().slice(0, 150));
           if (res.getResponseCode() !== 200) ok = false; else added++;
-        } catch (e) { ok = false; }
+        } catch (e) { ok = false; Logger.log("Order " + o.cd + ": error " + e); }
       });
     });
     if (ok) th.addLabel(label);   // anything that failed is tried again on the next run
