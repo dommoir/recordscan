@@ -1014,6 +1014,7 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .qr-card span { display:block; font-size:16px; font-weight:600; }
 .qr-card img { display:block; width:100%; margin:8px 0 4px; }
 .qr-card small { display:block; font-size:13px; color:#333; }
+.qr-card small b { display:inline; font-size:15px; color:#000; }
 .qr-img { display:block; width:100%; max-width:360px; margin:6px auto 0; border-radius:10px; background:#fff; }
 .qrcrop { position:fixed; inset:0; z-index:9999; background:#000; display:flex; flex-direction:column; align-items:center; padding:12px; gap:10px; }
 .qrcrop[hidden] { display:none; }
@@ -4188,7 +4189,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 151";
+  var PAGE_BUILD = "11 Dec 2026, build 152";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6337,7 +6338,7 @@ html.standalone #splash { display:flex; }
         '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordcdcheck" data-oid="' + esc(oid) + '"' + (ord.cdBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.cdBusy ? "Checking..." : "Check Click &amp; Drop") + "</button></div>" : "") +
       "<h5>Postage QR code</h5>" +
       (has ? (ord.qrMeta && ord.qrMeta.stamp ? '<div class="qr-card"><b>Order ' + esc(oid) + "</b>" + (ord.qrCd ? "<span>Click &amp; Drop " + esc(ord.qrCd) + "</span>" : "") + '<img alt="Royal Mail QR code for this order" src="' + ord.qr + '">' +
-          (ord.qrMeta.postBy || ord.qrMeta.service ? "<small>" + esc([ord.qrMeta.service, ord.qrMeta.cost ? "\u00a3" + ord.qrMeta.cost : "", ord.qrMeta.postBy ? "post by " + ord.qrMeta.postBy : ""].filter(Boolean).join(" - ")) + "</small>" : "") + "</div>"
+          (ord.qrMeta.service || ord.qrMeta.cost ? "<small>" + esc([ord.qrMeta.service, ord.qrMeta.cost ? "\u00a3" + ord.qrMeta.cost : ""].filter(Boolean).join(" - ")) + "</small>" : "") + (ord.qrMeta.postBy ? "<small><b>Post by " + esc(ord.qrMeta.postBy) + "</b></small>" : "") + "</div>"
         : '<img class="qr-img" alt="Royal Mail QR code for this order" src="' + ord.qr + '">') : '<p class="muted" style="margin:0">Screenshot the QR code from Royal Mail and keep it here, ready to scan at the counter. It clears itself ' + ord.qrDays + ' days after you save it.</p>') +
       '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordqradd" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("camera") + (ord.qrBusy ? "Saving..." : has ? "Replace" : "Add screenshot") + "</button>" +
       (sales.gm ? '<button class="btn withic" type="button" data-act="ordqrmail" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.qrBusy ? "Looking..." : "Reload QR") + "</button>" : "") +
