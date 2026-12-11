@@ -1,5 +1,5 @@
 {
-  "build": 138,
+  "build": 139,
   "date": "11 Dec 2026",
-  "notes": "Each order can hold a screenshot of its Royal Mail QR code."
+  "notes": "Bigger order number on the order card."
 }
