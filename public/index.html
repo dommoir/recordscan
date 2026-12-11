@@ -4188,7 +4188,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 148";
+  var PAGE_BUILD = "11 Dec 2026, build 147";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5334,7 +5334,7 @@ html.standalone #splash { display:flex; }
         '<p>The addresses are read from Discogs when you tap and are never saved in the app. If one looks wrong, for example no postcode, the app says which order to check before you buy a label.</p>') +
       box("camera", "Condition photos for buyers", '<p>On the Sales tab, open an order and tap the speech bubble. The camera button adds a photo of the record to your message as a link. On the Discogs website the buyer can tap the link. In the Discogs phone app it shows as plain text, so the message tells them to copy and paste it into their browser. It settles condition questions before they start.</p>' +
         '<p>The link is short and readable, made by the free is.gd service, so it does not show your site. Anyone with the link can see the photo, nobody else can find it, and it is deleted after 60 days. Discogs messages cannot carry attachments, so a link is the way.</p>') +
-      box("check", "Settings, setup check and updates", '<p><b>Check my setup</b> in Settings tests your Claude key and balance, your Discogs token, your passphrase and saving, and, if you have set them up, Click &amp; Drop and the Gmail QR script, and says which one needs fixing.</p>' +
+      box("check", "Settings, setup check and updates", '<p><b>Check my setup</b> in Settings tests your Claude key and balance, your Discogs token, your passphrase and saving, and says which one needs fixing.</p>' +
         '<p><b>Appearance</b> switches between automatic, light and dark.</p>' +
         '<p>When a newer version exists, a bar says so. Copies made with the Deploy button update themselves once a day. <b>Say hello to Dom</b> is optional: it shares a random ID, the app version, your time zone and a scan count, nothing about your records.</p>') +
       box("chat", "Alerts and messages", '<p>Turn on sale alerts at the top of Settings. On an iPhone the app must be on your Home Screen first. You get a push for a new sale and for a new buyer message, and the app icon shows a count.</p>' +
