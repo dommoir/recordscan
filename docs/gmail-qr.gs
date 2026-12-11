@@ -32,19 +32,22 @@ function parseOrders(html) {
 // RecordScan opens this address with your key to ask for a check right now
 function doGet(e) {
   var ok = e && e.parameter && e.parameter.key === KEY;
-  var added = ok ? checkMail() : -1;
+  var p = (e && e.parameter) || {};
+  // cd=1007 (or all=1) means "look again, even at emails already done" - used by Reload from email
+  var added = ok ? checkMail(p.cd ? { cd: String(p.cd) } : p.all ? { all: true } : null) : -1;
   return ContentService.createTextOutput(JSON.stringify(ok ? { ok: true, added: added } : { ok: false })).setMimeType(ContentService.MimeType.JSON);
 }
 
-function checkMail() {
-  var added = 0;
+function checkMail(opts) {
+  opts = opts || {};
+  var again = !!(opts.cd || opts.all), added = 0;
   var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
-  var threads = GmailApp.search('from:no-reply@royalmail.com subject:"Payment confirmation" -label:"' + LABEL + '" newer_than:7d');
+  var threads = GmailApp.search('from:no-reply@royalmail.com subject:"Payment confirmation" ' + (again ? "" : '-label:"' + LABEL + '" ') + 'newer_than:7d');
   Logger.log("Emails to look at: " + threads.length + " (site " + SITE + ")");
   threads.forEach(function (th) {
     var ok = true;
     th.getMessages().forEach(function (msg) {
-      var found = parseOrders(msg.getBody());
+      var found = parseOrders(msg.getBody()).filter(function (o) { return !opts.cd || o.cd === opts.cd; });
       Logger.log("Email " + msg.getDate() + ": " + found.length + " order(s) with a QR code");
       found.forEach(function (o) {
         try {

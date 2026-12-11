@@ -1,5 +1,5 @@
 {
-  "build": 146,
+  "build": 147,
   "date": "11 Dec 2026",
-  "notes": "Royal Mail QR cards are trimmed to the code, and the screenshot button is shorter."
+  "notes": "A Reload from email button brings a Royal Mail QR code back after you remove it."
 }

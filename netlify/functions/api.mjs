@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 146";
+const SERVER_BUILD = "11 Dec 2026, build 147";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2904,6 +2904,21 @@ async function gmailNudge() {
   return { ok: true, added: Number(res.data && res.data.added) || 0 };
 }
 
+// Ask the Gmail script to look again for one order's email, even if it was done before
+async function gmailReload(order) {
+  const base = env("GMAIL_SCRIPT_URL"), key = env("CRON_KEY");
+  if (!base || !key) throw new ApiError("The Gmail script is not set up yet.", 400);
+  const id = str(order);
+  const sent = await readCdSent();
+  const cd = str(sent[id] && sent[id].cd).replace(/\D/g, "");
+  const q = "key=" + encodeURIComponent(key) + (cd ? "&cd=" + cd : "&all=1");
+  const res = await httpJson(base + (base.includes("?") ? "&" : "?") + q, { timeoutMs: 25000 });
+  if (res.status !== 200) throw new ApiError("The Gmail script did not answer: " + why(res.status) + ".", 502);
+  const added = Number(res.data && res.data.added) || 0;
+  if (!added) throw new ApiError("No Royal Mail email for that order in the last 7 days.", 404);
+  return { ok: true, added };
+}
+
 // The Royal Mail "Payment confirmation" email, passed on by a small Gmail script. Open with the CRON_KEY, like the timer.
 const UK_PC = /\b([A-Z]{1,2}[0-9][A-Z0-9]?)\s*([0-9][A-Z]{2})\b/i;
 async function inboundQr(req, body) {
@@ -3166,6 +3181,7 @@ const handle = async (req) => {
       if (route === "/sales/cnd") return reply(await clickAndDrop(body.orders, body.format));
       if (route === "/sales/cdstatus") return reply(await cdStatus(body.orders));
         if (route === "/sales/nudge") return reply(await gmailNudge());
+      if (route === "/sales/qr/reload") return reply(await gmailReload(body.order));
     if (route === "/sales/qr") return reply(await qrGet(body.order));
       if (route === "/sales/qr/save") return reply(await qrSave(body.order, body.image));
       if (route === "/sales/qr/delete") return reply(await qrDelete(body.order));
