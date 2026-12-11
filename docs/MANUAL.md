@@ -507,6 +507,17 @@ Royal Mail does not let apps fetch the QR code for a pay-as-you-go account, so R
 
 The picture is kept privately in your app with no public link, and it clears itself 14 days after you save it, since a postage QR is no use once the parcel is posted.
 
+## Royal Mail QR codes by email (optional)
+
+Instead of adding the QR screenshot yourself, a small Gmail script can do it. Royal Mail emails you a "Click & Drop - Payment confirmation" when you buy postage. The script finds that email, picks out the order number and the QR code, and sends them to the matching order, with the service, the cost and the post-by date. Nothing is forwarded to anyone else: the script runs in your own Google account.
+
+1. In Netlify, make sure `CRON_KEY` is set (the same one the ten-minute timer uses). The script uses it as its password.
+2. Go to script.google.com and make a new project. Paste in the contents of `docs/gmail-qr.gs` from the repo.
+3. Change `SITE` to your RecordScan address and `KEY` to your `CRON_KEY`.
+4. Run **setup** once and approve the Gmail permission. It then checks for new emails every 5 minutes.
+
+It matches the email to the order by the Click & Drop number, so it works best with **C&D direct**. If you post by file, it falls back to matching the postcode in the email. The QR clears itself after 14 days, like one you add yourself, and a processed email gets a label, "RecordScan QR done", so it is never sent twice.
+
 ## Condition photos in order messages
 
 On the Sales screen, the message box has a **Condition photo** button. It shrinks the photo, saves it on your own site under a long random address, and adds that link to your message. Discogs messages cannot carry attachments, so a link is the way. On the Discogs website the link is tappable. In the Discogs phone app it shows as plain text, so the first photo in a message adds a short line asking app users to copy and paste it into their browser. Link markup such as `[url=...]` is not used: the website turns it into a neat link, but the app shows the raw brackets.

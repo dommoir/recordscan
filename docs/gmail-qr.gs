@@ -1,0 +1,52 @@
+// RecordScan: add Royal Mail QR codes to orders automatically.
+// Paste this into a new Google Apps Script project (script.google.com), fill in the two settings below,
+// run setup() once and approve the permissions. It checks Gmail every 5 minutes for the Royal Mail
+// "Click & Drop - Payment confirmation" email and sends the QR code to the matching order.
+var SITE = "https://YOUR-SITE.netlify.app";   // your RecordScan address, no slash at the end
+var KEY = "YOUR CRON_KEY";                     // the same CRON_KEY value you set in Netlify
+var LABEL = "RecordScan QR done";
+
+function setup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("checkMail").timeBased().everyMinutes(5).create();
+  checkMail();
+}
+
+function pick(re, text) { var m = re.exec(text); return m ? m[1].trim() : ""; }
+
+// One email can hold several orders, each with its own number and QR code
+function parseOrders(html) {
+  return html.split(/Order number\s*/i).slice(1).map(function (block) {
+    return {
+      cd: pick(/^(\d+)/, block),
+      qr: pick(/(https:\/\/business\.parcel\.royalmail\.com\/docs\/olp\/qr\/[0-9a-f-]+\/[0-9a-f-]+\/?)/i, block),
+      recipient: pick(/Recipient:<\/strong>\s*([^<]+)/i, block),
+      service: pick(/Postage service:<\/strong>\s*([^<]+)/i, block),
+      cost: pick(/Total Postage cost:<\/strong>\s*(?:&#xA3;|&pound;|£)\s*([\d.]+)/i, block),
+      postBy: pick(/Item must be posted by:<\/strong>\s*([\d\/]+)/i, block)
+    };
+  }).filter(function (o) { return o.cd && o.qr; });
+}
+
+function checkMail() {
+  var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
+  var threads = GmailApp.search('from:no-reply@royalmail.com subject:"Payment confirmation" -label:"' + LABEL + '" newer_than:7d');
+  threads.forEach(function (th) {
+    var ok = true;
+    th.getMessages().forEach(function (msg) {
+      parseOrders(msg.getBody()).forEach(function (o) {
+        try {
+          var img = UrlFetchApp.fetch(o.qr, { muteHttpExceptions: true });
+          if (img.getResponseCode() !== 200) { ok = false; return; }
+          o.image = Utilities.base64Encode(img.getContent());
+          var res = UrlFetchApp.fetch(SITE + "/api/inbound/qr", {
+            method: "post", contentType: "application/json", headers: { "x-cron-key": KEY },
+            payload: JSON.stringify(o), muteHttpExceptions: true
+          });
+          if (res.getResponseCode() !== 200) ok = false;
+        } catch (e) { ok = false; }
+      });
+    });
+    if (ok) th.addLabel(label);   // anything that failed is tried again on the next run
+  });
+}

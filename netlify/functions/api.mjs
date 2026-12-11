@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 143";
+const SERVER_BUILD = "11 Dec 2026, build 144";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2868,19 +2868,64 @@ async function qrGet(order) {
   const key = keys.length ? keys[keys.length - 1] : "qr:" + id;
   const d = await store().get(key, { type: "json" }).catch(() => null);
   const sent = await readCdSent();
-  return { ok: true, image: d && d.b64 ? "data:image/jpeg;base64," + d.b64 : "", cd: sent[id] ? str(sent[id].cd) : "", days: QR_DAYS };
+  const meta = d && d.from === "email" ? { stamp: true, postBy: str(d.postBy), service: str(d.service), cost: str(d.cost) } : null;
+  return { ok: true, image: d && d.b64 ? "data:" + (d.mime || "image/jpeg") + ";base64," + d.b64 : "", cd: sent[id] ? str(sent[id].cd) : "", days: QR_DAYS, meta };
+}
+// Magic bytes for the picture types we keep: JPEG (made in the app) and PNG (from the Royal Mail email)
+function qrKind(bytes) {
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  return "";
+}
+async function qrStore(id, b64, extra) {
+  if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new ApiError("That is not a photo.", 400);
+  const bytes = Buffer.from(b64, "base64");
+  const mime = qrKind(bytes);
+  if (bytes.length < 1000 || bytes.length > QR_BYTES || !mime) throw new ApiError("That picture is too large or not a picture. Try another.", 400);
+  for (const k of await qrKeys(id)) await store().delete(k).catch(() => {});
+  await store().delete("qr:" + id).catch(() => {});
+  await store().setJSON("qr:" + id + ":" + (Date.now() + QR_DAYS * 86400000).toString(36), { b64, mime, at: new Date().toISOString(), ...(extra || {}) });
+  await qrSweep(true);
 }
 async function qrSave(order, image) {
   const id = await qrOrderId(order);
-  const b64 = str(image).replace(/^data:image\/jpeg;base64,/, "");
-  if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new ApiError("That is not a photo.", 400);
-  const bytes = Buffer.from(b64, "base64");
-  if (bytes.length < 1000 || bytes.length > QR_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new ApiError("That picture is too large or not a picture. Try another.", 400);
-  for (const k of await qrKeys(id)) await store().delete(k).catch(() => {});
-  await store().delete("qr:" + id).catch(() => {});
-  await store().setJSON("qr:" + id + ":" + (Date.now() + QR_DAYS * 86400000).toString(36), { b64, at: new Date().toISOString() });
-  await qrSweep(true);
+  await qrStore(id, str(image).replace(/^data:image\/jpeg;base64,/, ""));
   return { ok: true, days: QR_DAYS };
+}
+// The Royal Mail "Payment confirmation" email, passed on by a small Gmail script. Open with the CRON_KEY, like the timer.
+const UK_PC = /\b([A-Z]{1,2}[0-9][A-Z0-9]?)\s*([0-9][A-Z]{2})\b/i;
+async function inboundQr(req, body) {
+  const want = env("CRON_KEY");
+  if (!want) return reply({ error: "Not found" }, 404);
+  const got = req.headers.get("x-cron-key") || "";
+  if (!timingSafeEqual(sha256(Buffer.from(got)), sha256(Buffer.from(want)))) {
+    await new Promise((r) => setTimeout(r, 500));
+    return reply({ error: "Not allowed" }, 401);
+  }
+  const cd = str(body.cd).replace(/\D/g, "").slice(0, 12);
+  if (!cd) throw new ApiError("No Click & Drop order number.", 400);
+  const sales = await readSales();
+  const sent = await readCdSent();
+  let id = Object.keys(sent).find((k) => str(sent[k].cd) === cd && sales.orders[k]) || "";
+  if (!id) {
+    // An order posted by file has no Click & Drop number saved, so match on the postcode in the email's recipient line
+    const m = UK_PC.exec(str(body.recipient).toUpperCase());
+    const pc = m ? m[1] + m[2] : "";
+    const open = Object.values(sales.orders).filter((o) => o && o.id && ["progress", "sold"].includes(stageOf(o.st))).slice(0, 10);
+    const hits = [];
+    for (const o of pc ? open : []) {
+      try {
+        const d = orderDetailFrom(await fetchOrderLive(o.id));
+        const x = UK_PC.exec(str(d.address).toUpperCase());
+        if (x && x[1] + x[2] === pc) hits.push(o.id);
+      } catch (e) { /* skip one that Discogs will not give us */ }
+    }
+    if (hits.length === 1) id = hits[0];
+    else throw new ApiError(hits.length ? "More than one order matches that postcode." : "No order matches that Click & Drop number.", 404);
+  }
+  await qrStore(id, str(body.image), { from: "email", postBy: str(body.postBy).slice(0, 20), service: str(body.service).slice(0, 80), cost: str(body.cost).slice(0, 12) });
+  if (!sent[id]) { const latest = await readCdSent(); latest[id] = { cd, at: new Date().toISOString() }; await saveCdSent(latest); }
+  return reply({ ok: true, order: id });
 }
 async function qrDelete(order) {
   const id = await qrOrderId(order);
@@ -2969,6 +3014,7 @@ const handle = async (req) => {
     }
     if (route === "/logout" && post) return reply({ ok: true }, 200, { "set-cookie": CLEAR_COOKIE });
     if (route === "/cron/sales" && (post || req.method === "GET")) return await cronSales(req, url);
+    if (route === "/inbound/qr" && post) return await inboundQr(req, await req.json().catch(() => ({})));
     if (route === "/hello" && post) return reply(await helloCollect(await req.json().catch(() => ({}))));
     if (route.startsWith("/p/") && req.method === "GET") return await photoServe(route.slice(3));
 

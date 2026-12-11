@@ -1009,6 +1009,11 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .ord-addr { margin:0; white-space:pre-line; font-size:15px; line-height:1.45; }
 .ord-row { display:flex; justify-content:space-between; gap:12px; padding:3px 0; }
 .ord-row small { color:var(--muted); }
+.qr-card { max-width:360px; margin:6px auto 0; padding:12px; border-radius:10px; background:#fff; color:#000; text-align:center; }
+.qr-card b { display:block; font-size:24px; line-height:1.2; }
+.qr-card span { display:block; font-size:16px; font-weight:600; }
+.qr-card img { display:block; width:100%; margin:8px 0 4px; }
+.qr-card small { display:block; font-size:13px; color:#333; }
 .qr-img { display:block; width:100%; max-width:360px; margin:6px auto 0; border-radius:10px; background:#fff; }
 .qrcrop { position:fixed; inset:0; z-index:9999; background:#000; display:flex; flex-direction:column; align-items:center; padding:12px; gap:10px; }
 .qrcrop[hidden] { display:none; }
@@ -4183,7 +4188,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 143";
+  var PAGE_BUILD = "11 Dec 2026, build 144";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6273,7 +6278,7 @@ html.standalone #splash { display:flex; }
   }
 
   // ---------- the full order (address, notes, costs) and moving it on, read live from Discogs and never saved in the app
-  var ord = { open: "", data: null, busy: false, err: "", armed: "", timer: 0, qr: "", qrBusy: false, qrErr: "", cdMsg: "", cdBusy: false, qrCd: "", qrDays: 14 };
+  var ord = { open: "", data: null, busy: false, err: "", armed: "", timer: 0, qr: "", qrBusy: false, qrErr: "", cdMsg: "", cdBusy: false, qrCd: "", qrDays: 14, qrMeta: null };
   function ordPaint() { trk.fresh = true; msg.fresh = true; paintSales(); trk.fresh = false; msg.fresh = false; }
   function ordMoneyOf(v, c) { return saleMoney(v, c); }
   function ordText(d) {
@@ -6330,7 +6335,9 @@ html.standalone #splash { display:flex; }
     return (sales.cd ? "<h5>Click &amp; Drop</h5>" + (ord.cdMsg ? '<p style="margin:0 0 6px">' + ord.cdMsg + "</p>" : '<p class="muted" style="margin:0 0 6px">See if the postage is bought and the tracking number is in.</p>') +
         '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordcdcheck" data-oid="' + esc(oid) + '"' + (ord.cdBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.cdBusy ? "Checking..." : "Check Click &amp; Drop") + "</button></div>" : "") +
       "<h5>Postage QR code</h5>" +
-      (has ? '<img class="qr-img" alt="Royal Mail QR code for this order" src="' + ord.qr + '">' : '<p class="muted" style="margin:0">Screenshot the QR code from Royal Mail and keep it here, ready to scan at the counter. It clears itself ' + ord.qrDays + ' days after you save it.</p>') +
+      (has ? (ord.qrMeta && ord.qrMeta.stamp ? '<div class="qr-card"><b>Order ' + esc(oid) + "</b>" + (ord.qrCd ? "<span>Click &amp; Drop " + esc(ord.qrCd) + "</span>" : "") + '<img alt="Royal Mail QR code for this order" src="' + ord.qr + '">' +
+          (ord.qrMeta.postBy || ord.qrMeta.service ? "<small>" + esc([ord.qrMeta.service, ord.qrMeta.cost ? "\u00a3" + ord.qrMeta.cost : "", ord.qrMeta.postBy ? "post by " + ord.qrMeta.postBy : ""].filter(Boolean).join(" - ")) + "</small>" : "") + "</div>"
+        : '<img class="qr-img" alt="Royal Mail QR code for this order" src="' + ord.qr + '">') : '<p class="muted" style="margin:0">Screenshot the QR code from Royal Mail and keep it here, ready to scan at the counter. It clears itself ' + ord.qrDays + ' days after you save it.</p>') +
       '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordqradd" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("camera") + (ord.qrBusy ? "Saving..." : has ? "Replace screenshot" : "Add screenshot") + "</button>" +
       (has ? '<button class="btn withic" type="button" data-act="ordqrdel" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("x") + "Remove</button>" : "") + "</div>" +
       (ord.qrErr ? '<p class="ord-err">' + esc(ord.qrErr) + "</p>" : "");
@@ -6355,7 +6362,7 @@ html.standalone #splash { display:flex; }
     try {
       var out = await api("/api/sales/qr", { order: oid });
       if (ord.open !== oid) return;
-      ord.qr = out.image || ""; ord.qrCd = out.cd || ""; ord.qrDays = out.days || 14;
+      ord.qr = out.image || ""; ord.qrCd = out.cd || ""; ord.qrDays = out.days || 14; ord.qrMeta = out.meta || null;
     } catch (e) { if (ord.open !== oid) return; ord.qr = ""; }
     ordPaint();
   }
@@ -6441,7 +6448,7 @@ html.standalone #splash { display:flex; }
     try {
       var url = c.toDataURL("image/jpeg", 0.9);
       await api("/api/sales/qr/save", { order: oid, image: url });
-      if (ord.open === oid) ord.qr = url;
+      if (ord.open === oid) { ord.qr = url; ord.qrMeta = null; }
     } catch (e) { ord.qrErr = e.message || "Could not save that picture."; }
     ord.qrBusy = false;
     ordPaint();
@@ -6449,7 +6456,7 @@ html.standalone #splash { display:flex; }
   async function qrRemove(oid) {
     if (ord.qrBusy) return;
     ord.qrBusy = true; ord.qrErr = ""; ordPaint();
-    try { await api("/api/sales/qr/delete", { order: oid }); if (ord.open === oid) ord.qr = ""; }
+    try { await api("/api/sales/qr/delete", { order: oid }); if (ord.open === oid) { ord.qr = ""; ord.qrMeta = null; } }
     catch (e) { ord.qrErr = e.message || "Could not remove it."; }
     ord.qrBusy = false;
     ordPaint();
@@ -6459,7 +6466,7 @@ html.standalone #splash { display:flex; }
     return done ? '<p class="muted" style="margin:10px 0 0">Nothing more to do here.</p>' : '<p class="muted" style="margin:10px 0 0">Discogs offers no further step for this order from here.</p>';
   }
   async function ordOpen(oid) {
-    ord.open = oid; ord.data = null; ord.err = ""; ord.armed = ""; ord.busy = true; ord.qr = ""; ord.qrErr = ""; ord.qrBusy = false; ord.cdMsg = ""; ord.cdBusy = false;
+    ord.open = oid; ord.data = null; ord.err = ""; ord.armed = ""; ord.busy = true; ord.qr = ""; ord.qrErr = ""; ord.qrBusy = false; ord.cdMsg = ""; ord.cdBusy = false; ord.qrMeta = null;
     ordPaint();
     qrLoad(oid);
     try {
