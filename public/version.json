@@ -1,5 +1,5 @@
 {
-  "build": 150,
+  "build": 151,
   "date": "11 Dec 2026",
-  "notes": "The order number on an order is big and on one line, without the word Order."
+  "notes": "The reload button on an order is now called Reload QR."
 }

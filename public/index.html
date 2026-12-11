@@ -4188,7 +4188,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 150";
+  var PAGE_BUILD = "11 Dec 2026, build 151";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6340,7 +6340,7 @@ html.standalone #splash { display:flex; }
           (ord.qrMeta.postBy || ord.qrMeta.service ? "<small>" + esc([ord.qrMeta.service, ord.qrMeta.cost ? "\u00a3" + ord.qrMeta.cost : "", ord.qrMeta.postBy ? "post by " + ord.qrMeta.postBy : ""].filter(Boolean).join(" - ")) + "</small>" : "") + "</div>"
         : '<img class="qr-img" alt="Royal Mail QR code for this order" src="' + ord.qr + '">') : '<p class="muted" style="margin:0">Screenshot the QR code from Royal Mail and keep it here, ready to scan at the counter. It clears itself ' + ord.qrDays + ' days after you save it.</p>') +
       '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordqradd" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("camera") + (ord.qrBusy ? "Saving..." : has ? "Replace" : "Add screenshot") + "</button>" +
-      (sales.gm ? '<button class="btn withic" type="button" data-act="ordqrmail" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.qrBusy ? "Looking..." : "Reload from email") + "</button>" : "") +
+      (sales.gm ? '<button class="btn withic" type="button" data-act="ordqrmail" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.qrBusy ? "Looking..." : "Reload QR") + "</button>" : "") +
       (has ? '<button class="btn withic" type="button" data-act="ordqrdel" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("x") + "Remove</button>" : "") + "</div>" +
       (ord.qrErr ? '<p class="ord-err">' + esc(ord.qrErr) + "</p>" : "");
   }

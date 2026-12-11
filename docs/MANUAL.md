@@ -511,7 +511,7 @@ The picture is kept privately in your app with no public link, and it clears its
 
 Instead of adding the QR screenshot yourself, a small Gmail script can do it. Royal Mail emails you a "Click & Drop - Payment confirmation" when you buy postage. The script finds that email, picks out the order number and the QR code, and sends them to the matching order, with the service, the cost and the post-by date. Nothing is forwarded to anyone else: the script runs in your own Google account.
 
-Removed a QR by mistake, or it looks wrong? Open the order and tap **Reload from email**. The script looks through the last 7 days of Royal Mail emails for that order and puts the QR back. (Redeploy the script as a new version after updating it, or the button will not find anything.)
+Removed a QR by mistake, or it looks wrong? Open the order and tap **Reload QR**. The script looks through the last 7 days of Royal Mail emails for that order and puts the QR back. (Redeploy the script as a new version after updating it, or the button will not find anything.)
 
 1. In Netlify, make sure `CRON_KEY` is set (the same one the ten-minute timer uses). The script uses it as its password.
 2. Go to script.google.com and make a new project. Paste in the contents of `docs/gmail-qr.gs` from the repo.
