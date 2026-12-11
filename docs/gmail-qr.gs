@@ -2,13 +2,14 @@
 // Paste this into a new Google Apps Script project (script.google.com), fill in the two settings below,
 // run setup() once and approve the permissions. It checks Gmail every 5 minutes for the Royal Mail
 // "Click & Drop - Payment confirmation" email and sends the QR code to the matching order.
+// Deploy it as a web app too (see the manual) so RecordScan can ask it to check when the app opens.
 var SITE = "https://YOUR-SITE.netlify.app";   // your RecordScan address, no slash at the end
 var KEY = "YOUR CRON_KEY";                     // the same CRON_KEY value you set in Netlify
 var LABEL = "RecordScan QR done";
 
 function setup() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger("checkMail").timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger("checkMail").timeBased().everyHours(1).create();   // a safety net: the app also asks it to check when it opens
   checkMail();
 }
 
@@ -28,7 +29,15 @@ function parseOrders(html) {
   }).filter(function (o) { return o.cd && o.qr; });
 }
 
+// RecordScan opens this address with your key to ask for a check right now
+function doGet(e) {
+  var ok = e && e.parameter && e.parameter.key === KEY;
+  var added = ok ? checkMail() : -1;
+  return ContentService.createTextOutput(JSON.stringify(ok ? { ok: true, added: added } : { ok: false })).setMimeType(ContentService.MimeType.JSON);
+}
+
 function checkMail() {
+  var added = 0;
   var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
   var threads = GmailApp.search('from:no-reply@royalmail.com subject:"Payment confirmation" -label:"' + LABEL + '" newer_than:7d');
   threads.forEach(function (th) {
@@ -43,10 +52,11 @@ function checkMail() {
             method: "post", contentType: "application/json", headers: { "x-cron-key": KEY },
             payload: JSON.stringify(o), muteHttpExceptions: true
           });
-          if (res.getResponseCode() !== 200) ok = false;
+          if (res.getResponseCode() !== 200) ok = false; else added++;
         } catch (e) { ok = false; }
       });
     });
     if (ok) th.addLabel(label);   // anything that failed is tried again on the next run
   });
+  return added;
 }

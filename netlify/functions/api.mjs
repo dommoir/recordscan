@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 144";
+const SERVER_BUILD = "11 Dec 2026, build 145";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1874,7 +1874,7 @@ export function owedFrom(orders, rows) {
 function salesView(doc, rows) {
   const all = Object.entries(doc.orders).map(([id, o]) => ({ id, ...o }));
   const orders = all.sort((a, b) => String(b.n).localeCompare(String(a.n))).slice(0, 30);
-  return { orders, unseen: unseenCount(doc), at: doc.at, base: doc.base, cron: !!env("CRON_KEY"), cd: !!env("CLICKDROP_API_KEY"), cronAt: doc.cronAt, ...(rows ? owedFrom(all, rows) : { owed: {}, soldInfo: {} }) };
+  return { orders, unseen: unseenCount(doc), at: doc.at, base: doc.base, cron: !!env("CRON_KEY"), cd: !!env("CLICKDROP_API_KEY"), gm: !!env("GMAIL_SCRIPT_URL"), cronAt: doc.cronAt, ...(rows ? owedFrom(all, rows) : { owed: {}, soldInfo: {} }) };
 }
 
 function normaliseOrder(o) {
@@ -2892,6 +2892,18 @@ async function qrSave(order, image) {
   await qrStore(id, str(image).replace(/^data:image\/jpeg;base64,/, ""));
   return { ok: true, days: QR_DAYS };
 }
+// Ask the Gmail script (see docs/gmail-qr.gs) to look for new Royal Mail emails now. The app does this when it opens.
+let nudgedAt = 0;
+async function gmailNudge() {
+  const base = env("GMAIL_SCRIPT_URL"), key = env("CRON_KEY");
+  if (!base || !key) return { ok: true, skipped: "not set up" };
+  if (Date.now() - nudgedAt < 120000) return { ok: true, skipped: "recent" };
+  nudgedAt = Date.now();
+  const res = await httpJson(base + (base.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key), { timeoutMs: 20000 });
+  if (res.status !== 200) throw new ApiError("The Gmail script did not answer: " + why(res.status) + ".", 502);
+  return { ok: true, added: Number(res.data && res.data.added) || 0 };
+}
+
 // The Royal Mail "Payment confirmation" email, passed on by a small Gmail script. Open with the CRON_KEY, like the timer.
 const UK_PC = /\b([A-Z]{1,2}[0-9][A-Z0-9]?)\s*([0-9][A-Z]{2})\b/i;
 async function inboundQr(req, body) {
@@ -3153,7 +3165,8 @@ const handle = async (req) => {
       if (route === "/sales/print") return reply(await printData(body.orders, { push: body.push === true, again: body.again === true }));
       if (route === "/sales/cnd") return reply(await clickAndDrop(body.orders, body.format));
       if (route === "/sales/cdstatus") return reply(await cdStatus(body.orders));
-      if (route === "/sales/qr") return reply(await qrGet(body.order));
+        if (route === "/sales/nudge") return reply(await gmailNudge());
+    if (route === "/sales/qr") return reply(await qrGet(body.order));
       if (route === "/sales/qr/save") return reply(await qrSave(body.order, body.image));
       if (route === "/sales/qr/delete") return reply(await qrDelete(body.order));
       if (route === "/sales/seen") return reply(await markSalesSeen());

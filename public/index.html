@@ -4188,7 +4188,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 144";
+  var PAGE_BUILD = "11 Dec 2026, build 145";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6194,6 +6194,7 @@ html.standalone #splash { display:flex; }
     sales.base = out.base === undefined ? sales.base : !!out.base;
     sales.cron = out.cron === undefined ? sales.cron : !!out.cron;
     sales.cd = out.cd === undefined ? sales.cd : !!out.cd;
+    sales.gm = out.gm === undefined ? sales.gm : !!out.gm;
     sales.cronAt = out.cronAt || sales.cronAt;
     sales.owed = out.owed || {};
     sales.soldInfo = out.soldInfo || {};
@@ -7094,6 +7095,16 @@ html.standalone #splash { display:flex; }
     return Object.keys(inf).sort().map(function (k) { return k + ":" + (inf[k].stage || ""); }).join(",") + "|" + sales.orders.map(function (o) { return o.id + ":" + stageOf(o.st); }).join(",");
   }
 
+  // When the app opens, ask the Gmail script to look for a new Royal Mail QR email (at most every 5 minutes, and only if it is set up)
+  var gmAt = 0;
+  async function gmNudge() {
+    if (!sales.gm || Date.now() - gmAt < 300000) return;
+    gmAt = Date.now();
+    try {
+      var out = await api("/api/sales/nudge", {});
+      if (out.added && ord.open) qrLoad(ord.open);
+    } catch (e) { /* the timer on the Gmail side still catches it */ }
+  }
   async function loadSales(check, force) {
     if (sales.busy) return;
     if (check && !force && Date.now() - sales.tried < 60000) check = false;
@@ -7103,6 +7114,7 @@ html.standalone #splash { display:flex; }
       if (check) sales.tried = Date.now();
       var out = check ? await api("/api/sales/check", {}) : await api("/api/sales");
       takeSales(out);
+      gmNudge();
       if (check && force) note = sales.unseen ? "" : "Checked just now. Nothing new.";
     } catch (e) {
       note = e.message || "Could not check for sales.";

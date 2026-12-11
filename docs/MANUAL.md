@@ -514,7 +514,8 @@ Instead of adding the QR screenshot yourself, a small Gmail script can do it. Ro
 1. In Netlify, make sure `CRON_KEY` is set (the same one the ten-minute timer uses). The script uses it as its password.
 2. Go to script.google.com and make a new project. Paste in the contents of `docs/gmail-qr.gs` from the repo.
 3. Change `SITE` to your RecordScan address and `KEY` to your `CRON_KEY`.
-4. Run **setup** once and approve the Gmail permission. It then checks for new emails every 5 minutes.
+4. Run **setup** once and approve the Gmail permission. It then checks for new emails every hour as a safety net.
+5. So the app can ask for a check the moment you open it, choose **Deploy**, then **New deployment**, pick **Web app**, set **Execute as** to *Me* and **Who has access** to *Anyone*, and deploy. Copy the web app address it gives you and add it in Netlify as `GMAIL_SCRIPT_URL`, then deploy again. The address is useless without your key, which the app sends for you.
 
 It matches the email to the order by the Click & Drop number, so it works best with **C&D direct**. If you post by file, it falls back to matching the postcode in the email. The QR clears itself after 14 days, like one you add yourself, and a processed email gets a label, "RecordScan QR done", so it is never sent twice.
 
