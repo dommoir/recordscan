@@ -507,6 +507,16 @@ Royal Mail does not let apps fetch the QR code for a pay-as-you-go account, so R
 
 The picture is kept privately in your app with no public link, and it clears itself 14 days after you save it, since a postage QR is no use once the parcel is posted.
 
+## Wants (your Discogs wantlist)
+
+RecordScan works with the wantlist you already keep on Discogs. It does not keep a second one.
+
+- When you open a release (after a scan or a search), a line under the details says **On your wants** if that exact pressing is on your list, with a **Remove from wants** button. Handy after you buy a record: scan it, tap Remove.
+- If a different pressing of the same album is on your list, it says **You want another pressing of this** and names it. **Add this pressing too** adds the one you are looking at.
+- Otherwise there is a single **Add to wants** button. One tap, no notes. Add notes or a rating on Discogs if you want them.
+- The list is read from Discogs and kept for six hours so scans stay quick. Adding or removing from RecordScan updates it straight away. If you change your wantlist on Discogs, RecordScan catches up within six hours.
+- It uses your normal Discogs token. If the line does not appear, check **Check my setup**.
+
 ## Royal Mail QR codes by email (optional)
 
 **This is Gmail only.** The script runs in a Google account and reads Gmail, so it cannot work with Outlook, iCloud, Yahoo or other mail. If you use anything else, add the QR screenshot yourself (the section above), which works for everyone.

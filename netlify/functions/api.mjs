@@ -370,6 +370,7 @@ async function discogsDetail(rid) {
 
   const out = {
     id: rid,
+    master_id: rel.master_id ? String(rel.master_id) : "",
     url: rel.uri || "",
     artist: (rel.artists || []).map((a) => cleanName(a.name)).join(", "),
     title: rel.title || "",
@@ -1067,7 +1068,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 152";
+const SERVER_BUILD = "11 Dec 2026, build 153";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2907,6 +2908,64 @@ async function gmailNudge() {
   return { ok: true, added: Number(res.data && res.data.added) || 0 };
 }
 
+// Wants: your own Discogs wantlist. Kept as a cache (release id -> master id and a short title), refreshed when older than six hours.
+const WANTS_TTL = 6 * 3600 * 1000;
+async function readWants(force) {
+  let doc = await store().get("wants", { type: "json" }).catch(() => null);
+  if (!force && doc && doc.items && Date.now() - (doc.at || 0) < WANTS_TTL) return doc;
+  const user = await discogsUsername();
+  const base = "https://api.discogs.com/users/" + encodeURIComponent(user) + "/wants?per_page=100&page=";
+  const items = {};
+  const take = (data) => {
+    for (const w of Array.isArray(data.wants) ? data.wants : []) {
+      const b = w.basic_information || {};
+      const id = str(w.id || b.id);
+      if (!id) continue;
+      const m = str(b.master_id);
+      const artist = cleanName(Array.isArray(b.artists) && b.artists[0] ? b.artists[0].name : "");
+      items[id] = { m: m && m !== "0" ? m : "", t: ([artist, str(b.title)].filter(Boolean).join(" - ") + (b.year ? " (" + b.year + ")" : "")).slice(0, 140) };
+    }
+  };
+  const first = await httpJson(base + "1", { headers: discogsHeaders(), timeoutMs: 12000 });
+  if (first.status !== 200) throw new ApiError("Could not read your Discogs wants: " + why(first.status) + ".");
+  take(first.data);
+  const pages = Math.min(30, Number(first.data.pagination && first.data.pagination.pages) || 1);
+  for (let p = 2; p <= pages; p += 5) {
+    const batch = [];
+    for (let q = p; q < p + 5 && q <= pages; q++) batch.push(httpJson(base + q, { headers: discogsHeaders(), timeoutMs: 12000 }));
+    for (const r of await Promise.all(batch)) { if (r.status !== 200) throw new ApiError("Could not read your Discogs wants: " + why(r.status) + "."); take(r.data); }
+  }
+  doc = { at: Date.now(), items };
+  await store().setJSON("wants", doc);
+  return doc;
+}
+// Is this release on the wantlist, and is another pressing of the same master? Quiet on failure so a release page always opens.
+async function wantInfo(id, master) {
+  try {
+    const doc = await readWants(false);
+    const rid = str(id), m = str(master);
+    const other = m ? Object.keys(doc.items).filter((k) => k !== rid && doc.items[k].m === m).slice(0, 3).map((k) => ({ id: k, t: doc.items[k].t })) : [];
+    return { on: !!doc.items[rid], other };
+  } catch (e) { return null; }
+}
+async function wantsSet(body) {
+  const rid = str(body.id).replace(/\D/g, "").slice(0, 12);
+  if (!rid) throw new ApiError("No release to change.", 400);
+  const add = body.add === true;
+  const user = await discogsUsername();
+  const res = await httpJson("https://api.discogs.com/users/" + encodeURIComponent(user) + "/wants/" + rid, { method: add ? "PUT" : "DELETE", headers: discogsHeaders(add), body: add ? {} : undefined, timeoutMs: 12000 });
+  if (res.status === 401 || res.status === 403) throw new ApiError("Discogs did not allow that. Check your DISCOGS_TOKEN.", 502);
+  if (add ? res.status !== 200 && res.status !== 201 : res.status !== 204 && res.status !== 404) throw new ApiError("Discogs would not change your wants: " + why(res.status) + ".", 502);
+  // Keep the cache in step without reading the whole list again
+  const doc = await store().get("wants", { type: "json" }).catch(() => null);
+  if (doc && doc.items) {
+    if (add) doc.items[rid] = { m: str(body.master).replace(/\D/g, ""), t: str(body.title).slice(0, 140) };
+    else delete doc.items[rid];
+    await store().setJSON("wants", doc);
+  }
+  return { ok: true, wl: await wantInfo(rid, body.master) };
+}
+
 // Ask the Gmail script to look again for one order's email, even if it was done before
 async function gmailReload(order) {
   const base = env("GMAIL_SCRIPT_URL"), key = env("CRON_KEY");
@@ -3147,12 +3206,14 @@ const handle = async (req) => {
           collectionCopies(body.id).catch(() => null),
           readLog(),
         ]);
+        d.wl = await wantInfo(body.id, d.master_id);
         const mine = rows.filter((r) => r.discogs_id === String(body.id) && isActive(r));
         d.in_collection = inCollection;
         d.logged = mine.length;
         d.logged_locations = [...new Set(mine.map((r) => r.location).filter(Boolean))];
         return reply(d);
       }
+      if (route === "/wants/set") return reply(await wantsSet(body));
       if (route === "/save") return reply(await saveRow(body));
       if (route === "/undo") return reply(await undoLast());
       if (route === "/collection/remove") return reply(await removeCopy(body.id, body.instance_id));

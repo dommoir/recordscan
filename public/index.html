@@ -1015,6 +1015,7 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .qr-card img { display:block; width:100%; margin:8px 0 4px; }
 .qr-card small { display:block; font-size:13px; color:#333; }
 .qr-card small b { display:inline; font-size:15px; color:#000; }
+.want-plain { margin:10px 0; }
 .qr-img { display:block; width:100%; max-width:360px; margin:6px auto 0; border-radius:10px; background:#fff; }
 .qrcrop { position:fixed; inset:0; z-index:9999; background:#000; display:flex; flex-direction:column; align-items:center; padding:12px; gap:10px; }
 .qrcrop[hidden] { display:none; }
@@ -1243,6 +1244,7 @@ html.standalone #splash { display:flex; }
     <div class="detail">
       <div class="detail-head" id="detailHead"></div>
       <div class="dup" id="dupBox" hidden></div>
+      <div id="wantBox" hidden></div>
       <div class="stats" id="stats"></div>
       <div class="grid2">
         <div>
@@ -2198,6 +2200,29 @@ html.standalone #splash { display:flex; }
     box.hidden = false;
   }
 
+  // Wants: your own Discogs wantlist, shown under the release you are looking at
+  function renderWant(d) {
+    var box = $("wantBox"), w = d.wl;
+    if (!w) { box.hidden = true; box.innerHTML = ""; return; }
+    var btn = function (act, label) { return '<button class="btn" type="button" data-w="' + act + '"' + (d.wlBusy ? " disabled" : "") + ">" + (d.wlBusy ? "Working..." : label) + "</button>"; };
+    if (w.on) { box.className = "dup info"; box.innerHTML = "<p><strong>On your wants</strong> on Discogs.</p>" + btn("remove", "Remove from wants"); }
+    else if (w.other && w.other.length) {
+      box.className = "dup info";
+      box.innerHTML = "<p><strong>You want another pressing of this:</strong><br>" + w.other.map(function (o) { return esc(o.t); }).join("<br>") + "</p>" + btn("add", "Add this pressing too");
+    } else { box.className = "want-plain"; box.innerHTML = btn("add", "Add to wants"); }
+    box.hidden = false;
+    box.onclick = function (e) { var b = e.target.closest("[data-w]"); if (b && !d.wlBusy) wantSet(d, b.getAttribute("data-w") === "add"); };
+  }
+  async function wantSet(d, add) {
+    d.wlBusy = true; renderWant(d);
+    try {
+      var out = await api("/api/wants/set", { id: d.id, master: d.master_id || "", title: [d.artist, d.title].filter(Boolean).join(" - "), add: add });
+      d.wl = out.wl; toast(add ? "Added to your Discogs wants." : "Removed from your wants.");
+    } catch (e) { toast(e.message || "Could not change your wants."); }
+    d.wlBusy = false;
+    if (state.detail === d) renderWant(d);
+  }
+
   function renderDetail() {
     var d = state.detail;
     var meta = [d.year, d.country, d.format].filter(Boolean).join(", ");
@@ -2228,6 +2253,7 @@ html.standalone #splash { display:flex; }
     $("askNow").value = "";
     renderListNow();
     renderDup(d);
+    renderWant(d);
     $("detailSec").hidden = false;
     paintClear();
     scrollToDetail();
@@ -4189,7 +4215,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 152";
+  var PAGE_BUILD = "11 Dec 2026, build 153";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
