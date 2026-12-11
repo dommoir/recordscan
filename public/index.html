@@ -1010,6 +1010,12 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .ord-row { display:flex; justify-content:space-between; gap:12px; padding:3px 0; }
 .ord-row small { color:var(--muted); }
 .qr-img { display:block; width:100%; max-width:360px; margin:6px auto 0; border-radius:10px; background:#fff; }
+.qrcrop { position:fixed; inset:0; z-index:9999; background:#000; display:flex; flex-direction:column; align-items:center; padding:12px; gap:10px; }
+.qrcrop[hidden] { display:none; }
+.qrcrop-hint { color:#fff; margin:0; font-size:14px; text-align:center; }
+.qrcrop canvas { flex:1; min-height:0; max-width:100%; touch-action:none; }
+.qrcrop-btns { display:flex; gap:8px; width:100%; max-width:420px; }
+.qrcrop-btns .btn { flex:1; }
 .ord-btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
 .ord-btns .btn { flex:1; min-width:120px; }
 .ord-err { color:var(--accent); font-size:13px; margin:8px 0 0; }
@@ -1172,6 +1178,11 @@ html.standalone #splash { display:flex; }
           <input id="trkFile" type="file" accept="image/*" capture="environment" hidden>
           <input id="msgPhoto" type="file" accept="image/*" hidden>
           <input id="qrFile" type="file" accept="image/*" hidden>
+          <div id="qrCrop" class="qrcrop" hidden>
+            <p class="qrcrop-hint">Drag the corners to frame the QR code. The order number is added for you.</p>
+            <canvas id="qrCanvas"></canvas>
+            <div class="qrcrop-btns"><button class="btn" type="button" id="qrCropCancel">Cancel</button><button class="btn" type="button" id="qrCropAll">Whole picture</button><button class="btn primary" type="button" id="qrCropSave">Save</button></div>
+          </div>
           <div class="thumbs" id="thumbs"></div>
           <div class="status" id="status" role="status" aria-live="polite"></div>
         </div>
@@ -4172,7 +4183,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 140";
+  var PAGE_BUILD = "11 Dec 2026, build 141";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6262,7 +6273,7 @@ html.standalone #splash { display:flex; }
   }
 
   // ---------- the full order (address, notes, costs) and moving it on, read live from Discogs and never saved in the app
-  var ord = { open: "", data: null, busy: false, err: "", armed: "", timer: 0, qr: "", qrBusy: false, qrErr: "", cdMsg: "", cdBusy: false };
+  var ord = { open: "", data: null, busy: false, err: "", armed: "", timer: 0, qr: "", qrBusy: false, qrErr: "", cdMsg: "", cdBusy: false, qrCd: "", qrDays: 14 };
   function ordPaint() { trk.fresh = true; msg.fresh = true; paintSales(); trk.fresh = false; msg.fresh = false; }
   function ordMoneyOf(v, c) { return saleMoney(v, c); }
   function ordText(d) {
@@ -6319,7 +6330,7 @@ html.standalone #splash { display:flex; }
     return (sales.cd ? "<h5>Click &amp; Drop</h5>" + (ord.cdMsg ? '<p style="margin:0 0 6px">' + ord.cdMsg + "</p>" : '<p class="muted" style="margin:0 0 6px">See if the postage is bought and the tracking number is in.</p>') +
         '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordcdcheck" data-oid="' + esc(oid) + '"' + (ord.cdBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.cdBusy ? "Checking..." : "Check Click &amp; Drop") + "</button></div>" : "") +
       "<h5>Postage QR code</h5>" +
-      (has ? '<img class="qr-img" alt="Royal Mail QR code for this order" src="' + ord.qr + '">' : '<p class="muted" style="margin:0">Screenshot the QR code from Royal Mail and keep it here, ready to scan at the counter.</p>') +
+      (has ? '<img class="qr-img" alt="Royal Mail QR code for this order" src="' + ord.qr + '">' : '<p class="muted" style="margin:0">Screenshot the QR code from Royal Mail and keep it here, ready to scan at the counter. It clears itself ' + ord.qrDays + ' days after you save it.</p>') +
       '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordqradd" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("camera") + (ord.qrBusy ? "Saving..." : has ? "Replace screenshot" : "Add screenshot") + "</button>" +
       (has ? '<button class="btn withic" type="button" data-act="ordqrdel" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("x") + "Remove</button>" : "") + "</div>" +
       (ord.qrErr ? '<p class="ord-err">' + esc(ord.qrErr) + "</p>" : "");
@@ -6344,16 +6355,91 @@ html.standalone #splash { display:flex; }
     try {
       var out = await api("/api/sales/qr", { order: oid });
       if (ord.open !== oid) return;
-      ord.qr = out.image || "";
+      ord.qr = out.image || ""; ord.qrCd = out.cd || ""; ord.qrDays = out.days || 14;
     } catch (e) { if (ord.open !== oid) return; ord.qr = ""; }
     ordPaint();
   }
-  async function qrAdd(file) {
+  // Pick a screenshot, frame the QR code on a full screen, then save it with the order number stamped above it
+  var qrc = { img: null, oid: "", sw: 0, sh: 0, s: 1, r: null, drag: null };
+  function qrAdd(file) {
     var oid = ord.open;
     if (!file || !oid || ord.qrBusy) return;
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      qrc.img = img; qrc.oid = oid;
+      $("qrCrop").hidden = false;
+      qrcLayout();
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); ord.qrErr = "Could not open that picture."; ordPaint(); };
+    img.src = url;
+  }
+  function qrcLayout() {
+    var c = $("qrCanvas"), box = $("qrCrop"), img = qrc.img;
+    if (!img) return;
+    var availW = box.clientWidth - 24, availH = box.clientHeight - 130;
+    qrc.s = Math.min(availW / img.naturalWidth, availH / img.naturalHeight);
+    c.width = Math.round(img.naturalWidth * qrc.s); c.height = Math.round(img.naturalHeight * qrc.s);
+    c.style.width = c.width + "px"; c.style.height = c.height + "px";
+    if (!qrc.r) qrc.r = { x: c.width * 0.1, y: c.height * 0.1, w: c.width * 0.8, h: c.height * 0.8 };
+    qrcDraw();
+  }
+  function qrcDraw() {
+    var c = $("qrCanvas"), x = c.getContext("2d"), r = qrc.r;
+    x.clearRect(0, 0, c.width, c.height);
+    x.drawImage(qrc.img, 0, 0, c.width, c.height);
+    x.fillStyle = "rgba(0,0,0,0.55)";
+    x.fillRect(0, 0, c.width, r.y); x.fillRect(0, r.y + r.h, c.width, c.height - r.y - r.h);
+    x.fillRect(0, r.y, r.x, r.h); x.fillRect(r.x + r.w, r.y, c.width - r.x - r.w, r.h);
+    x.strokeStyle = "#fff"; x.lineWidth = 2; x.strokeRect(r.x, r.y, r.w, r.h);
+    x.fillStyle = "#fff";
+    [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]].forEach(function (p) { x.fillRect(p[0] - 9, p[1] - 9, 18, 18); });
+  }
+  function qrcPoint(ev) { var b = $("qrCanvas").getBoundingClientRect(); return { x: ev.clientX - b.left, y: ev.clientY - b.top }; }
+  function qrcDown(ev) {
+    var p = qrcPoint(ev), r = qrc.r, best = null, bd = 34;
+    [["nw", r.x, r.y], ["ne", r.x + r.w, r.y], ["sw", r.x, r.y + r.h], ["se", r.x + r.w, r.y + r.h]].forEach(function (k) {
+      var d = Math.hypot(p.x - k[1], p.y - k[2]);
+      if (d < bd) { bd = d; best = k[0]; }
+    });
+    if (best) qrc.drag = { m: best };
+    else if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) qrc.drag = { m: "move", dx: p.x - r.x, dy: p.y - r.y };
+    if (qrc.drag) { try { ev.target.setPointerCapture(ev.pointerId); } catch (e) { /* fine */ } ev.preventDefault(); }
+  }
+  function qrcMove(ev) {
+    if (!qrc.drag) return;
+    var c = $("qrCanvas"), p = qrcPoint(ev), r = qrc.r, m = qrc.drag.m, min = 40;
+    p.x = Math.max(0, Math.min(c.width, p.x)); p.y = Math.max(0, Math.min(c.height, p.y));
+    if (m === "move") { r.x = Math.max(0, Math.min(c.width - r.w, p.x - qrc.drag.dx)); r.y = Math.max(0, Math.min(c.height - r.h, p.y - qrc.drag.dy)); }
+    else {
+      var x1 = r.x, y1 = r.y, x2 = r.x + r.w, y2 = r.y + r.h;
+      if (m === "nw" || m === "sw") x1 = Math.min(p.x, x2 - min); else x2 = Math.max(p.x, x1 + min);
+      if (m === "nw" || m === "ne") y1 = Math.min(p.y, y2 - min); else y2 = Math.max(p.y, y1 + min);
+      r.x = x1; r.y = y1; r.w = x2 - x1; r.h = y2 - y1;
+    }
+    qrcDraw();
+  }
+  function qrcClose() { $("qrCrop").hidden = true; qrc.img = null; qrc.r = null; qrc.drag = null; }
+  // Draw the framed part, with a white band above it carrying the order number (and the Click & Drop number when we have it)
+  async function qrcSave(whole) {
+    var oid = qrc.oid, img = qrc.img, r = qrc.r, k = 1 / qrc.s;
+    var sx = whole ? 0 : r.x * k, sy = whole ? 0 : r.y * k, sw = whole ? img.naturalWidth : r.w * k, sh = whole ? img.naturalHeight : r.h * k;
+    var scale = Math.min(1, 1400 / Math.max(sw, sh)), w = Math.round(sw * scale), h = Math.round(sh * scale);
+    var band = Math.max(70, Math.round(w * 0.2)), c = document.createElement("canvas");
+    c.width = w; c.height = h + band;
+    var x = c.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = "#000"; x.textBaseline = "middle"; x.textAlign = "center";
+    var big = "Order " + oid, f = Math.round(band * 0.42);
+    x.font = "700 " + f + "px -apple-system, system-ui, sans-serif";
+    while (x.measureText(big).width > w * 0.94 && f > 14) { f -= 2; x.font = "700 " + f + "px -apple-system, system-ui, sans-serif"; }
+    x.fillText(big, w / 2, ord.qrCd ? band * 0.36 : band * 0.5);
+    if (ord.qrCd) { x.font = "600 " + Math.round(f * 0.6) + "px -apple-system, system-ui, sans-serif"; x.fillText("Click & Drop " + ord.qrCd, w / 2, band * 0.74); }
+    x.drawImage(img, sx, sy, sw, sh, 0, band, w, h);
+    qrcClose();
     ord.qrBusy = true; ord.qrErr = ""; ordPaint();
     try {
-      var url = await fileToJpeg(file, 1400);
+      var url = c.toDataURL("image/jpeg", 0.9);
       await api("/api/sales/qr/save", { order: oid, image: url });
       if (ord.open === oid) ord.qr = url;
     } catch (e) { ord.qrErr = e.message || "Could not save that picture."; }
@@ -7989,6 +8075,14 @@ html.standalone #splash { display:flex; }
     ev.target.value = "";
     qrAdd(f);
   });
+  $("qrCanvas").addEventListener("pointerdown", qrcDown);
+  $("qrCanvas").addEventListener("pointermove", qrcMove);
+  $("qrCanvas").addEventListener("pointerup", function () { qrc.drag = null; });
+  $("qrCanvas").addEventListener("pointercancel", function () { qrc.drag = null; });
+  $("qrCropCancel").addEventListener("click", qrcClose);
+  $("qrCropAll").addEventListener("click", function () { qrcSave(true); });
+  $("qrCropSave").addEventListener("click", function () { qrcSave(false); });
+  window.addEventListener("resize", function () { if (!$("qrCrop").hidden) qrcLayout(); });
   $("trkFile").addEventListener("change", function (ev) {
     var f = (ev.target.files || [])[0];
     ev.target.value = "";

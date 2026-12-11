@@ -501,7 +501,9 @@ If you use **C&D direct**, open an order, tap **Order details and status** and t
 
 ## Royal Mail QR code on an order
 
-Royal Mail does not let apps fetch the QR code for a pay-as-you-go account, so RecordScan gives you a place to keep it. Buy the postage in Click & Drop, take a screenshot of the QR code, then on the Sales tab open **Order details and status** and tap **Add screenshot** under **Postage QR code**. Pick the screenshot from your photos. It shows on that order from then on, so you can hold up the phone at the counter. **Replace screenshot** swaps it and **Remove** deletes it. The picture is kept privately in your app and has no public link.
+Royal Mail does not let apps fetch the QR code for a pay-as-you-go account, so RecordScan gives you a place to keep it. Buy the postage in Click & Drop, take a screenshot of the QR code, then on the Sales tab open **Order details and status** and tap **Add screenshot** under **Postage QR code**. Pick the screenshot, then drag the corners on the full-screen crop to frame just the QR code (or tap **Whole picture**) and tap **Save**. The app stamps the order number above it in large type, with the Click & Drop number too when it knows it, so you can match it to the parcel. It shows on that order from then on, so you can hold up the phone at the counter. **Replace screenshot** swaps it and **Remove** deletes it.
+
+The picture is kept privately in your app with no public link, and it clears itself 14 days after you save it, since a postage QR is no use once the parcel is posted.
 
 ## Condition photos in order messages
 

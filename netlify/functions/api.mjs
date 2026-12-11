@@ -1064,7 +1064,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 140";
+const SERVER_BUILD = "11 Dec 2026, build 141";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2836,29 +2836,56 @@ async function photoShorten(longUrl) {
   return "";
 }
 
-// A screenshot of the Royal Mail QR code for one order, kept privately in the app (never given a public link)
+// A screenshot of the Royal Mail QR code for one order, kept privately in the app (never given a public link).
+// The key carries the day it clears itself: qr:<order>:<expiry>. A postage QR is of no use after the parcel is posted, so it goes after QR_DAYS.
 const QR_BYTES = 2000000;
-async function qrKey(order) {
+const QR_DAYS = 14;
+let qrSwept = 0;
+async function qrOrderId(order) {
   const id = str(order).replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);
   const doc = await readSales();
   if (!id || !doc.orders[id]) throw new ApiError("That order was not found.", 404);
-  return "qr:" + id;
+  return id;
+}
+async function qrKeys(id) {
+  const { blobs } = await store().list({ prefix: "qr:" + id + ":" });
+  return (blobs || []).map((b) => b.key);
+}
+async function qrSweep(force) {
+  if (!force && Date.now() - qrSwept < 3600000) return;
+  qrSwept = Date.now();
+  try {
+    const { blobs } = await store().list({ prefix: "qr:" });
+    for (const b of blobs || []) {
+      const exp = parseInt(String(b.key).split(":")[2] || "", 36);
+      if (exp && exp < Date.now()) await store().delete(b.key).catch(() => {});
+    }
+  } catch (e) { /* clearing out can wait for next time */ }
 }
 async function qrGet(order) {
-  const d = await store().get(await qrKey(order), { type: "json" }).catch(() => null);
-  return { ok: true, image: d && d.b64 ? "data:image/jpeg;base64," + d.b64 : "" };
+  const id = await qrOrderId(order);
+  const keys = await qrKeys(id);
+  const key = keys.length ? keys[keys.length - 1] : "qr:" + id;
+  const d = await store().get(key, { type: "json" }).catch(() => null);
+  const sent = await readCdSent();
+  return { ok: true, image: d && d.b64 ? "data:image/jpeg;base64," + d.b64 : "", cd: sent[id] ? str(sent[id].cd) : "", days: QR_DAYS };
 }
 async function qrSave(order, image) {
-  const key = await qrKey(order);
+  const id = await qrOrderId(order);
   const b64 = str(image).replace(/^data:image\/jpeg;base64,/, "");
   if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new ApiError("That is not a photo.", 400);
   const bytes = Buffer.from(b64, "base64");
   if (bytes.length < 1000 || bytes.length > QR_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new ApiError("That picture is too large or not a picture. Try another.", 400);
-  await store().setJSON(key, { b64, at: new Date().toISOString() });
-  return { ok: true };
+  for (const k of await qrKeys(id)) await store().delete(k).catch(() => {});
+  await store().delete("qr:" + id).catch(() => {});
+  await store().setJSON("qr:" + id + ":" + (Date.now() + QR_DAYS * 86400000).toString(36), { b64, at: new Date().toISOString() });
+  await qrSweep(true);
+  return { ok: true, days: QR_DAYS };
 }
 async function qrDelete(order) {
-  await store().delete(await qrKey(order)).catch(() => {});
+  const id = await qrOrderId(order);
+  for (const k of await qrKeys(id)) await store().delete(k).catch(() => {});
+  await store().delete("qr:" + id).catch(() => {});
   return { ok: true };
 }
 
@@ -3000,7 +3027,7 @@ const handle = async (req) => {
       if (route === "/hello/state") { const h = await helloState(); return reply({ on: !!h.on, email: h.email || "", scans: !!h.scans }); }
       if (route === "/installs") return reply(await installsView());
       if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD });
-      if (route === "/sales") return reply(salesView(await readSales(), await readLog()));
+      if (route === "/sales") { await qrSweep(false); return reply(salesView(await readSales(), await readLog())); }
       if (route === "/listings") return reply(listingsView(await readListings()));
       if (route === "/push/key") return reply({ key: vapidPublic(await pushKeys()) });
       if (route === "/collection") return reply(await collectionPage(url.searchParams.get("page")));

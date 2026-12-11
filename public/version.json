@@ -1,5 +1,5 @@
 {
-  "build": 140,
+  "build": 141,
   "date": "11 Dec 2026",
-  "notes": "Check Click and Drop from an order: see if postage is bought or shipped, and pick up the tracking number."
+  "notes": "QR screenshots open a full-screen crop, get the order number stamped on, and clear themselves after 14 days."
 }
