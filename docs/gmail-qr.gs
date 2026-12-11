@@ -1,6 +1,6 @@
 // RecordScan: add Royal Mail QR codes to orders automatically.
 // Paste this into a new Google Apps Script project (script.google.com), fill in the two settings below,
-// run setup() once and approve the permissions. It checks Gmail every 5 minutes for the Royal Mail
+// run setup() once and approve the permissions. It checks Gmail every hour for the Royal Mail
 // "Click & Drop - Payment confirmation" email and sends the QR code to the matching order.
 // Deploy it as a web app too (see the manual) so RecordScan can ask it to check when the app opens.
 var SITE = "https://YOUR-SITE.netlify.app";   // your RecordScan address, no slash at the end
