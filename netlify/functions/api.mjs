@@ -196,7 +196,10 @@ export async function setupCheck() {
     return { ok: true, msg: "Your records are saving normally." };
   };
   const [a, b, c, d] = await Promise.all([pin(), discogs(), claude(), saving()]);
-  return { checks: [{ id: "claude", label: "Claude (reads the photos)", ...c }, { id: "discogs", label: "Discogs", ...b }, { id: "pin", label: "Passphrase", ...a }, { id: "saving", label: "Saving", ...d }] };
+  const checks = [{ id: "claude", label: "Claude (reads the photos)", ...c }, { id: "discogs", label: "Discogs", ...b }, { id: "pin", label: "Passphrase", ...a }, { id: "saving", label: "Saving", ...d }];
+  // Not a test: a pointer for sellers, shown only until a Click & Drop key is set
+  if (!env("CLICKDROP_API_KEY")) checks.push({ id: "posting", label: "Selling and posting (optional)", ok: true, msg: "Sell on Discogs? Connect Click & Drop to send orders in one tap.", fix: { text: "Show me how", url: "https://github.com/dommoir/recordscan/blob/main/docs/MANUAL.md#click--drop-direct-optional" } });
+  return { checks };
 }
 
 async function readLabel(images) {
@@ -1064,7 +1067,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 147";
+const SERVER_BUILD = "11 Dec 2026, build 148";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
