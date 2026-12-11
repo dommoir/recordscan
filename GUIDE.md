@@ -100,7 +100,7 @@ Get a phone alert when something sells on Discogs.
 
 ## If something goes wrong
 
-- **First, try Settings, then Check my setup.** It tests your Claude key and balance, your Discogs token, your passphrase and saving, and tells you which one is wrong and where to fix it.
+- **First, try Settings, then Check my setup.** It tests your Claude key and balance, your Discogs token, your passphrase and saving, plus Click & Drop, the timer key and the Gmail QR script if you have set them up, and tells you which one is wrong and where to fix it.
 
 - **Blank page or stuck on the logo:** close the app fully and reopen it.
 - **"Failed to fetch" or no match found:** check your Claude balance is not empty and the keys were pasted with no spaces.

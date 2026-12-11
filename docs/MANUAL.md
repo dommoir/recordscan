@@ -242,7 +242,7 @@ Tap the **Settings** button at the top of the app (the sliders icon). This is wh
 - **Sale alerts:** turn alerts on or off for this phone and send yourself a test. See Sale alerts below.
 - **Appearance:** automatic (follows your phone), light or dark.
 - **Backup:** download your whole log as a file, or restore from one.
-- **Check my setup:** tests your Claude key and balance, your Discogs token, your passphrase and saving, and says which one needs fixing.
+- **Check my setup:** tests your Claude key and balance, your Discogs token, your passphrase and saving, plus Click & Drop, the timer key and the Gmail QR script if you have set them up, and says which one needs fixing.
 - **Version:** which build you are on, and whether a newer one exists.
 - **Support:** buy the maker a coffee, or say hello (see Say hello, below).
 - **Add Face ID** on the phone you are using, so you can unlock the app without typing the passphrase. You can add several phones. Each can be removed here.

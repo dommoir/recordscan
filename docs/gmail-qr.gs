@@ -34,6 +34,7 @@ function doGet(e) {
   var ok = e && e.parameter && e.parameter.key === KEY;
   var p = (e && e.parameter) || {};
   // cd=1007 (or all=1) means "look again, even at emails already done" - used by Reload from email
+  if (ok && p.ping) return ContentService.createTextOutput(JSON.stringify({ ok: true, ping: true })).setMimeType(ContentService.MimeType.JSON);   // Check my setup: answer without reading any mail
   var added = ok ? checkMail(p.cd ? { cd: String(p.cd) } : p.all ? { all: true } : null) : -1;
   return ContentService.createTextOutput(JSON.stringify(ok ? { ok: true, added: added } : { ok: false })).setMimeType(ContentService.MimeType.JSON);
 }

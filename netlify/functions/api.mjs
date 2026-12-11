@@ -195,8 +195,34 @@ export async function setupCheck() {
     await guardNote();
     return { ok: true, msg: "Your records are saving normally." };
   };
-  const [a, b, c, d] = await Promise.all([pin(), discogs(), claude(), saving()]);
-  return { checks: [{ id: "claude", label: "Claude (reads the photos)", ...c }, { id: "discogs", label: "Discogs", ...b }, { id: "pin", label: "Passphrase", ...a }, { id: "saving", label: "Saving", ...d }] };
+  // Optional extras: only worth a cross if they are half set up or the key is refused
+  const clickdrop = async () => {
+    const key = env("CLICKDROP_API_KEY");
+    if (!key) return { ok: true, msg: "Not set up. Optional: add CLICKDROP_API_KEY to send orders straight into Click & Drop." };
+    try {
+      const res = await httpJson(CD_URL + "/1", { headers: { Authorization: "Bearer " + key, Accept: "application/json" }, timeoutMs: 8000 });
+      if (res.status === 401 || res.status === 403) return { ok: false, msg: "Click & Drop did not accept CLICKDROP_API_KEY. Make a new key in Click & Drop and paste it into Netlify.", fix: { text: "Open Click & Drop", url: "https://business.parcel.royalmail.com/" } };
+      if (res.status === 429) return { ok: true, msg: "Key is set. Click & Drop asked us to slow down, so it was not tested this time." };
+      return { ok: true, msg: "Your Click & Drop key is accepted." };
+    } catch (e) { return { ok: false, msg: "Could not reach Click & Drop. Try again in a minute." }; }
+  };
+  const timer = async () => env("CRON_KEY")
+    ? { ok: true, msg: "CRON_KEY is set, so the timer and the Gmail script can talk to the app." }
+    : { ok: true, msg: "Not set up. Optional: add CRON_KEY for the ten-minute timer and the Gmail script." };
+  const gmail = async () => {
+    const base = env("GMAIL_SCRIPT_URL"), key = env("CRON_KEY");
+    if (!base) return { ok: true, msg: "Not set up. Optional: add GMAIL_SCRIPT_URL to bring Royal Mail QR codes in from your email." };
+    if (!key) return { ok: false, msg: "GMAIL_SCRIPT_URL is set but CRON_KEY is not. Add CRON_KEY (the same value as KEY in the script)." };
+    try {
+      const res = await httpJson(base + (base.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key) + "&ping=1", { timeoutMs: 15000 });
+      if (res.status === 200 && res.data && res.data.ok === true) return { ok: true, msg: "The Gmail script answered and accepted the key." };
+      if (res.status === 200 && res.data && res.data.ok === false) return { ok: false, msg: "The Gmail script answered but refused the key. CRON_KEY in Netlify must match KEY in the script." };
+      return { ok: false, msg: "The Gmail script did not answer properly: " + why(res.status) + ". Check the web app address and that access is set to Anyone." };
+    } catch (e) { return { ok: false, msg: "Could not reach the Gmail script. Check GMAIL_SCRIPT_URL." }; }
+  };
+  const [a, b, c, d, e, f, g] = await Promise.all([pin(), discogs(), claude(), saving(), clickdrop(), timer(), gmail()]);
+  return { checks: [{ id: "claude", label: "Claude (reads the photos)", ...c }, { id: "discogs", label: "Discogs", ...b }, { id: "pin", label: "Passphrase", ...a }, { id: "saving", label: "Saving", ...d },
+    { id: "clickdrop", label: "Click & Drop (posting)", ...e }, { id: "timer", label: "Timer key", ...f }, { id: "gmail", label: "Gmail QR script", ...g }] };
 }
 
 async function readLabel(images) {
@@ -1064,7 +1090,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 147";
+const SERVER_BUILD = "11 Dec 2026, build 148";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
