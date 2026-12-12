@@ -1,5 +1,5 @@
 {
-  "build": 179,
+  "build": 180,
   "date": "12 Dec 2026",
-  "notes": "Tap a record in Sold to open its details."
+  "notes": "Clearer message when a Vinted listing is copied."
 }
