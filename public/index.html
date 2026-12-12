@@ -1202,7 +1202,7 @@ html.standalone #splash { display:flex; }
           <div id="newLocMsg" class="coll-note" aria-live="polite"></div>
           <button class="btn primary" id="newLocAdd" type="button">Add location</button>
         </div>
-        <div class="loc-tools"><button class="linkbtn" id="locEditBtn" type="button" hidden>Edit location</button></div>
+        <div class="loc-tools"><button class="linkbtn" id="locEditBtn" type="button" hidden>Edit location</button> <button class="linkbtn" id="wantSyncBtn" type="button" hidden>Sync wants with Discogs</button></div>
         <div id="locEditBox" class="loc-edit" hidden>
           <label class="field" for="locName">Rename location</label>
           <input id="locName" autocomplete="off" autocapitalize="sentences">
@@ -2205,11 +2205,50 @@ html.standalone #splash { display:flex; }
     box.hidden = false;
   }
 
+  // Wants mirrors your Discogs wantlist. Read on app open (at most every five minutes) and from the Sync button.
+  var wantSyncAt = 0, wantSyncBusy = false;
+  async function syncWants(force, quiet) {
+    if (wantSyncBusy) return;
+    if (!force && Date.now() - wantSyncAt < 5 * 60 * 1000) return;
+    wantSyncBusy = true;
+    var btn = $("wantSyncBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "Syncing..."; }
+    try {
+      var out = await api("/api/wants/sync", { force: !!force });
+      wantSyncAt = Date.now();
+      if (out.added || out.removed) { await loadLocationList(); await loadLog(); }
+      if (!quiet) toast("Wants synced with Discogs: " + out.total + " on your list" + (out.added ? ", " + out.added + " new" : "") + (out.removed ? ", " + out.removed + " gone" : "") + ".");
+    } catch (e) { if (!quiet) toast(e.message || "Could not sync your wants."); }
+    wantSyncBusy = false;
+    if (btn) { btn.disabled = false; btn.textContent = "Sync wants with Discogs"; }
+  }
+  // Wants entries as list items, shown when you browse the Wants location. Records you own already appear as themselves.
+  function wantItems() {
+    var seen = {}, out = [];
+    coll.log.forEach(function (y) {
+      if (y.location !== "Wants" || !y.id || seen[y.id] || coll.counts[String(y.id)]) return;
+      seen[y.id] = 1;
+      var r = { id: String(y.id), iid: 0, fo: 0, a: y.artist || "", t: y.title || "", y: y.year || "", f: y.format || "", l: y.label || "", c: y.catno || "", g: [], s: [], th: y.thumb || "", d: y.at || "", want: true };
+      r._h = (r.a + " " + r.t + " " + r.l + " " + r.c + " " + r.y + " wants").toLowerCase();
+      out.push(r);
+    });
+    return out;
+  }
+  function wantRowHtml(r, i) {
+    var meta = [r.y, r.f].filter(Boolean).join(", "), lab = [r.l, r.c].filter(Boolean).join(", ");
+    return '<li data-rid="' + esc(r.id) + '" data-sk="' + esc(selKey(r)) + '"><div class="swrap"><button class="result" type="button" data-i="' + i + '" aria-expanded="false">' +
+      (r.th ? '<img loading="lazy" alt="" src="' + esc(r.th) + '">' : '<div class="cover-ph"></div>') +
+      '<span><strong>' + esc(r.a) + ' - ' + esc(r.t) + '</strong><small class="meta">' + esc(meta) + '</small><small class="lab">' + esc(lab) + '</small>' +
+      '<small class="logline">On your Discogs wants</small></span></button></div></li>';
+  }
+
   // Wants is a location. Choosing it swaps the form for one button that adds the release to your Discogs wantlist.
   function wantsMode() { return $("location").value === "Wants"; }
   function syncWantsMode() {
     var on = wantsMode(), box = $("ownBox"), ed = $("locEditBtn");
     if (box) box.hidden = on;
+    var sb = $("wantSyncBtn");
+    if (sb) sb.hidden = !on;
     if (ed && on) ed.hidden = true;
     if (on) { $("saveBtn").disabled = false; setLbl("saveBtn", "Add to wants"); }
     else if (state.detail) {
@@ -4267,7 +4306,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 159";
+  var PAGE_BUILD = "11 Dec 2026, build 160";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4604,6 +4643,7 @@ html.standalone #splash { display:flex; }
   function filteredColl() {
     var q = $("collSearch").value.trim().toLowerCase();
     var list = coll.items.map(function (i) { var row = isSoldCopy(i) && coll.soldMap[String(i.iid)]; return row ? soldWrap(i, row) : i; }).concat(coll.soldItems || []);
+    if (coll.f.loc["Wants"]) list = list.concat(wantItems());   // wants only show while you are browsing the Wants location
     if (q) {
       var terms = q.split(/\s+/);
       list = list.filter(function (r) {
@@ -4655,6 +4695,7 @@ html.standalone #splash { display:flex; }
 
   function rowHtml(r, i) {
     if (r.sold) return soldRowHtml(r, i);
+    if (r.want) return wantRowHtml(r, i);
     var meta = [r.y, r.f].filter(Boolean).join(", ");
     var lab = [r.l, r.c].filter(Boolean).join(", ");
     var L = coll.logIdx[String(r.id)];
@@ -4832,7 +4873,9 @@ html.standalone #splash { display:flex; }
         var l = r.sale && r.sale.location;
         if (l) counts[l] = (counts[l] || 0) + 1; else none++;
       });
-      rows = Object.keys(counts).sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); }).map(function (l) { return [l, counts[l]]; });
+      var wn = wantItems().length;
+      if (wn) counts["Wants"] = (counts["Wants"] || 0) + wn;   // wants you do not own are not in the collection, so count them from the log
+      rows = Object.keys(counts).sort(function (x, y) { return x === "Wants" ? -1 : y === "Wants" ? 1 : x.localeCompare(y, undefined, { numeric: true }); }).map(function (l) { return [l, counts[l]]; });
       if (none) rows.push([NONE, none]);
     } else {
       var c = kind === "style" ? coll.styleCounts : coll.genreCounts;
@@ -8596,6 +8639,7 @@ html.standalone #splash { display:flex; }
 
   $("saveBtn").addEventListener("click", saveClick);
   $("location").addEventListener("change", syncWantsMode);
+  $("wantSyncBtn").addEventListener("click", function () { syncWants(true, false); });
 
   $("listNowSeg").addEventListener("click", function (ev) {
     var b = ev.target.closest ? ev.target.closest("button[data-ln]") : null;
@@ -8618,6 +8662,7 @@ html.standalone #splash { display:flex; }
   loadCollCache();
   renderFlags();
   loadLocationList();
+  syncWants(false, true);
   api("/api/config").then(function (cfg) {
     state.currency = cfg.currency || "GBP";
     state.addDefault = !!cfg.add_to_discogs_default;

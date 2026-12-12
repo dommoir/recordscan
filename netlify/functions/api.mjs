@@ -1094,7 +1094,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 159";
+const SERVER_BUILD = "11 Dec 2026, build 160";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2953,7 +2953,7 @@ async function gmailNudge() {
 }
 
 // Wants: your own Discogs wantlist. Kept as a cache (release id -> master id and a short title), refreshed when older than six hours.
-const WANTS_TTL = 6 * 3600 * 1000;
+const WANTS_TTL = 5 * 60 * 1000;
 async function readWants(force) {
   let doc = await store().get("wants", { type: "json" }).catch(() => null);
   if (!force && doc && doc.items && Date.now() - (doc.at || 0) < WANTS_TTL) return doc;
@@ -2967,21 +2967,60 @@ async function readWants(force) {
       if (!id) continue;
       const m = str(b.master_id);
       const artist = cleanName(Array.isArray(b.artists) && b.artists[0] ? b.artists[0].name : "");
-      items[id] = { m: m && m !== "0" ? m : "", t: ([artist, str(b.title)].filter(Boolean).join(" - ") + (b.year ? " (" + b.year + ")" : "")).slice(0, 140) };
+      const fm = [];
+      for (const f of Array.isArray(b.formats) ? b.formats : []) { fm.push(str(f.name)); for (const d of Array.isArray(f.descriptions) ? f.descriptions : []) fm.push(str(d)); }
+      const lab = Array.isArray(b.labels) && b.labels[0] ? b.labels[0] : {};
+      items[id] = {
+        m: m && m !== "0" ? m : "",
+        t: ([artist, str(b.title)].filter(Boolean).join(" - ") + (b.year ? " (" + b.year + ")" : "")).slice(0, 140),
+        a: artist.slice(0, 80), ti: str(b.title).slice(0, 100), y: b.year ? String(b.year) : "", f: fm.filter(Boolean).join(", ").slice(0, 80),
+        l: cleanName(str(lab.name)).slice(0, 60), c: str(lab.catno).slice(0, 40), th: str(b.thumb).slice(0, 300),
+      };
     }
   };
   const first = await httpJson(base + "1", { headers: discogsHeaders(), timeoutMs: 12000 });
   if (first.status !== 200) throw new ApiError("Could not read your Discogs wants: " + why(first.status) + ".");
   take(first.data);
-  const pages = Math.min(30, Number(first.data.pagination && first.data.pagination.pages) || 1);
+  const allPages = Number(first.data.pagination && first.data.pagination.pages) || 1;
+  const pages = Math.min(30, allPages);
   for (let p = 2; p <= pages; p += 5) {
     const batch = [];
     for (let q = p; q < p + 5 && q <= pages; q++) batch.push(httpJson(base + q, { headers: discogsHeaders(), timeoutMs: 12000 }));
     for (const r of await Promise.all(batch)) { if (r.status !== 200) throw new ApiError("Could not read your Discogs wants: " + why(r.status) + "."); take(r.data); }
   }
-  doc = { at: Date.now(), items };
+  doc = { at: Date.now(), items, complete: allPages <= 30 };
   await store().setJSON("wants", doc);
   return doc;
+}
+// Make the Wants location mirror the Discogs wantlist: whatever is on Discogs gets a Wants entry here, and an entry whose want is gone from Discogs is dropped.
+// Nothing is dropped unless the whole list was read, so a failed read can never empty Wants.
+async function syncWants(force) {
+  const doc = await readWants(!!force);
+  const rows = await readLog();
+  const have = new Set(rows.filter(isWant).map((r) => str(r.discogs_id)));
+  let added = 0, removed = 0;
+  for (const id of Object.keys(doc.items)) {
+    if (have.has(id)) continue;
+    const w = doc.items[id];
+    const row = {
+      logged_at: "", location: WANTS_LOC, artist: str(w.a), title: str(w.ti || w.t), label: str(w.l), catno: str(w.c), year: str(w.y), country: "", format: str(w.f),
+      condition: "", sleeve_condition: "", notes: "", ask_price: "", discogs_id: id, discogs_url: "https://www.discogs.com/release/" + id,
+      lowest_price: "", num_for_sale: "", suggested_vgplus: "", have: "", want: "", currency: "", in_discogs_collection: "", status: "want", sold_at: "",
+      sold_order: "", sold_date: "", sold_price: "", sold_currency: "", sold_buyer: "", sold_fee: "", sold_track: "", sold_edited: "", sold_from: "", sold_folder: "", sold_history: "", returned_at: "",
+      thumb: str(w.th), priced_at: "", genres: "", styles: "",
+    };
+    row.logged_at = uniqueStamp(rows, id, ukStamp());
+    row.priced_at = row.logged_at;
+    rows.push(row);
+    added++;
+  }
+  if (doc.complete !== false) {
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (isWant(rows[i]) && !doc.items[str(rows[i].discogs_id)]) { rows.splice(i, 1); removed++; }
+    }
+  }
+  if (added || removed) await saveLog(rows);
+  return { ok: true, added, removed, total: Object.keys(doc.items).length };
 }
 // Is this release on the wantlist, and is another pressing of the same master? On failure it says why, so the release page still opens.
 async function wantInfo(id, master) {
@@ -3208,6 +3247,7 @@ const handle = async (req) => {
             artist: r.artist, title: r.title, num: r.num_for_sale, priced: r.priced_at || r.logged_at,
             genres: r.genres || "", styles: r.styles || "", ask: r.ask_price || "", sleeve: r.sleeve_condition || "",
             hist: parseHistory(r.sold_history), returned: r.returned_at || "",
+            ...(isWant(r) ? { want: true, label: r.label, catno: r.catno, year: r.year, format: r.format, thumb: r.thumb || "" } : {}),
           })),
         });
       }
@@ -3269,6 +3309,7 @@ const handle = async (req) => {
         return reply(d);
       }
       if (route === "/wants/set") return reply(await wantsSet(body));
+      if (route === "/wants/sync") return reply(await syncWants(body.force === true));
       if (route === "/save") return reply(await saveRow(body));
       if (route === "/undo") return reply(await undoLast());
       if (route === "/collection/remove") return reply(await removeCopy(body.id, body.instance_id));

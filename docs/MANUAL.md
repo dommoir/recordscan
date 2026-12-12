@@ -518,7 +518,8 @@ RecordScan works with the wantlist you already keep on Discogs. It does not keep
 - **Take it off the wants:** open the record. The Wants entry has its own **Remove from wants** button. It removes only that entry and the wantlist item, never your copies or their log entries. Removing or selling a copy leaves the Wants entry alone.
 - **Bought it?** Scan it and log it to a real location as normal. RecordScan takes it off your Discogs wantlist and out of Wants for you, and says so.
 - When you open a release, a line under the details says **On your wants** if that exact pressing is on your list, with a **Remove from wants** button. If a different pressing of the same album is on your list, it says **You want another pressing of this** and names it.
-- The list is read from Discogs and kept for six hours so scans stay quick. Adding or removing from RecordScan updates it straight away. If you change your wantlist on Discogs, RecordScan catches up within six hours.
+- **Wants mirrors Discogs.** Whatever is on your Discogs wantlist appears under Wants here, whoever added it, so you can browse Discogs and add records there. Anything you remove on Discogs drops out of Wants here. RecordScan checks when you open the app (at most every five minutes), and the **Sync wants with Discogs** button under the Location picker does it on demand.
+- **Browse them:** in the Collection tab, open Locations and tap **Wants**. Tap a record to open it, with **Remove from wants** and the move-to-a-shelf button for when you buy it.
 - It uses your normal Discogs token. Notes and ratings are not set here; add them on Discogs if you want them.
 
 ## Royal Mail QR codes by email (optional)
