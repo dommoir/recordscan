@@ -18,7 +18,7 @@ The short version:
 
 That is all a collector needs: scan, match, log.
 
-**Only if you sell on Discogs:** add a free Royal Mail Click & Drop key (`CLICKDROP_API_KEY`) to post orders in one tap. Skip it and you still get address labels and packing lists. A free timer (`CRON_KEY`) can check for new sales every 10 minutes.
+**Only if you sell on Discogs:** add a free Royal Mail Click & Drop key (`CLICKDROP_API_KEY`) to post orders in one tap. Skip it and you still get address labels and packing lists. A free timer (`CRON_KEY` and a cron-job.org job, see the guide) checks for new sales every 10 minutes.
 
 **Gmail users only, and optional:** a small Gmail script can bring Royal Mail QR codes into your orders by itself. On any other mail, add the QR as a screenshot.
 

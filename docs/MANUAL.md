@@ -419,14 +419,14 @@ RecordScan can tell you when a record sells on Discogs.
 
 Netlify cannot run its own timers on a drag-and-drop site, so a free outside service visits a private address on your app every ten minutes.
 
-1. In Netlify, add an environment variable `CRON_KEY` set to a long random string (30 or more letters and numbers, no symbols). A password generator is fine. Drop the zip again so it takes effect.
+1. In Netlify, add an environment variable `CRON_KEY` set to a long random string (30 or more letters and numbers, no symbols). A password generator is fine. Then redeploy so it takes effect: Deploys, then Trigger deploy (or drop the zip again).
 2. Create a free account at a timer service such as cron-job.org and add a job:
    - **Address:** `https://YOUR-SITE.netlify.app/api/cron/sales?key=YOUR-CRON-KEY`
    - **Every:** 10 minutes
    - **Method:** GET
 3. Run the job once. The Sell tab should then say when Discogs was last checked.
 
-The address only starts a check for new sales. It cannot show your orders, log or collection. It refuses anything without the right key, and never checks Discogs more than once a minute. If the key leaks, change `CRON_KEY` and drop the zip again.
+The address only starts a check for new sales. It cannot show your orders, log or collection. It refuses anything without the right key, and never checks Discogs more than once a minute. If the key leaks, change `CRON_KEY`, redeploy, and update the cron-job.org address and the Gmail script `KEY` to match. A **401** from the timer means the key in its address does not match `CRON_KEY`.
 
 ### Turn on alerts
 
