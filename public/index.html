@@ -958,6 +958,7 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .msg-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
 .msg-thread { display:flex; flex-direction:column; gap:8px; max-height:300px; overflow-y:auto; padding:2px 0 8px; }
 .msg { max-width:84%; padding:8px 11px; border-radius:14px; background:none; border:1px solid var(--line); font-size:14px; line-height:1.35; white-space:pre-wrap; overflow-wrap:anywhere; }
+.msg, .msg span, .msg-input { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
 .msg small { display:block; margin-top:3px; font-size:11px; opacity:.65; }
 .msg.me { align-self:flex-end; background:var(--line); color:var(--ink); }
 .msg.sys { align-self:center; max-width:100%; background:none; border:0; color:var(--muted); font-size:12px; text-align:center; padding:2px 0; }
@@ -965,7 +966,7 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .msg-quick { display:flex; flex-wrap:nowrap; gap:6px; margin:6px 0 8px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
 .msg-quick::-webkit-scrollbar { display:none; }
 .msg-quick .chip { flex:none; white-space:nowrap; min-height:34px; padding:0 12px; border-radius:17px; border:1px solid var(--line); background:none; color:var(--ink); font:inherit; font-size:12px; cursor:pointer; }
-.msg-input { width:100%; box-sizing:border-box; font:inherit; font-size:16px; padding:10px; border:1px solid var(--line); border-radius:10px; background:none; color:var(--ink); resize:vertical; }
+.msg-input { width:100%; box-sizing:border-box; font:inherit; font-size:16px; padding:10px; border:1px solid var(--line); border-radius:10px; background:none; color:var(--ink); resize:none; min-height:88px; max-height:55vh; overflow-y:auto; scroll-margin:90px 0 160px; }
 .msg-panel > .btn { width:100%; min-height:44px; }
 .acc-body[hidden] { display:none; }
 .past-wrap { margin:4px 0 8px; }
@@ -4339,7 +4340,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 171";
+  var PAGE_BUILD = "11 Dec 2026, build 172";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -7131,7 +7132,27 @@ html.standalone #splash { display:flex; }
   function msgBtn(o) {
     return '<button class="ib msgbtn' + (o.act ? " hot" : "") + '" type="button" data-act="msgopen" data-oid="' + esc(o.id) + '" aria-label="' + (o.act ? "Messages, new" : "Messages") + '" title="Messages">' + ico("chat") + "</button>";
   }
-  function msgRepaint() { msg.fresh = true; paintSales(); msg.fresh = false; }
+  function msgRepaint() { msg.fresh = true; paintSales(); msg.fresh = false; msgGrow(); }
+  // The writing box grows with what is in it (up to about half the screen), so nothing hides inside it
+  function msgGrow() {
+    var el = $("msgInput");
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight + 2, Math.round(window.innerHeight * 0.55)) + "px";
+  }
+  // Keep the box in view above the keyboard
+  function msgShow() {
+    var el = $("msgInput");
+    if (!el || document.activeElement !== el) return;
+    try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { el.scrollIntoView(); }
+  }
+  function msgFocus(caret) {
+    var el = $("msgInput");
+    if (!el) return;
+    el.focus();
+    try { el.setSelectionRange(caret, caret); el.scrollTop = 0; } catch (e) {}
+    setTimeout(msgShow, 350);
+  }
   async function msgOpen(oid) {
     var o = orderOf(oid);
     msg = { open: oid, list: [], busy: true, text: "", err: "", fresh: false };
@@ -7191,8 +7212,9 @@ html.standalone #splash { display:flex; }
       var o = orderOf(msg.open), q = o ? quickReplies(o)[Number(b.getAttribute("data-i"))] : "";
       if (!q) return;
       var el = $("msgInput"), cur = el ? el.value : msg.text;
-      msg.text = cur && cur.trim() ? cur.replace(/\s+$/, "") + " " + q : q;
+      msg.text = cur && cur.trim() ? q + "\n\n" + cur.replace(/^\s+/, "") : q;
       msgRepaint();
+      msgFocus(q.length);
     }
   }
 
@@ -7306,6 +7328,9 @@ html.standalone #splash { display:flex; }
     var typing = trk.open && !trk.fresh && typeof document !== "undefined" && document.activeElement && document.activeElement.id === "trkInput";
     var writing = msg.open && !msg.fresh && typeof document !== "undefined" && document.activeElement && document.activeElement.id === "msgInput";
     if (writing) typing = true;
+    if (!msg.fresh && !trk.fresh) {
+      try { var sl = window.getSelection(); if (sl && !sl.isCollapsed && sl.anchorNode && $("salesList").contains(sl.anchorNode)) typing = true; } catch (e) {}
+    }
     var vis = salesFiltered();
     paintCnd();
     if (!typing) $("salesList").innerHTML = vis.slice(0, salesUi.page).map(function (o) {
@@ -8383,6 +8408,9 @@ html.standalone #splash { display:flex; }
   $("salesSeen").addEventListener("click", markSalesSeen);
   $("salesList").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "trkInput") trkTyped(ev.target.value); if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   $("pastWrap").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
+  document.addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msgGrow(); });
+  document.addEventListener("focusin", function (ev) { if (ev.target && ev.target.id === "msgInput") setTimeout(msgShow, 350); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", function () { setTimeout(msgShow, 50); });
   $("msgPhoto").addEventListener("change", function (ev) {
     var f = (ev.target.files || [])[0];
     ev.target.value = "";
