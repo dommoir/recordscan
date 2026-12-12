@@ -879,7 +879,7 @@ details.flags.digital { background:rgba(var(--dig-rgb), .2); border-color:rgba(v
 .soldmonth b { font-size:16px; }
 .soldmonth span { font-weight:700; }
 .soldmonth small { grid-column:1 / -1; color:var(--muted); font-size:12px; margin-top:2px; }
-.result.soldrow { display:block; padding:12px 14px; }
+.result.soldrow { display:block; padding:12px 14px; cursor:pointer; }
 .soldrow > span { display:block; }
 .soldrow small.logline { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
 .soldrow small.logline a { color:var(--muted); font-weight:500; text-decoration:none; }
@@ -4358,7 +4358,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 178";
+  var PAGE_BUILD = "11 Dec 2026, build 179";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6188,7 +6188,7 @@ html.standalone #splash { display:flex; }
       }
       var when = r.date ? "Sold " + dayName(r.date) : "Marked sold " + dayName(r.marked);
       var order = r.order ? '<a href="https://www.discogs.com/sell/order/' + encodeURIComponent(r.order) + '" target="_blank" rel="noopener">Order ' + esc(r.order) + "</a>" : "";
-      html += '<li><div class="result sellrow soldrow"><span><strong>' + esc((r.artist || "") + " - " + (r.title || "")) + "</strong>" +
+      html += '<li><div class="result sellrow soldrow" role="button" tabindex="0" data-si="' + i + '"><span><strong>' + esc((r.artist || "") + " - " + (r.title || "")) + "</strong>" +
         (livedIn(r) ? '<small class="whereline">' + esc(livedIn(r)) + "</small>" : "") +
         "<small>" + esc([when, r.buyer, saleStageNow(r) && saleStageNow(r) !== "shipped" && saleStageNow(r) !== "x" ? saleStatusNow(r) : ""].filter(Boolean).join(" \u00b7 ")) + '</small><small class="logline">' +
         (Number(r.price) ? "<span>" + esc(saleMoney(Number(r.price), r.currency || "GBP")) + "</span>" : '<span class="muted">No sale details</span>') + order + "</small></span></div></li>";
@@ -8542,6 +8542,16 @@ html.standalone #splash { display:flex; }
     refreshPrices(sellRows());
   });
   $("sellAll").addEventListener("click", sellAllStep);
+  // A sold record opens its details sheet. The order link still goes to Discogs.
+  $("sellList").addEventListener("click", function (ev) {
+    if (sell.plan !== "Sold" || (ev.target.closest && ev.target.closest("a"))) return;
+    var card = ev.target.closest ? ev.target.closest("[data-si]") : null;
+    if (!card) return;
+    var row = soldState.rows[Number(card.getAttribute("data-si"))];
+    if (!row) return;
+    var entry = soldEntries().filter(function (e) { return e.sale === row; })[0] || soldItem(row);
+    openSheet(entry);
+  });
   $("sellList").addEventListener("click", function (ev) {
     var row = ev.target.closest ? ev.target.closest(".sellrow") : null;
     var item = row ? itemForId(row.getAttribute("data-rid")) : null;

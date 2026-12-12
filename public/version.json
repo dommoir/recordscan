@@ -1,5 +1,5 @@
 {
-  "build": 178,
+  "build": 179,
   "date": "12 Dec 2026",
-  "notes": "Posting an order marks its records sold, moves them to your Discogs Sold folder, and lists them under Sold."
+  "notes": "Tap a record in Sold to open its details."
 }
