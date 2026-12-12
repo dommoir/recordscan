@@ -1,5 +1,5 @@
 {
-  "build": 163,
+  "build": 164,
   "date": "12 Dec 2026",
-  "notes": "Swipe a record in the Wants list to take it off your wants, on Discogs too."
+  "notes": "Swipe a want right to say you got it: opens the record card to pick a shelf and condition."
 }

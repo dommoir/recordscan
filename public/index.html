@@ -328,6 +328,7 @@
     border: 0; padding: 0 8px; background: var(--accent); color: var(--accent-ink);
     font: inherit; font-weight: 700; cursor: pointer;
   }
+  .swipe-got { position: absolute; top: 0; bottom: 0; left: 0; width: 120px; z-index: 0; border: 0; padding: 0 8px; background: #1f6b3a; color: #ffffff; font: inherit; font-weight: 700; cursor: pointer; }
   .swipe-btn.sure { background: #8f1d0e; color: #ffffff; line-height: 1.3; }
   .swipe-btn small, button.btn small { display: block; font-size: 12px; font-weight: 400; }
   .swipe-btn:disabled { opacity: 0.7; }
@@ -2236,7 +2237,7 @@ html.standalone #splash { display:flex; }
   }
   function wantRowHtml(r, i) {
     var meta = [r.y, r.f].filter(Boolean).join(", "), lab = [r.l, r.c].filter(Boolean).join(", ");
-    return '<li class="swipeable" data-rid="' + esc(r.id) + '" data-sk="' + esc(selKey(r)) + '"><div class="swrap"><button class="swipe-btn" type="button" tabindex="-1" data-i="' + i + '" data-step="0">Remove?</button><button class="result" type="button" data-i="' + i + '" aria-expanded="false">' +
+    return '<li class="swipeable" data-rid="' + esc(r.id) + '" data-sk="' + esc(selKey(r)) + '"><div class="swrap"><button class="swipe-got" type="button" tabindex="-1" data-i="' + i + '">Got it?</button><button class="swipe-btn" type="button" tabindex="-1" data-i="' + i + '" data-step="0">Remove?</button><button class="result" type="button" data-i="' + i + '" aria-expanded="false">' +
       (r.th ? '<img loading="lazy" alt="" src="' + esc(r.th) + '">' : '<div class="cover-ph"></div>') +
       '<span><strong>' + esc(r.a) + ' - ' + esc(r.t) + '</strong><small class="meta">' + esc(meta) + '</small><small class="lab">' + esc(lab) + '</small>' +
       '<small class="logline">On your Discogs wants</small></span></button></div></li>';
@@ -4307,7 +4308,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 163";
+  var PAGE_BUILD = "11 Dec 2026, build 164";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5714,9 +5715,10 @@ html.standalone #splash { display:flex; }
     b.disabled = false;
     b.setAttribute("data-step", "0");
   }
-  function swSetOpen(li, on) {
-    swRes(li).style.transform = on ? "translateX(-" + SW + "px)" : "";
-    li.classList.toggle("sw-open", on);
+  function swSetOpen(li, on, right) {
+    swRes(li).style.transform = on ? "translateX(" + (right ? "" : "-") + SW + "px)" : "";
+    li.classList.toggle("sw-open", on && !right);
+    li.classList.toggle("sw-open-r", on && !!right);
     var b = swBtn(li);
     if (b) b.tabIndex = on ? 0 : -1;
     if (!on) swReset(li);
@@ -5734,7 +5736,7 @@ html.standalone #splash { display:flex; }
     sw.li = li;
     sw.x0 = ev.touches[0].clientX;
     sw.y0 = ev.touches[0].clientY;
-    sw.base = li.classList.contains("sw-open") ? -SW : 0;
+    sw.base = li.classList.contains("sw-open") ? -SW : li.classList.contains("sw-open-r") ? SW : 0;
     sw.cur = sw.base;
     sw.horiz = null;
   }
@@ -5747,7 +5749,7 @@ html.standalone #splash { display:flex; }
     }
     if (!sw.horiz) return;
     ev.preventDefault();
-    sw.cur = Math.max(-SW, Math.min(0, sw.base + dx));
+    sw.cur = Math.max(-SW, Math.min(sw.li.querySelector(".swipe-got") ? SW : 0, sw.base + dx));
     swRes(sw.li).style.transform = "translateX(" + sw.cur + "px)";
   }
   function swTouchEnd() {
@@ -5755,7 +5757,8 @@ html.standalone #splash { display:flex; }
     var li = sw.li;
     swRes(li).style.transition = "";
     if (sw.horiz) {
-      swSetOpen(li, sw.cur < -SW / 2);
+      if (sw.cur > SW / 2) swSetOpen(li, true, true);
+      else swSetOpen(li, sw.cur < -SW / 2);
       sw.blockClick = Date.now() + 400;
     }
     sw.li = null;
@@ -5916,6 +5919,15 @@ html.standalone #splash { display:flex; }
       (slow ? " Discogs asked us to slow down. Wait a minute and tap again for the other " + (t.length - done) + "." :
         failed.length ? " " + failed.length + " could not be done: " + failed[0].replace(/\.$/, "") + "." : "") +
       (bulkSold.stop && left > 0 ? " Stopped with " + left + " left." : ""));
+  }
+
+  // Swipe a want right: it opens the full record card to choose the shelf and condition. Saving adds it to Discogs and takes it off your wants.
+  async function gotIt(r) {
+    if (!r) return;
+    showTab("scan");
+    await pick({ id: r.id, thumb: r.th });
+    $("addDiscogs").checked = true;
+    toast("Pick a shelf and condition, then Save. It comes off your wants.");
   }
 
   async function swipeRemoveStep(b) {
@@ -8400,7 +8412,7 @@ html.standalone #splash { display:flex; }
     if (!btn) return;
     if (Date.now() < sw.blockClick) return;
     var li = btn.closest("li");
-    if (li.classList.contains("sw-open")) { swSetOpen(li, false); return; }
+    if (li.classList.contains("sw-open") || li.classList.contains("sw-open-r")) { swSetOpen(li, false); return; }
     var r = coll.view[Number(btn.getAttribute("data-i"))];
     if (r && coll.sel.on) { toggleSel(r); return; }
     if (r) openSheet(r);
@@ -8600,6 +8612,8 @@ html.standalone #splash { display:flex; }
   $("collList").addEventListener("click", function (ev) {
     var b = ev.target.closest ? ev.target.closest(".swipe-btn") : null;
     if (b) swipeRemoveStep(b);
+    var g = ev.target.closest ? ev.target.closest(".swipe-got") : null;
+    if (g) gotIt(coll.view[Number(g.getAttribute("data-i"))]);
   });
   var collTimer;
   $("collSearch").addEventListener("input", function () {
