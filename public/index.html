@@ -1246,6 +1246,7 @@ html.standalone #splash { display:flex; }
       <div class="dup" id="dupBox" hidden></div>
       <div id="wantBox" hidden></div>
       <div class="stats" id="stats"></div>
+      <div id="ownBox">
       <div class="grid2">
         <div>
           <label class="field" for="condition">Media condition</label>
@@ -1301,6 +1302,7 @@ html.standalone #splash { display:flex; }
           <input id="askNow" inputmode="decimal" autocomplete="off" placeholder="12.50">
           <p class="coll-note" id="listNowNote" style="margin:6px 0 0"></p>
         </div>
+      </div>
       </div>
       <div class="btn-row">
         <div class="row-ib back-first">
@@ -1713,13 +1715,14 @@ html.standalone #splash { display:flex; }
   }
 
   function sortLocs() {
-    state.locs.sort(function (x, y) { return x.name.localeCompare(y.name, undefined, { numeric: true }); });
+    state.locs.sort(function (x, y) { return x.name === "Wants" ? -1 : y.name === "Wants" ? 1 : x.name.localeCompare(y.name, undefined, { numeric: true }); });
   }
 
   function syncNewLocBox() {
     $("newLocBox").hidden = $("location").value !== NEW_LOC;
     syncPick($("location"));
     syncLocEdit();
+    syncWantsMode();
   }
 
   function renderLocSelect(pick) {
@@ -1730,7 +1733,8 @@ html.standalone #splash { display:flex; }
       return '<option value="' + esc(l.name) + '">' + esc(l.name) + (l.count ? " (" + l.count + ")" : "") + '</option>';
     }).join("") + '<option value="' + NEW_LOC + '">Add a new location...</option>';
     var has = state.locs.some(function (l) { return l.name === want; });
-    sel.value = has ? want : (state.locs.length ? state.locs[0].name : NEW_LOC);
+    var firstReal = state.locs.filter(function (l) { return l.name !== "Wants"; })[0];
+    sel.value = has ? want : (firstReal ? firstReal.name : NEW_LOC);
     syncNewLocBox();
   }
 
@@ -1764,7 +1768,8 @@ html.standalone #splash { display:flex; }
     $("newLoc").value = "";
     $("newLocMsg").innerHTML = "";
     syncNewLocBox();
-    try { localStorage.setItem("rs_location", name); } catch (e) {}
+    try { if (name !== "Wants") localStorage.setItem("rs_location", name); } catch (e) {}
+    syncWantsMode();
   }
 
   function createLocation(name) {
@@ -2200,6 +2205,16 @@ html.standalone #splash { display:flex; }
     box.hidden = false;
   }
 
+  // Wants is a location. Choosing it swaps the form for one button that adds the release to your Discogs wantlist.
+  function wantsMode() { return $("location").value === "Wants"; }
+  function syncWantsMode() {
+    var on = wantsMode(), box = $("ownBox"), ed = $("locEditBtn");
+    if (box) box.hidden = on;
+    if (ed && on) ed.hidden = true;
+    if (on) setLbl("saveBtn", "Add to wants");
+    else if (state.detail) { try { renderListNow(); } catch (e) { setLbl("saveBtn", "Log record"); } }
+  }
+
   // Wants: your own Discogs wantlist, shown under the release you are looking at
   function renderWant(d) {
     var box = $("wantBox"), w = d.wl;
@@ -2209,16 +2224,17 @@ html.standalone #splash { display:flex; }
     if (w.on) { box.className = "dup info"; box.innerHTML = "<p><strong>On your wants</strong> on Discogs.</p>" + btn("remove", "Remove from wants"); }
     else if (w.other && w.other.length) {
       box.className = "dup info";
-      box.innerHTML = "<p><strong>You want another pressing of this:</strong><br>" + w.other.map(function (o) { return esc(o.t); }).join("<br>") + "</p>" + btn("add", "Add this pressing too");
-    } else { box.className = "want-plain"; box.innerHTML = btn("add", "Add to wants"); }
+      box.innerHTML = "<p><strong>You want another pressing of this:</strong><br>" + w.other.map(function (o) { return esc(o.t); }).join("<br>") + "</p>";
+    } else { box.hidden = true; box.innerHTML = ""; return; }
     box.hidden = false;
-    box.onclick = function (e) { var b = e.target.closest("[data-w]"); if (b && !d.wlBusy) wantSet(d, b.getAttribute("data-w") === "add"); };
+    box.onclick = function (e) { var b = e.target.closest("[data-w]"); if (b && !d.wlBusy) wantSet(d, false); };
   }
   async function wantSet(d, add) {
     d.wlBusy = true; renderWant(d);
     try {
       var out = await api("/api/wants/set", { id: d.id, master: d.master_id || "", title: [d.artist, d.title].filter(Boolean).join(" - "), add: add });
       d.wl = out.wl; toast(add ? "Added to your Discogs wants." : "Removed from your wants.");
+      loadLocationList();
     } catch (e) { toast(e.message || "Could not change your wants."); }
     d.wlBusy = false;
     if (state.detail === d) renderWant(d);
@@ -2255,6 +2271,7 @@ html.standalone #splash { display:flex; }
     renderListNow();
     renderDup(d);
     renderWant(d);
+    syncWantsMode();
     $("detailSec").hidden = false;
     paintClear();
     scrollToDetail();
@@ -2376,6 +2393,7 @@ html.standalone #splash { display:flex; }
   function saveClick() {
     var d = state.detail;
     if (!d) return;
+    if (wantsMode()) { save(d, { notes: "", addDiscogs: false }); return; }
     var typed = $("notes").value.trim();
     var notes = selectedFlags().concat(typed ? [typed] : []).join("; ");
     var btn = $("saveBtn");
@@ -2408,13 +2426,14 @@ html.standalone #splash { display:flex; }
       $("location").focus();
       return;
     }
-    var problem = listNowProblem(release);
+    var wm = loc === "Wants";
+    var problem = wm ? "" : listNowProblem(release);
     if (problem) { setStatus(problem, "error"); return; }
     $("saveBtn").disabled = true;
     $("manualBtn").disabled = true;
     setStatus("Logging", "busy");
     try {
-      var listing = !!(ln.mode && release && release.id);
+      var listing = !wm && !!(ln.mode && release && release.id);
       var out = await api("/api/save", {
         location: loc,
         release: release,
@@ -2423,11 +2442,14 @@ html.standalone #splash { display:flex; }
         notes: extra.notes,
         add_to_discogs: !!extra.addDiscogs,
         allow_duplicate: !!state.allowDup,
-        ask_price: listing ? listNowPrice() : ""
+        ask_price: listing ? listNowPrice() : "",
+        master: release.master_id || ""
       });
-      rememberLocation(loc);
+      if (wm) loadLocationList(); else rememberLocation(loc);
       if (out.collection === "added") addLocalCollectionItem(release);
-      var msg = "Logged. " + out.total + " in the log.";
+      if (wm && out.wanted === "added") { release.wl = { on: true, other: [] }; }
+      var msg = wm ? (out.wanted === "added" ? "Added to your wants." : "Kept under Wants here, but Discogs said: " + out.wanted + ".") : "Logged. " + out.total + " in the log.";
+      if (out.bought) msg += " Taken off your wants.";
       if (out.copies > 1) msg += " You now have " + out.copies + " copies of this release.";
       if (out.collection === "added") {
         msg += out.fields === "saved" ? " Added to Discogs with its condition and notes."
@@ -2750,7 +2772,7 @@ html.standalone #splash { display:flex; }
 
   function soldFormHtml(r) {
     var x = r.sale || {}, cur = x.currency || "GBP", names = [];
-    state.locs.forEach(function (l) { if (names.indexOf(l.name) === -1) names.push(l.name); });
+    state.locs.forEach(function (l) { if (l.name !== "Wants" && names.indexOf(l.name) === -1) names.push(l.name); });
     (coll.soldItems || []).forEach(function (i) { var v = i.sale && i.sale.location; if (v && names.indexOf(v) === -1) names.push(v); });
     return '<div class="sold-form"><label class="field" for="soldPrice">Sale price (' + esc(cur) + ')</label>' +
       '<input id="soldPrice" inputmode="decimal" autocomplete="off" placeholder="12.50" value="' + esc(Number(x.price) ? x.price : "") + '">' +
@@ -4216,7 +4238,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 154";
+  var PAGE_BUILD = "11 Dec 2026, build 155";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4919,7 +4941,7 @@ html.standalone #splash { display:flex; }
   function soldAssignHtml(items) {
     var names = ["Sold"];
     Object.keys(coll.locCounts).forEach(function (k) { if (names.indexOf(k) === -1) names.push(k); });
-    state.locs.forEach(function (l) { if (names.indexOf(l.name) === -1) names.push(l.name); });
+    state.locs.forEach(function (l) { if (l.name !== "Wants" && names.indexOf(l.name) === -1) names.push(l.name); });
     var rest = names.slice(1).sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); });
     return '<p class="coll-note" style="margin-bottom:14px">They stay in your log. Their grade and notes are not changed.</p>' +
       '<label class="field">Location</label><select class="sasg-loc"><option value="">Do not change</option><option value="Sold">Sold</option>' +
@@ -5035,7 +5057,7 @@ html.standalone #splash { display:flex; }
     coll.sheet.r = single ? coll.sheet.r : null;
     var names = {};
     Object.keys(coll.locCounts).forEach(function (k) { names[k] = 1; });
-    state.locs.forEach(function (l) { names[l.name] = 1; });
+    state.locs.forEach(function (l) { if (l.name !== "Wants") names[l.name] = 1; });
     var locs = Object.keys(names).sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); });
     var unlogged = items.filter(function (it) { return !coll.logIdx[String(it.id)]; }).length;
     $("sheetTitle").textContent = items.length === 1 ? items[0].artist + " - " + items[0].title : items.length + " records";
@@ -8544,6 +8566,7 @@ html.standalone #splash { display:flex; }
   });
 
   $("saveBtn").addEventListener("click", saveClick);
+  $("location").addEventListener("change", syncWantsMode);
 
   $("listNowSeg").addEventListener("click", function (ev) {
     var b = ev.target.closest ? ev.target.closest("button[data-ln]") : null;

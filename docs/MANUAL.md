@@ -511,11 +511,13 @@ The picture is kept privately in your app with no public link, and it clears its
 
 RecordScan works with the wantlist you already keep on Discogs. It does not keep a second one.
 
-- When you open a release (after a scan or a search), a line under the details says **On your wants** if that exact pressing is on your list, with a **Remove from wants** button. Handy after you buy a record: scan it, tap Remove.
-- If a different pressing of the same album is on your list, it says **You want another pressing of this** and names it. **Add this pressing too** adds the one you are looking at.
-- Otherwise there is a single **Add to wants** button. One tap, no notes. Add notes or a rating on Discogs if you want them.
+**Wants is a location.** It sits at the top of the Location picker, always there, and you cannot rename or delete it. Scan or search a record you do not own, choose **Wants**, and the button becomes **Add to wants**. One tap puts it on your Discogs wantlist and keeps a copy under Wants in your log. The condition, notes and listing boxes disappear, because they do not apply to a record you do not own yet.
+
+- Records under Wants are not counted as yours. They stay out of the log total, your stock and anything to do with selling.
+- **Bought it?** Scan it and log it to a real location as normal. RecordScan takes it off your Discogs wantlist and out of Wants for you, and says so.
+- When you open a release, a line under the details says **On your wants** if that exact pressing is on your list, with a **Remove from wants** button. If a different pressing of the same album is on your list, it says **You want another pressing of this** and names it.
 - The list is read from Discogs and kept for six hours so scans stay quick. Adding or removing from RecordScan updates it straight away. If you change your wantlist on Discogs, RecordScan catches up within six hours.
-- It uses your normal Discogs token. If the line does not appear, check **Check my setup**.
+- It uses your normal Discogs token. Notes and ratings are not set here; add them on Discogs if you want them.
 
 ## Royal Mail QR codes by email (optional)
 

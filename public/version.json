@@ -1,5 +1,5 @@
 {
-  "build": 154,
-  "date": "11 Dec 2026",
-  "notes": "Wants: if your wantlist cannot be read, the release page says why."
+  "build": 155,
+  "date": "12 Dec 2026",
+  "notes": "Wants is now a location. Choose it and the button adds the record to your Discogs wantlist; logging it anywhere else takes it off."
 }
