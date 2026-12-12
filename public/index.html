@@ -2209,12 +2209,12 @@ html.standalone #splash { display:flex; }
   var wantSyncAt = 0, wantSyncBusy = false;
   async function syncWants(force, quiet) {
     if (wantSyncBusy) return;
-    if (!force && Date.now() - wantSyncAt < 5 * 60 * 1000) return;
+    if (!force && Date.now() - wantSyncAt < 60 * 1000) return;
     wantSyncBusy = true;
     var btn = $("wantSyncBtn");
     if (btn) { btn.disabled = true; btn.textContent = "Syncing..."; }
     try {
-      var out = await api("/api/wants/sync", { force: !!force });
+      var out = await api("/api/wants/sync", { force: true });
       wantSyncAt = Date.now();
       if (out.added || out.removed) { await loadLocationList(); await loadLog(); }
       if (!quiet) toast("Wants synced with Discogs: " + out.total + " on your list" + (out.added ? ", " + out.added + " new" : "") + (out.removed ? ", " + out.removed + " gone" : "") + ".");
@@ -4306,7 +4306,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 160";
+  var PAGE_BUILD = "11 Dec 2026, build 161";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -8663,6 +8663,7 @@ html.standalone #splash { display:flex; }
   renderFlags();
   loadLocationList();
   syncWants(false, true);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) syncWants(false, true); });
   api("/api/config").then(function (cfg) {
     state.currency = cfg.currency || "GBP";
     state.addDefault = !!cfg.add_to_discogs_default;

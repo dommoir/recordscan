@@ -1,5 +1,5 @@
 {
-  "build": 160,
+  "build": 161,
   "date": "12 Dec 2026",
-  "notes": "Wants mirrors your Discogs wantlist: added or removed on Discogs, it shows in the app, and you can browse it as a location."
+  "notes": "Wants sync always reads Discogs fresh, and runs when you switch back to the app."
 }

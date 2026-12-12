@@ -1094,7 +1094,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 160";
+const SERVER_BUILD = "11 Dec 2026, build 161";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -3309,7 +3309,7 @@ const handle = async (req) => {
         return reply(d);
       }
       if (route === "/wants/set") return reply(await wantsSet(body));
-      if (route === "/wants/sync") return reply(await syncWants(body.force === true));
+      if (route === "/wants/sync") return reply(await syncWants(true));
       if (route === "/save") return reply(await saveRow(body));
       if (route === "/undo") return reply(await undoLast());
       if (route === "/collection/remove") return reply(await removeCopy(body.id, body.instance_id));
