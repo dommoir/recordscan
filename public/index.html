@@ -2266,7 +2266,13 @@ html.standalone #splash { display:flex; }
     var btn = function (act, label) { return '<button class="btn" type="button" data-w="' + act + '"' + (d.wlBusy ? " disabled" : "") + ">" + (d.wlBusy ? "Working..." : label) + "</button>"; };
     if (w.on) {
       box.className = "dup info";
-      box.innerHTML = "<p><strong>On your wants</strong> on Discogs. Pick a shelf below and save to move it into your collection. That takes it off your wants.</p>" +
+      var real = state.locs.filter(function (l) { return l.name !== "Wants"; }), cur = $("location").value;
+      if (!real.some(function (l) { return l.name === cur; })) cur = real[0] ? real[0].name : "";
+      box.innerHTML = "<p><strong>On your wants</strong> on Discogs.</p>" +
+        (real.length
+          ? '<label class="field" for="wantLoc">Got it? Choose the shelf</label><select id="wantLoc">' + real.map(function (l) { return '<option value="' + esc(l.name) + '"' + (l.name === cur ? " selected" : "") + ">" + esc(l.name) + "</option>"; }).join("") + "</select>" +
+            '<button class="btn primary" type="button" data-w="got"' + (d.wlBusy ? " disabled" : "") + ">Add to collection</button><p class=\"coll-note\">Adds it to your Discogs collection and takes it off your wants. Set condition below first if you like.</p>"
+          : '<p class="coll-note">Add a shelf in the Location picker at the top first, then save.</p>') +
         btn("remove", d.wlSure ? "Really remove from wants?" : "Just remove from wants");
     }
     else if (w.other && w.other.length) {
@@ -2274,9 +2280,18 @@ html.standalone #splash { display:flex; }
       box.innerHTML = "<p><strong>You want another pressing of this:</strong><br>" + w.other.map(function (o) { return esc(o.t); }).join("<br>") + "</p>";
     } else { box.hidden = true; box.innerHTML = ""; return; }
     box.hidden = false;
+    box.onchange = function (e) { if (e.target.id === "wantLoc") { var ls = $("location"); ls.value = e.target.value; syncPick(ls); syncNewLocBox(); syncWantsMode(); } };
     box.onclick = function (e) {
       var b = e.target.closest("[data-w]");
       if (!b || d.wlBusy) return;
+      if (b.getAttribute("data-w") === "got") {
+        var v = $("wantLoc") ? $("wantLoc").value : "";
+        if (!v) return;
+        var ls = $("location"); ls.value = v; syncPick(ls); syncNewLocBox(); syncWantsMode();
+        if ($("saveBtn").disabled) { toast("You already own a copy. Tap Log another copy first."); return; }
+        $("saveBtn").click();
+        return;
+      }
       if (!d.wlSure) { d.wlSure = true; renderWant(d); setTimeout(function () { if (d.wlSure && !d.wlBusy) { d.wlSure = false; if (state.detail === d) renderWant(d); } }, 5000); return; }
       d.wlSure = false;
       wantSet(d, false);
@@ -4318,7 +4333,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 165";
+  var PAGE_BUILD = "11 Dec 2026, build 166";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5940,7 +5955,7 @@ html.standalone #splash { display:flex; }
     try { last = localStorage.getItem("rs_location") || ""; } catch (e) {}
     var real = state.locs.filter(function (l) { return l.name !== "Wants"; });
     var pickLoc = real.some(function (l) { return l.name === last; }) ? last : (real[0] ? real[0].name : "");
-    if (pickLoc) { sel.value = pickLoc; syncNewLocBox(); }
+    if (pickLoc) { sel.value = pickLoc; syncPick(sel); syncNewLocBox(); }
     syncWantsMode();
     $("addDiscogs").checked = true;
     toast("Pick a shelf and condition, then Save. It comes off your wants.");
