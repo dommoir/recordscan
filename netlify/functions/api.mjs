@@ -846,7 +846,8 @@ async function saveRow(p) {
 
 async function removeLogRow(id, at) {
   const rows = await readLog();
-  const i = rows.findIndex((r) => r.discogs_id === String(id) && isActive(r) && (!at || r.logged_at === at));
+  // Without a named entry, never pick a Wants entry: it is not a copy you own
+  const i = rows.findIndex((r) => r.discogs_id === String(id) && (at ? isActive(r) && r.logged_at === at : isOwned(r)));
   if (i === -1) throw new ApiError("That log entry was not found.", 404);
   rows.splice(i, 1);
   await saveLog(rows);
@@ -1093,7 +1094,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 157";
+const SERVER_BUILD = "11 Dec 2026, build 158";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {

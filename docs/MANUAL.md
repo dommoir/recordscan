@@ -515,6 +515,7 @@ RecordScan works with the wantlist you already keep on Discogs. It does not keep
 
 - Records under Wants are not counted as yours. They stay out of the log total, your stock and anything to do with selling.
 - **Already logged somewhere?** Open the record, tap its location and choose **Wants** under Move to. Your copy stays where it is, and a separate Wants entry is added and goes on your Discogs wantlist, for wanting another copy. Moving a Wants entry to a real location means you bought it, and it comes off the wantlist.
+- **Take it off the wants:** open the record. The Wants entry has its own **Remove from wants** button. It removes only that entry and the wantlist item, never your copies or their log entries. Removing or selling a copy leaves the Wants entry alone.
 - **Bought it?** Scan it and log it to a real location as normal. RecordScan takes it off your Discogs wantlist and out of Wants for you, and says so.
 - When you open a release, a line under the details says **On your wants** if that exact pressing is on your list, with a **Remove from wants** button. If a different pressing of the same album is on your list, it says **You want another pressing of this** and names it.
 - The list is read from Discogs and kept for six hours so scans stay quick. Adding or removing from RecordScan updates it straight away. If you change your wantlist on Discogs, RecordScan catches up within six hours.

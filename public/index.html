@@ -3107,6 +3107,12 @@ html.standalone #splash { display:flex; }
     return '<div class="copies">' + rows.map(function (x) {
       var t = new Date(String(x.at).replace(" ", "T"));
       var when = isNaN(t.getTime()) ? x.at : t.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+      if (x.location === "Wants") {
+        return '<div class="copy"><div class="line"><p class="copy-t"><strong>Wants</strong> <span class="coll-note">on your Discogs wantlist, added ' + esc(when) + '</span></p>' +
+          '<button class="ib" type="button" data-act="locedit" data-at="' + esc(x.at) + '" aria-label="I bought it: move to a location" title="I bought it: move to a location">' + ico("edit") + '</button></div>' +
+          '<div class="locedit" hidden></div>' +
+          '<div class="line" style="margin-top:8px"><button class="btn mini" type="button" data-act="locwantrm" data-at="' + esc(x.at) + '">Remove from wants</button></div></div>';
+      }
       return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(x.location || "No location") + '</strong> <span class="coll-note">logged ' + esc(when) + '</span></p>' +
         '<button class="ib" type="button" data-act="locedit" data-at="' + esc(x.at) + '" aria-label="Change location" title="Change location">' + ico("edit") + '</button></div>' +
         '<div class="locedit" hidden></div>' +
@@ -3536,6 +3542,22 @@ html.standalone #splash { display:flex; }
     var row = coll.log.filter(function (x) { return String(x.id) === String(r.id) && x.at === at; })[0];
 
     if (act === "loccancel") { ed.hidden = true; ed.innerHTML = ""; return; }
+
+    if (act === "locwantrm") {
+      // Takes only the Wants entry off. Any copies you own, and their log entries, are left alone.
+      var wbtns = copy.querySelectorAll("button");
+      Array.prototype.forEach.call(wbtns, function (b) { b.disabled = true; });
+      try { await api("/api/wants/set", { id: r.id, add: false }); }
+      catch (e) {
+        ed.hidden = false; ed.innerHTML = '<p class="status error">' + esc(e.message) + '</p>';
+        Array.prototype.forEach.call(wbtns, function (b) { b.disabled = false; });
+        return;
+      }
+      coll.log = coll.log.filter(function (y) { return !(String(y.id) === String(r.id) && y.location === "Wants"); });
+      buildLogIndex(); renderFilters(); renderColl(); renderSheet(); loadLocationList();
+      toast("Taken off your wants. Your other copies are untouched.");
+      return;
+    }
 
     if (act === "locedit") {
       var locs = Object.keys(coll.locCounts);
@@ -4245,7 +4267,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 157";
+  var PAGE_BUILD = "11 Dec 2026, build 158";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5698,7 +5720,7 @@ html.standalone #splash { display:flex; }
   // Which log entry belongs to this copy? Match by time added. Never guess when it is unclear.
   function pickLogEntry(item) {
     if (isSoldCopy(item)) return null;   // a sold copy belongs to a sale, not to a record in stock
-    var rows = coll.log.filter(function (x) { return String(x.id) === String(item.id); });
+    var rows = coll.log.filter(function (x) { return String(x.id) === String(item.id) && x.location !== "Wants"; });
     if (!rows.length) return null;
     var nCopies = coll.counts[String(item.id)] || 1;
     var t0 = item.d ? new Date(item.d).getTime() : NaN;
@@ -5717,7 +5739,7 @@ html.standalone #splash { display:flex; }
   // opts.entry names the log entry to use (an order marks the green ones). opts.quiet skips the redraws, which the caller does once at the end.
   async function retireCopy(item, mode, opts) {
     var entry = opts && opts.entry !== undefined ? opts.entry : pickLogEntry(item);
-    var hadLog = coll.log.some(function (x) { return String(x.id) === String(item.id); });
+    var hadLog = coll.log.some(function (x) { return String(x.id) === String(item.id) && x.location !== "Wants"; });
     var cameFrom = item.fo;
     if (mode === "sold") {
       // The copy goes to the Sold folder on Discogs, so it stays a record in your collection

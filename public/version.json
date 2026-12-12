@@ -1,5 +1,5 @@
 {
-  "build": 157,
+  "build": 158,
   "date": "12 Dec 2026",
-  "notes": "Wanting another copy of a record you own keeps your copy and adds a separate Wants entry."
+  "notes": "A Wants entry has its own Remove from wants button, and removing or selling a copy never touches it."
 }
