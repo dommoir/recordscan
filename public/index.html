@@ -1247,7 +1247,6 @@ html.standalone #splash { display:flex; }
     <div class="detail">
       <div class="detail-head" id="detailHead"></div>
       <div class="dup" id="dupBox" hidden></div>
-      <div id="wantBox" hidden></div>
       <div class="stats" id="stats"></div>
       <div id="ownBox">
       <div class="grid2">
@@ -1307,6 +1306,7 @@ html.standalone #splash { display:flex; }
         </div>
       </div>
       </div>
+      <div id="wantBox" hidden style="margin-top:12px"></div>
       <div class="btn-row">
         <div class="row-ib back-first">
           <button class="ib" id="backBtn" type="button" aria-label="Back to results" title="Back to results"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 6l-6 6 6 6M4 12h16"/></svg></button>
@@ -2263,7 +2263,9 @@ html.standalone #splash { display:flex; }
   // Wants: your own Discogs wantlist, shown under the release you are looking at
   function renderWant(d) {
     var box = $("wantBox"), w = d.wl;
-    $("wantAddBtn").hidden = !d.id || !!(w && w.on);   // already on your wants: nothing to add
+    $("saveBtn").hidden = false;
+    $("wantAddBtn").hidden = !d.id || !!(w && w.on);
+    $("saveBtn").hidden = !!(w && w.on && !w.err);   // already on your wants: nothing to add
     if (!w) { box.hidden = true; box.innerHTML = ""; return; }
     if (w.err) { box.className = "dup info"; box.innerHTML = "<p><strong>Wants:</strong> " + esc(w.err) + "</p>"; box.hidden = false; box.onclick = null; return; }
     var btn = function (act, label) { return '<button class="btn" type="button" data-w="' + act + '"' + (d.wlBusy ? " disabled" : "") + ">" + (d.wlBusy ? "Working..." : label) + "</button>"; };
@@ -4337,7 +4339,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 169";
+  var PAGE_BUILD = "11 Dec 2026, build 170";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
