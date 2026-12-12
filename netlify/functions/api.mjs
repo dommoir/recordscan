@@ -806,7 +806,7 @@ async function saveRow(p) {
   const toWants = row.location === WANTS_LOC;
   if (toWants) { row.status = "want"; row.condition = ""; row.sleeve_condition = ""; row.ask_price = ""; }
   let fieldsState = "none";
-  if (rid && p.add_to_discogs && !toWants) {
+  if (rid && !toWants) {   // a record on a shelf is always in your Discogs collection
     try {
       const have = p.allow_duplicate ? 0 : await once("have", () => collectionCopies(rid));
       if (have > 0) {
@@ -1094,7 +1094,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 168";
+const SERVER_BUILD = "11 Dec 2026, build 169";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1533,10 +1533,29 @@ async function updateLogRow(id, at, location) {
     row.status = "";
     try { await wantsSet({ id: rid, add: false, keepLog: true }); wants = "removed"; }
     catch (e) { wants = "failed (" + e.message + ")"; }
+    try { row.in_discogs_collection = (await addToCollection(rid, {})).status; } catch (e) { row.in_discogs_collection = "failed (" + e.message + ")"; }
   }
   if (!kept) row.location = loc;
   await saveLog(rows);
   return { updated: true, location: kept ? str(row.location) : loc, wants, kept };
+}
+
+// Shelf entries the phone found missing from your Discogs collection: add each one, with its condition and notes.
+async function addMissing(list) {
+  const items = Array.isArray(list) ? list.slice(0, 15) : [];
+  const rows = await readLog();
+  const out = [];
+  for (const it of items) {
+    const row = rows.find((r) => r.discogs_id === str(it.id) && r.logged_at === str(it.at) && isOwned(r));
+    if (!row) { out.push({ id: it.id, at: it.at, status: "not found" }); continue; }
+    try {
+      const added = await addToCollection(row.discogs_id, { condition: str(row.condition), sleeve: str(row.sleeve_condition), notes: commentsOf(row.notes) });
+      row.in_discogs_collection = added.status;
+      out.push({ id: it.id, at: it.at, status: added.status });
+    } catch (e) { out.push({ id: it.id, at: it.at, status: "failed (" + e.message + ")" }); }
+  }
+  await saveLog(rows);
+  return { ok: true, results: out };
 }
 
 async function undoLast() {
@@ -3355,6 +3374,7 @@ const handle = async (req) => {
       if (route === "/discogs/push") return reply(await pushToDiscogs(body.items));
       if (route === "/log/assign") return reply(await assignLog(body.items, body.location, body.plan, body.price));
       if (route === "/log/update") return reply(await updateLogRow(body.id, body.at, body.location));
+      if (route === "/collection/addmissing") return reply(await addMissing(body.items));
       if (route === "/log/plan") return reply(await updatePlan(body.id, body.at, body.plan));
       if (route === "/log/restore") return reply(await restoreLog(body));
       if (route === "/setup/check") return reply(await setupCheck());

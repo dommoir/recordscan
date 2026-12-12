@@ -1291,7 +1291,7 @@ html.standalone #splash { display:flex; }
       <div style="height:10px"></div>
       <label class="field" for="notes">Notes</label>
       <textarea id="notes" placeholder="Promo stamp, light warp, signed"></textarea>
-      <label class="check"><input type="checkbox" id="addDiscogs"> Add to Discogs</label>
+      <label class="check" hidden><input type="checkbox" id="addDiscogs" checked> Add to Discogs</label>
       <div id="listNowBox" hidden>
         <div style="height:10px"></div>
         <label class="field">List on Discogs</label>
@@ -1326,6 +1326,7 @@ html.standalone #splash { display:flex; }
     <div class="dprog" id="digProg" hidden><span id="digProgText"></span><span class="dbar"><i id="digProgBar"></i></span></div>
     <input id="collSearch" type="search" placeholder="Search artist, title, label or style" aria-label="Search records" autocomplete="off">
     <div class="status" id="collStatus" role="status" aria-live="polite"></div>
+    <div class="dup info" id="missBox" hidden></div>
 
     <div class="seg facet-seg" id="facetSeg" role="group" aria-label="View">
       <button class="seg-b on" type="button" data-facet="loc" aria-pressed="true">Locations</button>
@@ -2658,6 +2659,7 @@ html.standalone #splash { display:flex; }
       coll.syncing = false;
       $("collRefresh").disabled = false;
       syncWants(true, true);   // Refresh from Discogs also refreshes your wants
+      try { renderMissing(); } catch (e) {}
     }
   }
 
@@ -4335,7 +4337,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 168";
+  var PAGE_BUILD = "11 Dec 2026, build 169";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4552,6 +4554,7 @@ html.standalone #splash { display:flex; }
       renderColl();
       renderSell();
       paintSales();
+      try { renderMissing(); } catch (e2) {}
     } catch (e) {
       coll.logError = true;
       renderFilters();
@@ -5701,6 +5704,44 @@ html.standalone #splash { display:flex; }
     renderFilters();
     setMode("list");
     window.scrollTo(0, 0);
+  }
+
+  // Every shelf entry should be a copy in your Discogs collection. Find the ones that are not (only against a fresh collection list).
+  function missingFromDiscogs() {
+    if (!coll.syncedAt) return [];
+    var byId = {};
+    coll.log.forEach(function (y) {
+      if (!y.id || y.location === "Wants" || y.status === "sold" || y.sold) return;
+      (byId[y.id] = byId[y.id] || []).push(y);
+    });
+    var out = [];
+    Object.keys(byId).forEach(function (id) {
+      var rows = byId[id], have = coll.counts[String(id)] || 0;
+      rows.sort(function (p, q) { return String(p.at).localeCompare(String(q.at)); });
+      rows.slice(have).forEach(function (y) { out.push(y); });
+    });
+    return out;
+  }
+  function renderMissing() {
+    var box = $("missBox"), miss = missingFromDiscogs();
+    if (!miss.length) { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    box.innerHTML = "<p><strong>" + miss.length + (miss.length === 1 ? " record is" : " records are") + " on your shelves but not in your Discogs collection.</strong></p><p class=\"coll-note\">" +
+      miss.slice(0, 8).map(function (y) { return esc((y.artist || "") + " - " + (y.title || "") + " (" + (y.location || "") + ")"); }).join("<br>") + (miss.length > 8 ? "<br>and " + (miss.length - 8) + " more" : "") +
+      '</p><button class="btn primary" type="button" id="missAdd">Add ' + (miss.length === 1 ? "it" : "them") + " to Discogs</button>";
+    $("missAdd").onclick = async function () {
+      var b = this, all = missingFromDiscogs(), done = 0, bad = 0;
+      b.disabled = true;
+      for (var i = 0; i < all.length; i += 15) {
+        b.textContent = "Adding " + Math.min(i + 15, all.length) + " of " + all.length;
+        try {
+          var out = await api("/api/collection/addmissing", { items: all.slice(i, i + 15).map(function (y) { return { id: y.id, at: y.at }; }) });
+          (out.results || []).forEach(function (r) { if (r.status === "added") done++; else bad++; });
+        } catch (e) { bad += Math.min(15, all.length - i); }
+      }
+      toast(done + " added to Discogs." + (bad ? " " + bad + " could not be added." : ""));
+      await syncCollection(true);
+    };
   }
 
   function addLocalCollectionItem(rel) {
