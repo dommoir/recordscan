@@ -2628,6 +2628,7 @@ html.standalone #splash { display:flex; }
     } finally {
       coll.syncing = false;
       $("collRefresh").disabled = false;
+      syncWants(true, true);   // Refresh from Discogs also refreshes your wants
     }
   }
 
@@ -4306,7 +4307,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 161";
+  var PAGE_BUILD = "11 Dec 2026, build 162";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
