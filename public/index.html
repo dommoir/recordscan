@@ -2236,7 +2236,7 @@ html.standalone #splash { display:flex; }
   }
   function wantRowHtml(r, i) {
     var meta = [r.y, r.f].filter(Boolean).join(", "), lab = [r.l, r.c].filter(Boolean).join(", ");
-    return '<li data-rid="' + esc(r.id) + '" data-sk="' + esc(selKey(r)) + '"><div class="swrap"><button class="result" type="button" data-i="' + i + '" aria-expanded="false">' +
+    return '<li class="swipeable" data-rid="' + esc(r.id) + '" data-sk="' + esc(selKey(r)) + '"><div class="swrap"><button class="swipe-btn" type="button" tabindex="-1" data-i="' + i + '" data-step="0">Remove?</button><button class="result" type="button" data-i="' + i + '" aria-expanded="false">' +
       (r.th ? '<img loading="lazy" alt="" src="' + esc(r.th) + '">' : '<div class="cover-ph"></div>') +
       '<span><strong>' + esc(r.a) + ' - ' + esc(r.t) + '</strong><small class="meta">' + esc(meta) + '</small><small class="lab">' + esc(lab) + '</small>' +
       '<small class="logline">On your Discogs wants</small></span></button></div></li>';
@@ -4307,7 +4307,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 162";
+  var PAGE_BUILD = "11 Dec 2026, build 163";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5925,7 +5925,7 @@ html.standalone #splash { display:flex; }
     if (b.getAttribute("data-step") === "0") {
       var only = (coll.counts[String(r.id)] || 0) <= 1;
       b.setAttribute("data-step", "1");
-      b.innerHTML = only ? 'Really remove?<small>Only copy</small>' : "Really remove?";
+      b.innerHTML = r.want ? 'Really remove?<small>Off your wants</small>' : only ? 'Really remove?<small>Only copy</small>' : "Really remove?";
       b.classList.add("sure");
       clearTimeout(sw.timer);
       sw.timer = setTimeout(function () { swReset(li); }, 5000);
@@ -5935,6 +5935,14 @@ html.standalone #splash { display:flex; }
     b.disabled = true;
     b.textContent = "Removing";
     sw.open = null;
+    if (r.want) {
+      try { await api("/api/wants/set", { id: r.id, add: false }); }
+      catch (e) { swSetOpen(li, false); setCollStatus(e.message, "error"); return; }
+      coll.log = coll.log.filter(function (y) { return !(String(y.id) === String(r.id) && y.location === "Wants"); });
+      buildLogIndex(); renderFilters(); renderColl(); loadLocationList();
+      toast("Taken off your wants.");
+      return;
+    }
     var note;
     try {
       note = await retireCopy(r, "remove");
