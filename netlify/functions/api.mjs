@@ -1094,7 +1094,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 177";
+const SERVER_BUILD = "11 Dec 2026, build 178";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1274,6 +1274,55 @@ async function markSold(id, at, order, thumb, folder) {
   if (claim) applySale(row, claim);
   await saveLog(rows);
   return { sold: true, total: rows.filter(isOwned).length, sale: claim ? { order: claim.order.id, price: row.sold_price, date: row.sold_date } : null };
+}
+
+// Move one copy of a release that is not already in the Sold folder into it. Best effort: the log is marked sold either way.
+async function moveOneToSold(rid) {
+  const user = await discogsUsername();
+  const found = await httpJson(`https://api.discogs.com/users/${user}/collection/releases/${rid}`, { headers: discogsHeaders() });
+  if (found.status !== 200) return "not in your Discogs collection";
+  const soldId = await soldFolderId(true);
+  const inst = (found.data.releases || []).find((x) => Number(x.folder_id) !== soldId);
+  if (!inst) return "already in Sold";
+  const mv = await httpJson(`https://api.discogs.com/users/${user}/collection/folders/${inst.folder_id}/releases/${rid}/instances/${inst.instance_id}`, { method: "POST", headers: discogsHeaders(true), body: { folder_id: soldId } });
+  return mv.status === 204 || mv.status === 200 ? "moved" : "Discogs would not move it (" + mv.status + ")";
+}
+
+// Posting an order marks its records sold: the oldest copies logged before the order, as many as it bought, less any already marked for it.
+// Only orders from the last 60 days, and each order once. Runs with every sales check.
+const AUTO_SOLD_DAYS = 60;
+async function autoSoldShipped(doc) {
+  const since = new Date(Date.now() - AUTO_SOLD_DAYS * 86400000).toISOString().slice(0, 10);
+  const todo = Object.entries(doc.orders).filter(([, o]) => stageOf(o.st) === "shipped" && !o.auto && String(o.n).slice(0, 10) >= since);
+  if (!todo.length) return 0;
+  const rows = await readLog();
+  const orders = ordersOf(doc);
+  let marked = 0, moves = 0;
+  for (const [oid, o] of todo) {
+    if (moves >= 6) break;   // stay well inside the time limit; the rest go on the next check
+    const want = {};
+    for (const r of (Array.isArray(o.it) && o.it.length ? o.it.map((i) => String(i.r)) : (o.rel || []).map(String)).filter(Boolean)) want[r] = (want[r] || 0) + 1;
+    const day = String(o.n).slice(0, 10);
+    for (const rel of Object.keys(want)) {
+      const already = rows.filter((r) => r.status === "sold" && r.discogs_id === rel && r.sold_order === oid).length;
+      const free = rows.filter((r) => r.discogs_id === rel && isOwned(r) && String(r.logged_at).slice(0, 10) <= day)
+        .sort((x, y) => String(x.logged_at).localeCompare(String(y.logged_at)))
+        .slice(0, Math.max(0, want[rel] - already));
+      for (const row of free) {
+        row.status = "sold";
+        row.sold_at = ukStamp();
+        row.sold_from = str(row.location);
+        row.location = SOLD_LOC;
+        const claim = claimSale(rows, orders, row, oid);
+        if (claim) applySale(row, claim);
+        try { row.in_discogs_collection = await moveOneToSold(rel); } catch (e) { row.in_discogs_collection = "move failed (" + e.message + ")"; }
+        moves++; marked++;
+      }
+    }
+    o.auto = true;
+  }
+  if (marked) await saveLog(rows);
+  return marked;
 }
 
 // Records marked sold before sales were recorded, or with no matching order at the time: try again now
@@ -2469,6 +2518,8 @@ export async function runSalesCheck({ push = true } = {}) {
   doc.orders = Object.fromEntries(keep);
   doc.base = true;
   doc.at = Date.now();
+  let autoSold = 0;
+  try { autoSold = await autoSoldShipped(doc); } catch (e) { /* the sales check carries on */ }
   await saveSales(doc);
   let sent = 0;
   if (fresh.length) sent = (await pushToPhones(saleMessage(fresh, unseenCount(doc)))).sent;
@@ -2481,7 +2532,7 @@ export async function runSalesCheck({ push = true } = {}) {
     } catch {}
     sent += (await pushToPhones({ title: "Message from " + (f.b || "a buyer"), body, tag: "msg", url: "/#sell", count: unseenCount(doc) })).sent;
   }
-  return { fresh: fresh.length, sent, ...salesView(doc, await readLog()) };
+  return { fresh: fresh.length, sent, autoSold, ...salesView(doc, await readLog()) };
 }
 
 async function markSalesSeen() {

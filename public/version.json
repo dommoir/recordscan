@@ -1,5 +1,5 @@
 {
-  "build": 177,
+  "build": 178,
   "date": "12 Dec 2026",
-  "notes": "Location and condition buttons on a record are the same size."
+  "notes": "Posting an order marks its records sold, moves them to your Discogs Sold folder, and lists them under Sold."
 }
