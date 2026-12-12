@@ -276,6 +276,7 @@
   .copy-t { margin: 0 0 6px; }
   .line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .line .copy-t { margin: 0; min-width: 0; }
+  .copy .line > .ib { flex: none; width: 48px; height: 44px; min-height: 44px; padding: 0; align-self: flex-start; display: grid; place-items: center; }
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 6px; }
   .seg-b { min-height: 38px; border: 0; background: var(--surface); color: var(--muted); font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; padding: 0 4px; }
   .result > span { min-width: 0; }
@@ -4357,7 +4358,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 176";
+  var PAGE_BUILD = "11 Dec 2026, build 177";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
