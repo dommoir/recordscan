@@ -1094,7 +1094,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 158";
+const SERVER_BUILD = "11 Dec 2026, build 159";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -3000,6 +3000,11 @@ async function wantsSet(body) {
   const res = await httpJson("https://api.discogs.com/users/" + encodeURIComponent(user) + "/wants/" + rid, { method: add ? "PUT" : "DELETE", headers: discogsHeaders(add), body: add ? {} : undefined, timeoutMs: 12000 });
   if (res.status === 401 || res.status === 403) throw new ApiError("Discogs did not allow that. Check your DISCOGS_TOKEN.", 502);
   if (add ? res.status !== 200 && res.status !== 201 : res.status !== 204 && res.status !== 404) throw new ApiError("Discogs would not change your wants: " + why(res.status) + ".", 502);
+  if (!add && res.status === 404) {
+    // "Not found" is only fine if the release really is not on the list. Check, so a miss is never hidden.
+    const real = await readWants(true).catch(() => null);
+    if (real && real.items[rid]) throw new ApiError("Discogs answered not found for release " + rid + " but still lists it on your wantlist. Remove it on Discogs.", 502);
+  }
   if (!add && !body.keepLog) {
     const rows = await readLog();
     const keep = rows.filter((r) => !(r.discogs_id === rid && isWant(r)));

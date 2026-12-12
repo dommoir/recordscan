@@ -1,5 +1,5 @@
 {
-  "build": 158,
+  "build": 159,
   "date": "12 Dec 2026",
-  "notes": "A Wants entry has its own Remove from wants button, and removing or selling a copy never touches it."
+  "notes": "Wants: a remove Discogs does not take is no longer hidden."
 }
