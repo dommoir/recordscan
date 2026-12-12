@@ -2211,8 +2211,11 @@ html.standalone #splash { display:flex; }
     var on = wantsMode(), box = $("ownBox"), ed = $("locEditBtn");
     if (box) box.hidden = on;
     if (ed && on) ed.hidden = true;
-    if (on) setLbl("saveBtn", "Add to wants");
-    else if (state.detail) { try { renderListNow(); } catch (e) { setLbl("saveBtn", "Log record"); } }
+    if (on) { $("saveBtn").disabled = false; setLbl("saveBtn", "Add to wants"); }
+    else if (state.detail) {
+      try { renderListNow(); } catch (e) { setLbl("saveBtn", "Log record"); }
+      if (!state.allowDup) renderDup(state.detail);   // an owned copy blocks Log record again, as before
+    }
   }
 
   // Wants: your own Discogs wantlist, shown under the release you are looking at
@@ -3570,13 +3573,13 @@ html.standalone #splash { display:flex; }
         Array.prototype.forEach.call(ed.querySelectorAll("button"), function (b) { b.disabled = false; });
         return;
       }
-      if (row) { row.location = val; setLDirty(row, 2, true); }
+      if (row && !(upd && upd.kept)) { row.location = val; setLDirty(row, 2, true); }
       buildLogIndex();
       renderFilters();
       renderColl();
       renderSheet();
       var wmsg = upd && upd.wants === "added" ? " On your Discogs wants now." : upd && upd.wants === "removed" ? " Taken off your wants." : upd && /^failed/.test(upd.wants || "") ? " Discogs said: " + upd.wants + "." : "";
-      toast("Location changed to " + val + "." + wmsg);
+      toast(upd && upd.kept ? (upd.wants === "added" ? "Added to your wants. Your copy stays where it is." : "Your copy stays where it is." + wmsg) : "Location changed to " + val + "." + wmsg);
       if (upd && upd.wants) { loadLocationList(); loadLog(); }
     }
   }
@@ -4242,7 +4245,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 156";
+  var PAGE_BUILD = "11 Dec 2026, build 157";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
