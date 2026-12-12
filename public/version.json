@@ -1,5 +1,5 @@
 {
-  "build": 164,
+  "build": 165,
   "date": "12 Dec 2026",
-  "notes": "Swipe a want right to say you got it: opens the record card to pick a shelf and condition."
+  "notes": "Got it opens on a real shelf. Wants card explains that saving to a shelf takes it off your wants, and removing asks first."
 }

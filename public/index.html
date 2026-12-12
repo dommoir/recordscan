@@ -2264,13 +2264,23 @@ html.standalone #splash { display:flex; }
     if (!w) { box.hidden = true; box.innerHTML = ""; return; }
     if (w.err) { box.className = "dup info"; box.innerHTML = "<p><strong>Wants:</strong> " + esc(w.err) + "</p>"; box.hidden = false; box.onclick = null; return; }
     var btn = function (act, label) { return '<button class="btn" type="button" data-w="' + act + '"' + (d.wlBusy ? " disabled" : "") + ">" + (d.wlBusy ? "Working..." : label) + "</button>"; };
-    if (w.on) { box.className = "dup info"; box.innerHTML = "<p><strong>On your wants</strong> on Discogs.</p>" + btn("remove", "Remove from wants"); }
+    if (w.on) {
+      box.className = "dup info";
+      box.innerHTML = "<p><strong>On your wants</strong> on Discogs. Pick a shelf below and save to move it into your collection. That takes it off your wants.</p>" +
+        btn("remove", d.wlSure ? "Really remove from wants?" : "Just remove from wants");
+    }
     else if (w.other && w.other.length) {
       box.className = "dup info";
       box.innerHTML = "<p><strong>You want another pressing of this:</strong><br>" + w.other.map(function (o) { return esc(o.t); }).join("<br>") + "</p>";
     } else { box.hidden = true; box.innerHTML = ""; return; }
     box.hidden = false;
-    box.onclick = function (e) { var b = e.target.closest("[data-w]"); if (b && !d.wlBusy) wantSet(d, false); };
+    box.onclick = function (e) {
+      var b = e.target.closest("[data-w]");
+      if (!b || d.wlBusy) return;
+      if (!d.wlSure) { d.wlSure = true; renderWant(d); setTimeout(function () { if (d.wlSure && !d.wlBusy) { d.wlSure = false; if (state.detail === d) renderWant(d); } }, 5000); return; }
+      d.wlSure = false;
+      wantSet(d, false);
+    };
   }
   async function wantSet(d, add) {
     d.wlBusy = true; renderWant(d);
@@ -4308,7 +4318,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 164";
+  var PAGE_BUILD = "11 Dec 2026, build 165";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5926,6 +5936,12 @@ html.standalone #splash { display:flex; }
     if (!r) return;
     showTab("scan");
     await pick({ id: r.id, thumb: r.th });
+    var sel = $("location"), last = "";
+    try { last = localStorage.getItem("rs_location") || ""; } catch (e) {}
+    var real = state.locs.filter(function (l) { return l.name !== "Wants"; });
+    var pickLoc = real.some(function (l) { return l.name === last; }) ? last : (real[0] ? real[0].name : "");
+    if (pickLoc) { sel.value = pickLoc; syncNewLocBox(); }
+    syncWantsMode();
     $("addDiscogs").checked = true;
     toast("Pick a shelf and condition, then Save. It comes off your wants.");
   }
