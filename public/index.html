@@ -2274,8 +2274,7 @@ html.standalone #splash { display:flex; }
         (real.length
           ? '<label class="field" for="wantLoc">Got it? Choose the shelf</label><select id="wantLoc">' + real.map(function (l) { return '<option value="' + esc(l.name) + '"' + (l.name === cur ? " selected" : "") + ">" + esc(l.name) + "</option>"; }).join("") + "</select>" +
             '<button class="btn primary" type="button" data-w="got"' + (d.wlBusy ? " disabled" : "") + ">Add to collection</button><p class=\"coll-note\">Adds it to your Discogs collection and takes it off your wants. Set condition below first if you like.</p>"
-          : '<p class="coll-note">Add a shelf in the Location picker at the top first, then save.</p>') +
-        btn("remove", d.wlSure ? "Really remove from wants?" : "Just remove from wants");
+          : '<p class="coll-note">Add a shelf in the Location picker at the top first, then save.</p>');
     }
     else if (w.other && w.other.length) {
       box.className = "dup info";
@@ -3179,9 +3178,8 @@ html.standalone #splash { display:flex; }
       var when = isNaN(t.getTime()) ? x.at : t.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
       if (x.location === "Wants") {
         return '<div class="copy"><div class="line"><p class="copy-t"><strong>Wants</strong> <span class="coll-note">on your Discogs wantlist, added ' + esc(when) + '</span></p>' +
-          '<button class="ib" type="button" data-act="locedit" data-at="' + esc(x.at) + '" aria-label="I bought it: move to a location" title="I bought it: move to a location">' + ico("edit") + '</button></div>' +
-          '<div class="locedit" hidden></div>' +
-          '<div class="line" style="margin-top:8px"><button class="btn mini" type="button" data-act="locwantrm" data-at="' + esc(x.at) + '">Remove from wants</button></div></div>';
+          '</div><div class="line" style="margin-top:8px"><button class="btn mini" type="button" data-act="locwantgot">Got it? Add to collection</button></div>' +
+          '<p class="coll-note">To take it off your wants, swipe it left in the Wants list.</p></div>';
       }
       return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(x.location || "No location") + '</strong> <span class="coll-note">logged ' + esc(when) + '</span></p>' +
         '<button class="ib" type="button" data-act="locedit" data-at="' + esc(x.at) + '" aria-label="Change location" title="Change location">' + ico("edit") + '</button></div>' +
@@ -3630,9 +3628,8 @@ html.standalone #splash { display:flex; }
     }
 
     if (act === "locedit") {
-      var locs = Object.keys(coll.locCounts);
-      if (locs.indexOf("Wants") === -1) locs.push("Wants");
-      locs.sort(function (x, y) { return x === "Wants" ? -1 : y === "Wants" ? 1 : x.localeCompare(y, undefined, { numeric: true }); });
+      var locs = Object.keys(coll.locCounts).filter(function (l) { return l !== "Wants"; });
+      locs.sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); });
       if (locs.length < 2) {
         ed.innerHTML = '<p class="coll-note">You have only one location so far. Log a record to another location first, then it will be here to choose.</p>' +
           '<button class="btn" type="button" data-act="loccancel">Close</button>';
@@ -3730,6 +3727,7 @@ html.standalone #splash { display:flex; }
     if (act === "selsold") { openSoldAssign(selPending.gone); return; }
     if (act === "tag") return tagAction(el);
     if (act === "plan") return planAction(el);
+    if (act === "locwantgot") { var gr = coll.sheet.r; closeSheet(); gotIt(gr); return; }
     if (act.indexOf("loc") === 0) return locAction(el);
     var copy = el.closest(".copy");
     var r = coll.sheet.r;
@@ -4337,7 +4335,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 167";
+  var PAGE_BUILD = "11 Dec 2026, build 168";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
