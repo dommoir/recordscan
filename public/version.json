@@ -1,5 +1,5 @@
 {
-  "build": 153,
+  "build": 154,
   "date": "11 Dec 2026",
-  "notes": "Wants: a release shows if it is on your Discogs wantlist, warns about another pressing you want, and can be added or removed with one tap."
+  "notes": "Wants: if your wantlist cannot be read, the release page says why."
 }

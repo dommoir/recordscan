@@ -2204,6 +2204,7 @@ html.standalone #splash { display:flex; }
   function renderWant(d) {
     var box = $("wantBox"), w = d.wl;
     if (!w) { box.hidden = true; box.innerHTML = ""; return; }
+    if (w.err) { box.className = "dup info"; box.innerHTML = "<p><strong>Wants:</strong> " + esc(w.err) + "</p>"; box.hidden = false; box.onclick = null; return; }
     var btn = function (act, label) { return '<button class="btn" type="button" data-w="' + act + '"' + (d.wlBusy ? " disabled" : "") + ">" + (d.wlBusy ? "Working..." : label) + "</button>"; };
     if (w.on) { box.className = "dup info"; box.innerHTML = "<p><strong>On your wants</strong> on Discogs.</p>" + btn("remove", "Remove from wants"); }
     else if (w.other && w.other.length) {
@@ -4215,7 +4216,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 153";
+  var PAGE_BUILD = "11 Dec 2026, build 154";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");

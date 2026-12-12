@@ -1068,7 +1068,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 153";
+const SERVER_BUILD = "11 Dec 2026, build 154";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2939,14 +2939,14 @@ async function readWants(force) {
   await store().setJSON("wants", doc);
   return doc;
 }
-// Is this release on the wantlist, and is another pressing of the same master? Quiet on failure so a release page always opens.
+// Is this release on the wantlist, and is another pressing of the same master? On failure it says why, so the release page still opens.
 async function wantInfo(id, master) {
   try {
     const doc = await readWants(false);
     const rid = str(id), m = str(master);
     const other = m ? Object.keys(doc.items).filter((k) => k !== rid && doc.items[k].m === m).slice(0, 3).map((k) => ({ id: k, t: doc.items[k].t })) : [];
     return { on: !!doc.items[rid], other };
-  } catch (e) { return null; }
+  } catch (e) { return { err: str(e && e.message).slice(0, 200) || "Could not read your wants." }; }
 }
 async function wantsSet(body) {
   const rid = str(body.id).replace(/\D/g, "").slice(0, 12);
