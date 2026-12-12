@@ -959,6 +959,13 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .msg-thread { display:flex; flex-direction:column; gap:8px; max-height:300px; overflow-y:auto; padding:2px 0 8px; }
 .msg { max-width:84%; padding:8px 11px; border-radius:14px; background:none; border:1px solid var(--line); font-size:14px; line-height:1.35; white-space:pre-wrap; overflow-wrap:anywhere; }
 .msg, .msg span, .msg-input { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
+.msg-sheet { height:92vh; height:92dvh; }
+.msg-sheet .msg-thread { max-height:none; overflow:visible; margin-top:6px; }
+.msg-sheet .msg { max-width:100%; align-self:stretch; border-radius:12px; }
+.msg-sheet .msg.me { background:var(--soft-surface, var(--line)); }
+.msg-sheet .msg b.from { display:block; font-size:12px; margin-bottom:3px; }
+.msg-sheet .msg-earlier { margin:18px 0 0; font-size:13px; color:var(--muted); font-weight:600; }
+.msg-sheet .msg-input { max-height:40vh; }
 .msg small { display:block; margin-top:3px; font-size:11px; opacity:.65; }
 .msg.me { align-self:flex-end; background:var(--line); color:var(--ink); }
 .msg.sys { align-self:center; max-width:100%; background:none; border:0; color:var(--muted); font-size:12px; text-align:center; padding:2px 0; }
@@ -1473,6 +1480,14 @@ html.standalone #splash { display:flex; }
     <button class="sheet-done" id="sheetDone" type="button" aria-label="Done" title="Done"></button>
   </div>
   <div class="sheet-body" id="sheetBody"></div>
+</div>
+<div class="sheet-back" id="msgBack" hidden></div>
+<div class="sheet msg-sheet" id="msgSheet" role="dialog" aria-modal="true" aria-labelledby="msgTitle" hidden>
+  <div class="sheet-head">
+    <div class="sheet-title" id="msgTitle"></div>
+    <button class="sheet-done" id="msgDone" type="button" aria-label="Close messages" title="Close"></button>
+  </div>
+  <div class="sheet-body" id="msgBody"></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -4340,7 +4355,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 172";
+  var PAGE_BUILD = "11 Dec 2026, build 173";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -7120,10 +7135,10 @@ html.standalone #splash { display:flex; }
   function msgHtml(o) {
     if (msg.open !== o.id) return "";
     var thread = msg.busy && !msg.list.length ? '<p class="msg-empty">Loading...</p>'
-      : msg.list.length ? '<div class="msg-thread">' + msg.list.slice().reverse().map(function (m) {
-        return '<div class="msg ' + (m.sys ? "sys" : m.me ? "me" : "them") + '"><span>' + esc(m.m) + "</span><small>" + esc(saleWhen(m.at)) + "</small></div>";
+      : msg.list.length ? '<p class="msg-earlier">The exchange, newest first</p><div class="msg-thread">' + msg.list.slice().reverse().map(function (m) {
+        return '<div class="msg ' + (m.sys ? "sys" : m.me ? "me" : "them") + '">' + (m.sys ? "" : '<b class="from">' + esc(m.me ? "You" : (o.b || "Buyer")) + "</b>") + '<span>' + esc(m.m) + "</span><small>" + esc(saleWhen(m.at)) + "</small></div>";
       }).join("") + "</div>" : '<p class="msg-empty">No messages yet.</p>';
-    return '<div class="msg-panel"><div class="msg-head"><b>Messages</b><button class="ib" type="button" data-act="msgclose" aria-label="Close messages" title="Close">' + ico("x") + '</button></div>' +
+    return '<div>' +
       '<div class="msg-quick">' + quickReplies(o).map(function (t, i) { return '<button class="chip" type="button" data-act="msgquick" data-i="' + i + '">' + esc(["Posting", "Packed", "Sent"][i] || t) + "</button>"; }).join("") +
       '<button class="chip withic" type="button" data-act="msgphoto" data-oid="' + esc(o.id) + '" aria-label="Add a condition photo" title="Add a condition photo"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("camera") + "</button></div>" +
       '<textarea id="msgInput" class="msg-input" rows="3" maxlength="2000" placeholder="Write to ' + esc(o.b || "the buyer") + '">' + esc(msg.text) + "</textarea>" +
@@ -7132,7 +7147,26 @@ html.standalone #splash { display:flex; }
   function msgBtn(o) {
     return '<button class="ib msgbtn' + (o.act ? " hot" : "") + '" type="button" data-act="msgopen" data-oid="' + esc(o.id) + '" aria-label="' + (o.act ? "Messages, new" : "Messages") + '" title="Messages">' + ico("chat") + "</button>";
   }
-  function msgRepaint() { msg.fresh = true; paintSales(); msg.fresh = false; msgGrow(); }
+  var msgY = 0;
+  function msgRepaint() {
+    msg.fresh = true; paintSales(); msg.fresh = false;
+    var o = msg.open ? orderOf(msg.open) : null, sh = $("msgSheet");
+    if (!o) {
+      if (!sh.hidden) { sh.hidden = true; $("msgBack").hidden = true; document.body.classList.remove("modal-open"); document.body.style.top = ""; window.scrollTo(0, msgY); }
+      return;
+    }
+    if (sh.hidden) {
+      msgY = window.scrollY || 0;
+      document.body.style.top = "-" + msgY + "px";
+      document.body.classList.add("modal-open");
+      sh.hidden = false; $("msgBack").hidden = false; $("msgBody").scrollTop = 0;
+    }
+    $("msgTitle").textContent = (o.b || "Buyer") + " - order " + String(o.id).replace(/^\d+-/, "");
+    var keep = document.activeElement && document.activeElement.id === "msgInput";
+    $("msgBody").innerHTML = msgHtml(o);
+    msgGrow();
+    if (keep) { var el = $("msgInput"); if (el) el.focus(); }
+  }
   // The writing box grows with what is in it (up to about half the screen), so nothing hides inside it
   function msgGrow() {
     var el = $("msgInput");
@@ -7144,7 +7178,7 @@ html.standalone #splash { display:flex; }
   function msgShow() {
     var el = $("msgInput");
     if (!el || document.activeElement !== el) return;
-    try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { el.scrollIntoView(); }
+    try { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { el.scrollIntoView(); }
   }
   function msgFocus(caret) {
     var el = $("msgInput");
@@ -7340,7 +7374,7 @@ html.standalone #splash { display:flex; }
         '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
         '<span class="acc-end"><span class="sale-count" aria-label="' + saleCount(o) + ' records">' + saleCount(o) + '</span>' +
         '<small class="acc-price">' + esc(saleMoney(o.v, o.c)) + '</small></span></button>' + msgBtn(o) + '</div>' +
-        '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) + saleItemsHtml(o) + ordHtml(o) + trackHtml(o) + msgHtml(o) + saleActionHtml(o) + "</div></li>";
+        '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) + saleItemsHtml(o) + ordHtml(o) + trackHtml(o) + saleActionHtml(o) + "</div></li>";
     }).join("");
     if (!typing) {
       paintPast();
@@ -7372,7 +7406,7 @@ html.standalone #splash { display:flex; }
       '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
       '<span class="acc-end"><b class="past-val">' + esc(saleMoney(o.v, o.c)) + "</b></span></button>" + msgBtn(o) + '</div>' +
       '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, when, c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) +
-      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b></p>" : "") + msgHtml(o) + "</div></li>";
+      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b></p>" : "") + "</div></li>";
   }
   // The old "Past orders" button is gone: the Sales tab has filters instead
   function paintPast() { var el = $("pastWrap"); if (el) el.innerHTML = ""; }
@@ -8409,6 +8443,11 @@ html.standalone #splash { display:flex; }
   $("salesList").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "trkInput") trkTyped(ev.target.value); if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   $("pastWrap").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   document.addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msgGrow(); });
+  $("msgDone").innerHTML = ico("x");
+  $("msgDone").addEventListener("click", function () { msg.open = ""; msgRepaint(); });
+  $("msgBack").addEventListener("click", function () { msg.open = ""; msgRepaint(); });
+  $("msgBody").addEventListener("click", function (ev) { var b = ev.target.closest ? ev.target.closest("button[data-act]") : null; if (b) msgAction(b.getAttribute("data-act"), b); });
+  $("msgBody").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   document.addEventListener("focusin", function (ev) { if (ev.target && ev.target.id === "msgInput") setTimeout(msgShow, 350); });
   if (window.visualViewport) window.visualViewport.addEventListener("resize", function () { setTimeout(msgShow, 50); });
   $("msgPhoto").addEventListener("change", function (ev) {

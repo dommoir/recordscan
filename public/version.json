@@ -1,5 +1,5 @@
 {
-  "build": 172,
+  "build": 173,
   "date": "12 Dec 2026",
-  "notes": "Messages: the writing box grows and stays above the keyboard, text is easy to select, and quick replies go at the top."
+  "notes": "Messages open in their own pop-up: write at the top, the exchange below, newest first."
 }
