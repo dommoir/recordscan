@@ -419,14 +419,14 @@ RecordScan can tell you when a record sells on Discogs.
 
 Netlify cannot run its own timers on a drag-and-drop site, so a free outside service visits a private address on your app every ten minutes.
 
-1. In Netlify, add an environment variable `CRON_KEY` set to a long random string (30 or more letters and numbers, no symbols). A password generator is fine. Drop the zip again so it takes effect.
+1. In Netlify, add an environment variable `CRON_KEY` set to a long random string (30 or more letters and numbers, no symbols). A password generator is fine. Then redeploy so it takes effect: Deploys, then Trigger deploy (or drop the zip again).
 2. Create a free account at a timer service such as cron-job.org and add a job:
    - **Address:** `https://YOUR-SITE.netlify.app/api/cron/sales?key=YOUR-CRON-KEY`
    - **Every:** 10 minutes
    - **Method:** GET
 3. Run the job once. The Sell tab should then say when Discogs was last checked.
 
-The address only starts a check for new sales. It cannot show your orders, log or collection. It refuses anything without the right key, and never checks Discogs more than once a minute. If the key leaks, change `CRON_KEY` and drop the zip again.
+The address only starts a check for new sales. It cannot show your orders, log or collection. It refuses anything without the right key, and never checks Discogs more than once a minute. If the key leaks, change `CRON_KEY`, redeploy, and update the cron-job.org address and the Gmail script `KEY` to match. A **401** from the timer means the key in its address does not match `CRON_KEY`.
 
 ### Turn on alerts
 
@@ -507,11 +507,28 @@ Royal Mail does not let apps fetch the QR code for a pay-as-you-go account, so R
 
 The picture is kept privately in your app with no public link, and it clears itself 14 days after you save it, since a postage QR is no use once the parcel is posted.
 
+## Wants (your Discogs wantlist)
+
+RecordScan works with the wantlist you already keep on Discogs. It does not keep a second one.
+
+**Wants is a location.** It sits at the top of the Location picker, always there, and you cannot rename or delete it. Scan or search a record you do not own, choose **Wants**, and the button becomes **Add to wants**. One tap puts it on your Discogs wantlist and keeps a copy under Wants in your log. The condition, notes and listing boxes disappear, because they do not apply to a record you do not own yet.
+
+- Records under Wants are not counted as yours. They stay out of the log total, your stock and anything to do with selling.
+- **Already logged somewhere?** Open the record, tap its location and choose **Wants** under Move to. Your copy stays where it is, and a separate Wants entry is added and goes on your Discogs wantlist, for wanting another copy. Moving a Wants entry to a real location means you bought it, and it comes off the wantlist.
+- **Take it off the wants:** open the record. The Wants entry has its own **Remove from wants** button. It removes only that entry and the wantlist item, never your copies or their log entries. Removing or selling a copy leaves the Wants entry alone.
+- **Bought it?** Scan it and log it to a real location as normal. RecordScan takes it off your Discogs wantlist and out of Wants for you, and says so.
+- When you open a release, a line under the details says **On your wants** if that exact pressing is on your list, with a **Remove from wants** button. If a different pressing of the same album is on your list, it says **You want another pressing of this** and names it.
+- **Wants mirrors Discogs.** Whatever is on your Discogs wantlist appears under Wants here, whoever added it, so you can browse Discogs and add records there. Anything you remove on Discogs drops out of Wants here. RecordScan checks when you open the app (at most every five minutes), and the **Sync wants with Discogs** button under the Location picker does it on demand.
+- **Browse them:** in the Collection tab, open Locations and tap **Wants**. Tap a record to open it, with **Remove from wants** and the move-to-a-shelf button for when you buy it.
+- It uses your normal Discogs token. Notes and ratings are not set here; add them on Discogs if you want them.
+
 ## Royal Mail QR codes by email (optional)
+
+**This is Gmail only.** The script runs in a Google account and reads Gmail, so it cannot work with Outlook, iCloud, Yahoo or other mail. If you use anything else, add the QR screenshot yourself (the section above), which works for everyone.
 
 Instead of adding the QR screenshot yourself, a small Gmail script can do it. Royal Mail emails you a "Click & Drop - Payment confirmation" when you buy postage. The script finds that email, picks out the order number and the QR code, and sends them to the matching order, with the service, the cost and the post-by date. Nothing is forwarded to anyone else: the script runs in your own Google account.
 
-Removed a QR by mistake, or it looks wrong? Open the order and tap **Reload from email**. The script looks through the last 7 days of Royal Mail emails for that order and puts the QR back. (Redeploy the script as a new version after updating it, or the button will not find anything.)
+Removed a QR by mistake, or it looks wrong? Open the order and tap **Reload QR**. The script looks through the last 7 days of Royal Mail emails for that order and puts the QR back. (Redeploy the script as a new version after updating it, or the button will not find anything.)
 
 1. In Netlify, make sure `CRON_KEY` is set (the same one the ten-minute timer uses). The script uses it as its password.
 2. Go to script.google.com and make a new project. Paste in the contents of `docs/gmail-qr.gs` from the repo.

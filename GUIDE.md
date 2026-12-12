@@ -79,8 +79,23 @@ Open it from the new icon from now on.
 - **Dark mode:** Settings, then Appearance, to choose automatic, light or dark.
 - **Selling on Vinted too:** open a record and tap **Vinted**. It copies a ready-made title and description. You add your own photos in the Vinted app and post it yourself.
 - **Proving the condition to a buyer:** on the Sales tab, open an order's messages and tap the camera button. It adds a photo of the record to your message as a link, and the link stops working after 60 days.
-- **Posting an order:** on the Sales tab, open an order and tap **Order details and status** for the address and buttons to mark it in progress or shipped. On the Sales tab, **Post** covers every order you still have to post, and **Choose orders** lets you tick just some. In Settings, under **Posting**, pick how you post. With **Click & Drop** you get the file it imports plus a packing list for each order. Advanced: add a Click & Drop API key and **C&D direct** sends the orders into Click & Drop for you (the full manual has the steps). If an order was already sent, Post skips it and offers **Send again**. Under **Order details and status** you can also keep a screenshot of the order's Royal Mail QR code, ready to show at the counter. With **Label printer** you get an address label and a packing list for each order, all on A4: the label fills the top half, which is A5, freed with one straight cut. The order number is on both, and the packing list shows where each record is stored, so you can pick from it, and its total is the records plus postage.
+- **Wants:** Wants is a location, always at the top of the Location picker. Scan a record you do not own, choose **Wants**, and tap **Add to wants**. It goes on your Discogs wantlist, and RecordScan keeps it under Wants. When you buy it, log it to a real location and it comes off your wants by itself. Wants mirrors your Discogs wantlist, so records you add on Discogs appear here too (open the app, or tap **Sync wants with Discogs**). Browse them under Collection, Locations, Wants.
+- **Posting an order:** on the Sales tab, open an order and tap **Order details and status** for the address and buttons to mark it in progress or shipped. On the Sales tab, **Post** covers every order you still have to post, and **Choose orders** lets you tick just some. In Settings, under **Posting**, pick how you post. With **Click & Drop** you get the file it imports plus a packing list for each order. Advanced: add a Click & Drop API key and **C&D direct** sends the orders into Click & Drop for you (the full manual has the steps). If an order was already sent, Post skips it and offers **Send again**. Under **Order details and status** you can also keep a screenshot of the order's Royal Mail QR code, ready to show at the counter. Advanced, and Gmail only: a small Gmail script can add that QR code for you from the Royal Mail email, and **Reload QR** brings it back if you remove it (the full manual has the steps). With **Label printer** you get an address label and a packing list for each order, all on A4: the label fills the top half, which is A5, freed with one straight cut. The order number is on both, and the packing list shows where each record is stored, so you can pick from it, and its total is the records plus postage.
 - **Help:** the question mark at the top of the app explains the screens in plain words.
+
+## Optional: check for new sales every ten minutes
+
+Only if you sell on Discogs. Without this, the app checks for sales when you open it. With it, a free timer checks every ten minutes, so alerts reach your phone on their own.
+
+1. **Make a key.** In Netlify, open your site, then Site configuration, then Environment variables. Add `CRON_KEY` set to a long random string: 30 or more letters and numbers, no symbols. A password generator is fine.
+2. **Redeploy.** In Netlify, open Deploys, then Trigger deploy, then Deploy site. A new setting only takes effect after a redeploy.
+3. **Make the timer.** Create a free account at cron-job.org and add a job:
+   - **Title:** Discogs sale scan
+   - **Address:** `https://YOUR-SITE.netlify.app/api/cron/sales?key=YOUR-CRON-KEY`
+   - **Schedule:** every 10 minutes
+4. **Test it.** Tap Test run. You want **200 OK**. The Sell tab then says when Discogs was last checked.
+
+If the test says **401**, the key in the address does not match `CRON_KEY` in Netlify. Paste it again, and redeploy if you changed `CRON_KEY`. If you use the Gmail QR script, its `KEY` must be the same value.
 
 ## Optional: sale alerts
 
@@ -88,7 +103,7 @@ Get a phone alert when something sells on Discogs.
 
 1. On iPhone the app must be on your Home Screen first (step 5).
 2. Settings, then **Turn on alerts**, then **Send a test**.
-3. For alerts to arrive on their own, follow **Set up the ten-minute timer** in the full manual: https://github.com/dommoir/recordscan/blob/main/docs/MANUAL.md#set-up-the-ten-minute-timer
+3. For alerts to arrive on their own, set up the ten-minute check above.
 
 ## Looking after it
 

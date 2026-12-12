@@ -1,5 +1,5 @@
 {
-  "build": 147,
-  "date": "11 Dec 2026",
-  "notes": "A Reload from email button brings a Royal Mail QR code back after you remove it."
+  "build": 179,
+  "date": "12 Dec 2026",
+  "notes": "Tap a record in Sold to open its details."
 }

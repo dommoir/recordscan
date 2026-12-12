@@ -276,6 +276,7 @@
   .copy-t { margin: 0 0 6px; }
   .line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .line .copy-t { margin: 0; min-width: 0; }
+  .copy .line > .ib { flex: none; width: 48px; height: 44px; min-height: 44px; padding: 0; align-self: flex-start; display: grid; place-items: center; }
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 6px; }
   .seg-b { min-height: 38px; border: 0; background: var(--surface); color: var(--muted); font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; padding: 0 4px; }
   .result > span { min-width: 0; }
@@ -328,6 +329,7 @@
     border: 0; padding: 0 8px; background: var(--accent); color: var(--accent-ink);
     font: inherit; font-weight: 700; cursor: pointer;
   }
+  .swipe-got { position: absolute; top: 0; bottom: 0; left: 0; width: 120px; z-index: 0; border: 0; padding: 0 8px; background: #1f6b3a; color: #ffffff; font: inherit; font-weight: 700; cursor: pointer; }
   .swipe-btn.sure { background: #8f1d0e; color: #ffffff; line-height: 1.3; }
   .swipe-btn small, button.btn small { display: block; font-size: 12px; font-weight: 400; }
   .swipe-btn:disabled { opacity: 0.7; }
@@ -877,7 +879,7 @@ details.flags.digital { background:rgba(var(--dig-rgb), .2); border-color:rgba(v
 .soldmonth b { font-size:16px; }
 .soldmonth span { font-weight:700; }
 .soldmonth small { grid-column:1 / -1; color:var(--muted); font-size:12px; margin-top:2px; }
-.result.soldrow { display:block; padding:12px 14px; }
+.result.soldrow { display:block; padding:12px 14px; cursor:pointer; }
 .soldrow > span { display:block; }
 .soldrow small.logline { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
 .soldrow small.logline a { color:var(--muted); font-weight:500; text-decoration:none; }
@@ -924,6 +926,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .row-ib { width:100%; box-sizing:border-box; grid-column:1 / -1; align-self:stretch; display:grid; grid-template-columns:1fr 48px; gap:8px; margin-top:8px; }
 .row-ib:has(#clearBtn[hidden]) { grid-template-columns:1fr; }
 .row-ib.back-first { grid-template-columns:48px 1fr; }
+.row-ib.back-first:has(#wantAddBtn:not([hidden])) { grid-template-columns:48px 2fr 1fr; }
+#wantAddBtn { font-size:14px; padding-left:8px; padding-right:8px; }
 .row-ib .btn { margin-top:0; }
 .row-ib .ib { width:48px; height:auto; min-height:44px; border-radius:12px; }
 .ib .lbl { display:none; }
@@ -955,6 +959,14 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .msg-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
 .msg-thread { display:flex; flex-direction:column; gap:8px; max-height:300px; overflow-y:auto; padding:2px 0 8px; }
 .msg { max-width:84%; padding:8px 11px; border-radius:14px; background:none; border:1px solid var(--line); font-size:14px; line-height:1.35; white-space:pre-wrap; overflow-wrap:anywhere; }
+.msg, .msg span, .msg-input { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
+.msg-sheet { height:92vh; height:92dvh; }
+.msg-sheet .msg-thread { max-height:none; overflow:visible; margin-top:6px; }
+.msg-sheet .msg { max-width:100%; align-self:stretch; border-radius:12px; }
+.msg-sheet .msg.me { background:var(--soft-surface, var(--line)); }
+.msg-sheet .msg b.from { display:block; font-size:12px; margin-bottom:3px; }
+.msg-sheet .msg-earlier { margin:18px 0 0; font-size:13px; color:var(--muted); font-weight:600; }
+.msg-sheet .msg-input { max-height:40vh; }
 .msg small { display:block; margin-top:3px; font-size:11px; opacity:.65; }
 .msg.me { align-self:flex-end; background:var(--line); color:var(--ink); }
 .msg.sys { align-self:center; max-width:100%; background:none; border:0; color:var(--muted); font-size:12px; text-align:center; padding:2px 0; }
@@ -962,7 +974,7 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .msg-quick { display:flex; flex-wrap:nowrap; gap:6px; margin:6px 0 8px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
 .msg-quick::-webkit-scrollbar { display:none; }
 .msg-quick .chip { flex:none; white-space:nowrap; min-height:34px; padding:0 12px; border-radius:17px; border:1px solid var(--line); background:none; color:var(--ink); font:inherit; font-size:12px; cursor:pointer; }
-.msg-input { width:100%; box-sizing:border-box; font:inherit; font-size:16px; padding:10px; border:1px solid var(--line); border-radius:10px; background:none; color:var(--ink); resize:vertical; }
+.msg-input { width:100%; box-sizing:border-box; font:inherit; font-size:16px; padding:10px; border:1px solid var(--line); border-radius:10px; background:none; color:var(--ink); resize:none; min-height:88px; max-height:55vh; overflow-y:auto; scroll-margin:90px 0 160px; }
 .msg-panel > .btn { width:100%; min-height:44px; }
 .acc-body[hidden] { display:none; }
 .past-wrap { margin:4px 0 8px; }
@@ -1000,8 +1012,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .trk-line b { color:var(--ink); font-weight:700; letter-spacing:0.02em; }
 .trk-line a { color:var(--accent); }
 .trk-line .muted { color:var(--muted); }
-.ord-ref { display:inline-flex; align-items:center; gap:6px; margin:6px 0 0; padding:0; border:0; background:none; color:var(--ink); font:inherit; font-size:18px; font-weight:700; letter-spacing:0.01em; cursor:pointer; }
-.ord-ref .ico { width:16px; height:16px; color:var(--muted); }
+.ord-ref { display:inline-flex; align-items:center; gap:6px; margin:6px 0 0; padding:0; border:0; background:none; color:var(--ink); font:inherit; font-size:clamp(30px, 10vw, 40px); line-height:1.1; font-weight:700; letter-spacing:0.02em; white-space:nowrap; cursor:pointer; }
+.ord-ref .ico { width:18px; height:18px; flex:none; color:var(--muted); }
 .ord-open { width:100%; margin-top:14px; justify-content:center; }
 .ord-panel { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; font-size:14px; }
 .ord-panel h5 { margin:12px 0 4px; font-size:12px; letter-spacing:0.06em; text-transform:uppercase; color:var(--muted); font-weight:700; }
@@ -1014,6 +1026,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .qr-card span { display:block; font-size:16px; font-weight:600; }
 .qr-card img { display:block; width:100%; margin:8px 0 4px; }
 .qr-card small { display:block; font-size:13px; color:#333; }
+.qr-card small b { display:inline; font-size:15px; color:#000; }
+.want-plain { margin:10px 0; }
 .qr-img { display:block; width:100%; max-width:360px; margin:6px auto 0; border-radius:10px; background:#fff; }
 .qrcrop { position:fixed; inset:0; z-index:9999; background:#000; display:flex; flex-direction:column; align-items:center; padding:12px; gap:10px; }
 .qrcrop[hidden] { display:none; }
@@ -1200,7 +1214,7 @@ html.standalone #splash { display:flex; }
           <div id="newLocMsg" class="coll-note" aria-live="polite"></div>
           <button class="btn primary" id="newLocAdd" type="button">Add location</button>
         </div>
-        <div class="loc-tools"><button class="linkbtn" id="locEditBtn" type="button" hidden>Edit location</button></div>
+        <div class="loc-tools"><button class="linkbtn" id="locEditBtn" type="button" hidden>Edit location</button> <button class="linkbtn" id="wantSyncBtn" type="button">Sync wants with Discogs</button></div>
         <div id="locEditBox" class="loc-edit" hidden>
           <label class="field" for="locName">Rename location</label>
           <input id="locName" autocomplete="off" autocapitalize="sentences">
@@ -1243,6 +1257,7 @@ html.standalone #splash { display:flex; }
       <div class="detail-head" id="detailHead"></div>
       <div class="dup" id="dupBox" hidden></div>
       <div class="stats" id="stats"></div>
+      <div id="ownBox">
       <div class="grid2">
         <div>
           <label class="field" for="condition">Media condition</label>
@@ -1284,7 +1299,7 @@ html.standalone #splash { display:flex; }
       <div style="height:10px"></div>
       <label class="field" for="notes">Notes</label>
       <textarea id="notes" placeholder="Promo stamp, light warp, signed"></textarea>
-      <label class="check"><input type="checkbox" id="addDiscogs"> Add to Discogs</label>
+      <label class="check" hidden><input type="checkbox" id="addDiscogs" checked> Add to Discogs</label>
       <div id="listNowBox" hidden>
         <div style="height:10px"></div>
         <label class="field">List on Discogs</label>
@@ -1299,10 +1314,13 @@ html.standalone #splash { display:flex; }
           <p class="coll-note" id="listNowNote" style="margin:6px 0 0"></p>
         </div>
       </div>
+      </div>
+      <div id="wantBox" hidden style="margin-top:12px"></div>
       <div class="btn-row">
         <div class="row-ib back-first">
           <button class="ib" id="backBtn" type="button" aria-label="Back to results" title="Back to results"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 6l-6 6 6 6M4 12h16"/></svg></button>
           <button class="btn primary withic" id="saveBtn" type="button" data-sig=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="lbl">Log record</span></button>
+          <button class="btn" id="wantAddBtn" type="button" hidden>+ Wants</button>
         </div>
       </div>
     </div>
@@ -1317,6 +1335,7 @@ html.standalone #splash { display:flex; }
     <div class="dprog" id="digProg" hidden><span id="digProgText"></span><span class="dbar"><i id="digProgBar"></i></span></div>
     <input id="collSearch" type="search" placeholder="Search artist, title, label or style" aria-label="Search records" autocomplete="off">
     <div class="status" id="collStatus" role="status" aria-live="polite"></div>
+    <div class="dup info" id="missBox" hidden></div>
 
     <div class="seg facet-seg" id="facetSeg" role="group" aria-label="View">
       <button class="seg-b on" type="button" data-facet="loc" aria-pressed="true">Locations</button>
@@ -1463,6 +1482,14 @@ html.standalone #splash { display:flex; }
   </div>
   <div class="sheet-body" id="sheetBody"></div>
 </div>
+<div class="sheet-back" id="msgBack" hidden></div>
+<div class="sheet msg-sheet" id="msgSheet" role="dialog" aria-modal="true" aria-labelledby="msgTitle" hidden>
+  <div class="sheet-head">
+    <div class="sheet-title" id="msgTitle"></div>
+    <button class="sheet-done" id="msgDone" type="button" aria-label="Close messages" title="Close"></button>
+  </div>
+  <div class="sheet-body" id="msgBody"></div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1487,6 +1514,8 @@ html.standalone #splash { display:flex; }
   var ICO = {"camera": "<path d=\"M5 8h2l1.5-2h7L17 8h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13\" r=\"3.2\"/>", "refresh": "<path d=\"M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "chat": "<path d=\"M4 5h16v11H9l-5 4z\"/>", "edit": "<path d=\"M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z\"/>", "copy": "<rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 7.5V12l3 2\"/>", "send": "<path d=\"M4 12l16-8-6 16-3-7z\"/>", "tag": "<path d=\"M4 4h8l8 8-8 8-8-8z\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1\"/>", "x": "<path d=\"M6 6l12 12M18 6L6 18\"/>", "dl": "<path d=\"M12 4v11M7 11l5 5 5-5M5 20h14\"/>"};
   function ico(n) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (ICO[n] || "") + "</svg>"; }
   ICO.ext = '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
+  ICO.pin = '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>';
+  ICO.eyecheck = '<circle cx="12" cy="12" r="2.2"/><path d="M11.1 18c-3.2-.3-5.9-2.3-8.1-6 2.4-4 5.4-6 9-6s6.6 2 9 6c-.2.4-.4.7-.7 1"/><path d="M15 19l2 2 4-4"/>';
   ICO.bin = '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>';
   ICO.scan = '<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.2"/>';
   ICO.disc = '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6"/><path d="M12 4a8 8 0 0 1 8 8"/>';
@@ -1710,24 +1739,26 @@ html.standalone #splash { display:flex; }
   }
 
   function sortLocs() {
-    state.locs.sort(function (x, y) { return x.name.localeCompare(y.name, undefined, { numeric: true }); });
+    state.locs.sort(function (x, y) { return x.name === "Wants" ? -1 : y.name === "Wants" ? 1 : x.name.localeCompare(y.name, undefined, { numeric: true }); });
   }
 
   function syncNewLocBox() {
     $("newLocBox").hidden = $("location").value !== NEW_LOC;
     syncPick($("location"));
     syncLocEdit();
+    syncWantsMode();
   }
 
   function renderLocSelect(pick) {
     var sel = $("location");
     var want = pick || sel.value || "";
     if (!want || want === NEW_LOC) { try { want = localStorage.getItem("rs_location") || ""; } catch (e) {} }
-    sel.innerHTML = state.locs.map(function (l) {
+    sel.innerHTML = state.locs.filter(function (l) { return l.name !== "Wants"; }).map(function (l) {
       return '<option value="' + esc(l.name) + '">' + esc(l.name) + (l.count ? " (" + l.count + ")" : "") + '</option>';
     }).join("") + '<option value="' + NEW_LOC + '">Add a new location...</option>';
-    var has = state.locs.some(function (l) { return l.name === want; });
-    sel.value = has ? want : (state.locs.length ? state.locs[0].name : NEW_LOC);
+    var has = state.locs.some(function (l) { return l.name === want && l.name !== "Wants"; });
+    var firstReal = state.locs.filter(function (l) { return l.name !== "Wants"; })[0];
+    sel.value = has ? want : (firstReal ? firstReal.name : NEW_LOC);
     syncNewLocBox();
   }
 
@@ -1761,7 +1792,8 @@ html.standalone #splash { display:flex; }
     $("newLoc").value = "";
     $("newLocMsg").innerHTML = "";
     syncNewLocBox();
-    try { localStorage.setItem("rs_location", name); } catch (e) {}
+    try { if (name !== "Wants") localStorage.setItem("rs_location", name); } catch (e) {}
+    syncWantsMode();
   }
 
   function createLocation(name) {
@@ -2197,6 +2229,108 @@ html.standalone #splash { display:flex; }
     box.hidden = false;
   }
 
+  // Wants mirrors your Discogs wantlist. Read on app open (at most every five minutes) and from the Sync button.
+  var wantSyncAt = 0, wantSyncBusy = false;
+  async function syncWants(force, quiet) {
+    if (wantSyncBusy) return;
+    if (!force && Date.now() - wantSyncAt < 60 * 1000) return;
+    wantSyncBusy = true;
+    var btn = $("wantSyncBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "Syncing..."; }
+    try {
+      var out = await api("/api/wants/sync", { force: true });
+      wantSyncAt = Date.now();
+      if (out.added || out.removed) { await loadLocationList(); await loadLog(); }
+      if (!quiet) toast("Wants synced with Discogs: " + out.total + " on your list" + (out.added ? ", " + out.added + " new" : "") + (out.removed ? ", " + out.removed + " gone" : "") + ".");
+    } catch (e) { if (!quiet) toast(e.message || "Could not sync your wants."); }
+    wantSyncBusy = false;
+    if (btn) { btn.disabled = false; btn.textContent = "Sync wants with Discogs"; }
+  }
+  // Wants entries as list items, shown when you browse the Wants location. Records you own already appear as themselves.
+  function wantItems() {
+    var seen = {}, out = [];
+    coll.log.forEach(function (y) {
+      if (y.location !== "Wants" || !y.id || seen[y.id] || coll.counts[String(y.id)]) return;
+      seen[y.id] = 1;
+      var r = { id: String(y.id), iid: 0, fo: 0, a: y.artist || "", t: y.title || "", y: y.year || "", f: y.format || "", l: y.label || "", c: y.catno || "", g: [], s: [], th: y.thumb || "", d: y.at || "", want: true };
+      r._h = (r.a + " " + r.t + " " + r.l + " " + r.c + " " + r.y + " wants").toLowerCase();
+      out.push(r);
+    });
+    return out;
+  }
+  function wantRowHtml(r, i) {
+    var meta = [r.y, r.f].filter(Boolean).join(", "), lab = [r.l, r.c].filter(Boolean).join(", ");
+    return '<li class="swipeable" data-rid="' + esc(r.id) + '" data-sk="' + esc(selKey(r)) + '"><div class="swrap"><button class="swipe-got" type="button" tabindex="-1" data-i="' + i + '">Got it?</button><button class="swipe-btn" type="button" tabindex="-1" data-i="' + i + '" data-step="0">Remove?</button><button class="result" type="button" data-i="' + i + '" aria-expanded="false">' +
+      (r.th ? '<img loading="lazy" alt="" src="' + esc(r.th) + '">' : '<div class="cover-ph"></div>') +
+      '<span><strong>' + esc(r.a) + ' - ' + esc(r.t) + '</strong><small class="meta">' + esc(meta) + '</small><small class="lab">' + esc(lab) + '</small>' +
+      '<small class="logline">On your Discogs wants</small></span></button></div></li>';
+  }
+
+  // Wants is a location. Choosing it swaps the form for one button that adds the release to your Discogs wantlist.
+  function wantsMode() { return false; }   // Wants is no longer a choice in the picker: the + Wants button adds it
+  function syncWantsMode() {
+    var on = wantsMode(), box = $("ownBox"), ed = $("locEditBtn");
+    if (box) box.hidden = on;
+    if (ed && on) ed.hidden = true;
+    if (on) { $("saveBtn").disabled = false; setLbl("saveBtn", "Add to wants"); }
+    else if (state.detail) {
+      try { renderListNow(); } catch (e) { setLbl("saveBtn", "Log record"); }
+      if (!state.allowDup) renderDup(state.detail);   // an owned copy blocks Log record again, as before
+    }
+  }
+
+  // Wants: your own Discogs wantlist, shown under the release you are looking at
+  function renderWant(d) {
+    var box = $("wantBox"), w = d.wl;
+    $("saveBtn").hidden = false;
+    $("wantAddBtn").hidden = !d.id || !!(w && w.on);
+    $("saveBtn").hidden = !!(w && w.on && !w.err);   // already on your wants: nothing to add
+    if (!w) { box.hidden = true; box.innerHTML = ""; return; }
+    if (w.err) { box.className = "dup info"; box.innerHTML = "<p><strong>Wants:</strong> " + esc(w.err) + "</p>"; box.hidden = false; box.onclick = null; return; }
+    var btn = function (act, label) { return '<button class="btn" type="button" data-w="' + act + '"' + (d.wlBusy ? " disabled" : "") + ">" + (d.wlBusy ? "Working..." : label) + "</button>"; };
+    if (w.on) {
+      box.className = "dup info";
+      var real = state.locs.filter(function (l) { return l.name !== "Wants"; }), cur = $("location").value;
+      if (!real.some(function (l) { return l.name === cur; })) cur = real[0] ? real[0].name : "";
+      box.innerHTML = "<p><strong>On your wants</strong> on Discogs.</p>" +
+        (real.length
+          ? '<label class="field" for="wantLoc">Got it? Choose the shelf</label><select id="wantLoc">' + real.map(function (l) { return '<option value="' + esc(l.name) + '"' + (l.name === cur ? " selected" : "") + ">" + esc(l.name) + "</option>"; }).join("") + "</select>" +
+            '<button class="btn primary" type="button" data-w="got"' + (d.wlBusy ? " disabled" : "") + ">Add to collection</button><p class=\"coll-note\">Goes into your Discogs collection with the condition above, and comes off your wants.</p>"
+          : '<p class="coll-note">Add a shelf in the Location picker at the top first, then save.</p>');
+    }
+    else if (w.other && w.other.length) {
+      box.className = "dup info";
+      box.innerHTML = "<p><strong>You want another pressing of this:</strong><br>" + w.other.map(function (o) { return esc(o.t); }).join("<br>") + "</p>";
+    } else { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    box.onchange = function (e) { if (e.target.id === "wantLoc") { var ls = $("location"); ls.value = e.target.value; syncPick(ls); syncNewLocBox(); syncWantsMode(); } };
+    box.onclick = function (e) {
+      var b = e.target.closest("[data-w]");
+      if (!b || d.wlBusy) return;
+      if (b.getAttribute("data-w") === "got") {
+        var v = $("wantLoc") ? $("wantLoc").value : "";
+        if (!v) return;
+        var ls = $("location"); ls.value = v; syncPick(ls); syncNewLocBox(); syncWantsMode();
+        if ($("saveBtn").disabled) { toast("You already own a copy. Tap Log another copy first."); return; }
+        $("saveBtn").click();
+        return;
+      }
+      if (!d.wlSure) { d.wlSure = true; renderWant(d); setTimeout(function () { if (d.wlSure && !d.wlBusy) { d.wlSure = false; if (state.detail === d) renderWant(d); } }, 5000); return; }
+      d.wlSure = false;
+      wantSet(d, false);
+    };
+  }
+  async function wantSet(d, add) {
+    d.wlBusy = true; renderWant(d);
+    try {
+      var out = await api("/api/wants/set", { id: d.id, master: d.master_id || "", title: [d.artist, d.title].filter(Boolean).join(" - "), add: add });
+      d.wl = out.wl; toast(add ? "Added to your Discogs wants." : "Removed from your wants.");
+      loadLocationList();
+    } catch (e) { toast(e.message || "Could not change your wants."); }
+    d.wlBusy = false;
+    if (state.detail === d) renderWant(d);
+  }
+
   function renderDetail() {
     var d = state.detail;
     var meta = [d.year, d.country, d.format].filter(Boolean).join(", ");
@@ -2227,6 +2361,8 @@ html.standalone #splash { display:flex; }
     $("askNow").value = "";
     renderListNow();
     renderDup(d);
+    renderWant(d);
+    syncWantsMode();
     $("detailSec").hidden = false;
     paintClear();
     scrollToDetail();
@@ -2348,6 +2484,7 @@ html.standalone #splash { display:flex; }
   function saveClick() {
     var d = state.detail;
     if (!d) return;
+    if (wantsMode()) { save(d, { notes: "", addDiscogs: false }); return; }
     var typed = $("notes").value.trim();
     var notes = selectedFlags().concat(typed ? [typed] : []).join("; ");
     var btn = $("saveBtn");
@@ -2374,19 +2511,21 @@ html.standalone #splash { display:flex; }
   }
 
   async function save(release, extra) {
-    var loc = $("location").value.trim();
+    var loc = extra.want ? "Wants" : $("location").value.trim();
     if (!loc || loc === NEW_LOC) {
       setStatus("Choose where this record lives, or add a new location first.", "error");
       $("location").focus();
       return;
     }
-    var problem = listNowProblem(release);
+    var wm = loc === "Wants";
+    var problem = wm ? "" : listNowProblem(release);
     if (problem) { setStatus(problem, "error"); return; }
     $("saveBtn").disabled = true;
+    $("wantAddBtn").disabled = true;
     $("manualBtn").disabled = true;
-    setStatus("Logging", "busy");
+    setStatus(wm ? "Adding to wants" : "Logging", "busy");
     try {
-      var listing = !!(ln.mode && release && release.id);
+      var listing = !wm && !!(ln.mode && release && release.id);
       var out = await api("/api/save", {
         location: loc,
         release: release,
@@ -2395,11 +2534,14 @@ html.standalone #splash { display:flex; }
         notes: extra.notes,
         add_to_discogs: !!extra.addDiscogs,
         allow_duplicate: !!state.allowDup,
-        ask_price: listing ? listNowPrice() : ""
+        ask_price: listing ? listNowPrice() : "",
+        master: release.master_id || ""
       });
-      rememberLocation(loc);
+      if (wm) loadLocationList(); else rememberLocation(loc);
       if (out.collection === "added") addLocalCollectionItem(release);
-      var msg = "Logged. " + out.total + " in the log.";
+      if (wm && out.wanted === "added") { release.wl = { on: true, other: [] }; }
+      var msg = wm ? (out.wanted === "added" ? "Added to your wants." : "Kept under Wants here, but Discogs said: " + out.wanted + ".") : "Logged. " + out.total + " in the log.";
+      if (out.bought) msg += " Taken off your wants.";
       if (out.copies > 1) msg += " You now have " + out.copies + " copies of this release.";
       if (out.collection === "added") {
         msg += out.fields === "saved" ? " Added to Discogs with its condition and notes."
@@ -2415,6 +2557,7 @@ html.standalone #splash { display:flex; }
       setStatus(e.message, "error");
     } finally {
       $("saveBtn").disabled = false;
+      $("wantAddBtn").disabled = false;
       $("manualBtn").disabled = false;
     }
   }
@@ -2536,6 +2679,8 @@ html.standalone #splash { display:flex; }
     } finally {
       coll.syncing = false;
       $("collRefresh").disabled = false;
+      syncWants(true, true);   // Refresh from Discogs also refreshes your wants
+      try { renderMissing(); } catch (e) {}
     }
   }
 
@@ -2722,7 +2867,7 @@ html.standalone #splash { display:flex; }
 
   function soldFormHtml(r) {
     var x = r.sale || {}, cur = x.currency || "GBP", names = [];
-    state.locs.forEach(function (l) { if (names.indexOf(l.name) === -1) names.push(l.name); });
+    state.locs.forEach(function (l) { if (l.name !== "Wants" && names.indexOf(l.name) === -1) names.push(l.name); });
     (coll.soldItems || []).forEach(function (i) { var v = i.sale && i.sale.location; if (v && names.indexOf(v) === -1) names.push(v); });
     return '<div class="sold-form"><label class="field" for="soldPrice">Sale price (' + esc(cur) + ')</label>' +
       '<input id="soldPrice" inputmode="decimal" autocomplete="off" placeholder="12.50" value="' + esc(Number(x.price) ? x.price : "") + '">' +
@@ -3054,12 +3199,17 @@ html.standalone #splash { display:flex; }
     return '<div class="copies">' + rows.map(function (x) {
       var t = new Date(String(x.at).replace(" ", "T"));
       var when = isNaN(t.getTime()) ? x.at : t.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+      if (x.location === "Wants") {
+        return '<div class="copy"><div class="line"><p class="copy-t"><strong>Wants</strong> <span class="coll-note">on your Discogs wantlist, added ' + esc(when) + '</span></p>' +
+          '</div><div class="line" style="margin-top:8px"><button class="btn mini" type="button" data-act="locwantgot">Got it? Add to collection</button></div>' +
+          '<p class="coll-note">To take it off your wants, swipe it left in the Wants list.</p></div>';
+      }
       return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(x.location || "No location") + '</strong> <span class="coll-note">logged ' + esc(when) + '</span></p>' +
-        '<button class="ib" type="button" data-act="locedit" data-at="' + esc(x.at) + '" aria-label="Change location" title="Change location">' + ico("edit") + '</button></div>' +
+        '<button class="ib" type="button" data-act="locedit" data-at="' + esc(x.at) + '" aria-label="Change location" title="Change location">' + ico("pin") + '</button></div>' +
         '<div class="locedit" hidden></div>' +
         '<div class="planbox" id="' + planBoxId(x) + '">' + planBoxInner(r, x) + '</div>' +
         '<div class="line" style="margin-top:8px"><p class="copy-t coll-note" style="margin:0">' + esc(detailSummary(x)) + '</p>' +
-        '<button class="ib" type="button" data-act="detedit" data-at="' + esc(x.at) + '" aria-label="Edit details" title="Edit details">' + ico("edit") + '</button></div>' +
+        '<button class="ib" type="button" data-act="detedit" data-at="' + esc(x.at) + '" aria-label="Edit condition and notes" title="Edit condition and notes">' + ico("eyecheck") + '</button></div>' +
         '<div class="detedit" hidden></div></div>';
     }).join("") + '<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px"><button class="' + (updatePending(r).any ? "btn primary" : "btn") + '" type="button" data-act="push" data-sig="" style="margin-top:0">Update on Discogs</button>' +
       '<button class="btn withic" type="button" data-act="vinted" style="margin-top:0" aria-label="Copy a Vinted listing" title="Copy a Vinted listing">' + ico("copy") + 'Vinted</button></div>' +
@@ -3484,14 +3634,31 @@ html.standalone #splash { display:flex; }
 
     if (act === "loccancel") { ed.hidden = true; ed.innerHTML = ""; return; }
 
+    if (act === "locwantrm") {
+      // Takes only the Wants entry off. Any copies you own, and their log entries, are left alone.
+      var wbtns = copy.querySelectorAll("button");
+      Array.prototype.forEach.call(wbtns, function (b) { b.disabled = true; });
+      try { await api("/api/wants/set", { id: r.id, add: false }); }
+      catch (e) {
+        ed.hidden = false; ed.innerHTML = '<p class="status error">' + esc(e.message) + '</p>';
+        Array.prototype.forEach.call(wbtns, function (b) { b.disabled = false; });
+        return;
+      }
+      coll.log = coll.log.filter(function (y) { return !(String(y.id) === String(r.id) && y.location === "Wants"); });
+      buildLogIndex(); renderFilters(); renderColl(); renderSheet(); loadLocationList();
+      toast("Taken off your wants. Your other copies are untouched.");
+      return;
+    }
+
     if (act === "locedit") {
-      var locs = Object.keys(coll.locCounts).sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); });
+      var locs = Object.keys(coll.locCounts).filter(function (l) { return l !== "Wants"; });
+      locs.sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); });
       if (locs.length < 2) {
         ed.innerHTML = '<p class="coll-note">You have only one location so far. Log a record to another location first, then it will be here to choose.</p>' +
           '<button class="btn" type="button" data-act="loccancel">Close</button>';
       } else {
         ed.innerHTML = '<label class="field">Move to</label><select class="locselect">' + locs.map(function (l) {
-          return '<option value="' + esc(l) + '"' + (row && row.location === l ? " selected" : "") + '>' + esc(l) + ' (' + coll.locCounts[l] + ')</option>';
+          return '<option value="' + esc(l) + '"' + (row && row.location === l ? " selected" : "") + '>' + esc(l) + ' (' + (coll.locCounts[l] || 0) + ')</option>';
         }).join("") + '</select><div class="btn-row" style="margin-top:12px">' +
           '<button class="btn primary" type="button" data-act="locsave" data-at="' + esc(at) + '">Save location</button>' +
           '<button class="btn" type="button" data-act="loccancel">Cancel</button></div>';
@@ -3512,18 +3679,20 @@ html.standalone #splash { display:flex; }
       if (row && row.location === val) { ed.hidden = true; ed.innerHTML = ""; return; }
       Array.prototype.forEach.call(ed.querySelectorAll("button"), function (b) { b.disabled = true; });
       try {
-        await api("/api/log/update", { id: r.id, at: at, location: val });
+        var upd = await api("/api/log/update", { id: r.id, at: at, location: val });
       } catch (e) {
         ed.insertAdjacentHTML("afterbegin", '<p class="status error">' + esc(e.message) + '</p>');
         Array.prototype.forEach.call(ed.querySelectorAll("button"), function (b) { b.disabled = false; });
         return;
       }
-      if (row) { row.location = val; setLDirty(row, 2, true); }
+      if (row && !(upd && upd.kept)) { row.location = val; setLDirty(row, 2, true); }
       buildLogIndex();
       renderFilters();
       renderColl();
       renderSheet();
-      toast("Location changed to " + val + ".");
+      var wmsg = upd && upd.wants === "added" ? " On your Discogs wants now." : upd && upd.wants === "removed" ? " Taken off your wants." : upd && /^failed/.test(upd.wants || "") ? " Discogs said: " + upd.wants + "." : "";
+      toast(upd && upd.kept ? (upd.wants === "added" ? "Added to your wants. Your copy stays where it is." : "Your copy stays where it is." + wmsg) : "Location changed to " + val + "." + wmsg);
+      if (upd && upd.wants) { loadLocationList(); loadLog(); }
     }
   }
 
@@ -3581,6 +3750,7 @@ html.standalone #splash { display:flex; }
     if (act === "selsold") { openSoldAssign(selPending.gone); return; }
     if (act === "tag") return tagAction(el);
     if (act === "plan") return planAction(el);
+    if (act === "locwantgot") { var gr = coll.sheet.r; closeSheet(); gotIt(gr); return; }
     if (act.indexOf("loc") === 0) return locAction(el);
     var copy = el.closest(".copy");
     var r = coll.sheet.r;
@@ -4188,7 +4358,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 147";
+  var PAGE_BUILD = "11 Dec 2026, build 179";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4405,6 +4575,7 @@ html.standalone #splash { display:flex; }
       renderColl();
       renderSell();
       paintSales();
+      try { renderMissing(); } catch (e2) {}
     } catch (e) {
       coll.logError = true;
       renderFilters();
@@ -4525,6 +4696,7 @@ html.standalone #splash { display:flex; }
   function filteredColl() {
     var q = $("collSearch").value.trim().toLowerCase();
     var list = coll.items.map(function (i) { var row = isSoldCopy(i) && coll.soldMap[String(i.iid)]; return row ? soldWrap(i, row) : i; }).concat(coll.soldItems || []);
+    if (coll.f.loc["Wants"]) list = list.concat(wantItems());   // wants only show while you are browsing the Wants location
     if (q) {
       var terms = q.split(/\s+/);
       list = list.filter(function (r) {
@@ -4576,6 +4748,7 @@ html.standalone #splash { display:flex; }
 
   function rowHtml(r, i) {
     if (r.sold) return soldRowHtml(r, i);
+    if (r.want) return wantRowHtml(r, i);
     var meta = [r.y, r.f].filter(Boolean).join(", ");
     var lab = [r.l, r.c].filter(Boolean).join(", ");
     var L = coll.logIdx[String(r.id)];
@@ -4753,7 +4926,9 @@ html.standalone #splash { display:flex; }
         var l = r.sale && r.sale.location;
         if (l) counts[l] = (counts[l] || 0) + 1; else none++;
       });
-      rows = Object.keys(counts).sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); }).map(function (l) { return [l, counts[l]]; });
+      var wn = wantItems().length;
+      if (wn) counts["Wants"] = (counts["Wants"] || 0) + wn;   // wants you do not own are not in the collection, so count them from the log
+      rows = Object.keys(counts).sort(function (x, y) { return x === "Wants" ? -1 : y === "Wants" ? 1 : x.localeCompare(y, undefined, { numeric: true }); }).map(function (l) { return [l, counts[l]]; });
       if (none) rows.push([NONE, none]);
     } else {
       var c = kind === "style" ? coll.styleCounts : coll.genreCounts;
@@ -4891,7 +5066,7 @@ html.standalone #splash { display:flex; }
   function soldAssignHtml(items) {
     var names = ["Sold"];
     Object.keys(coll.locCounts).forEach(function (k) { if (names.indexOf(k) === -1) names.push(k); });
-    state.locs.forEach(function (l) { if (names.indexOf(l.name) === -1) names.push(l.name); });
+    state.locs.forEach(function (l) { if (l.name !== "Wants" && names.indexOf(l.name) === -1) names.push(l.name); });
     var rest = names.slice(1).sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); });
     return '<p class="coll-note" style="margin-bottom:14px">They stay in your log. Their grade and notes are not changed.</p>' +
       '<label class="field">Location</label><select class="sasg-loc"><option value="">Do not change</option><option value="Sold">Sold</option>' +
@@ -5007,7 +5182,7 @@ html.standalone #splash { display:flex; }
     coll.sheet.r = single ? coll.sheet.r : null;
     var names = {};
     Object.keys(coll.locCounts).forEach(function (k) { names[k] = 1; });
-    state.locs.forEach(function (l) { names[l.name] = 1; });
+    state.locs.forEach(function (l) { if (l.name !== "Wants") names[l.name] = 1; });
     var locs = Object.keys(names).sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); });
     var unlogged = items.filter(function (it) { return !coll.logIdx[String(it.id)]; }).length;
     $("sheetTitle").textContent = items.length === 1 ? items[0].artist + " - " + items[0].title : items.length + " records";
@@ -5194,7 +5369,7 @@ html.standalone #splash { display:flex; }
       var res = await api("/api/setup/check", {});
       out.innerHTML = (res.checks || []).map(function (c) {
         var mark = '<span style="flex:none;width:20px;height:20px;color:' + (c.ok ? "var(--ok)" : "var(--accent)") + '">' + ico(c.ok ? "check" : "x") + "</span>";
-        var fix = !c.ok && c.fix ? ' <a href="' + esc(c.fix.url) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">' + esc(c.fix.text) + "</a>" : "";
+        var fix = c.fix ? ' <a href="' + esc(c.fix.url) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">' + esc(c.fix.text) + "</a>" : "";
         return '<div style="display:flex;gap:8px;align-items:flex-start;margin:10px 0">' + mark +
           '<div><strong>' + esc(c.label) + '</strong><br><span class="coll-note" style="margin:0">' + esc(c.msg) + fix + "</span></div></div>";
       }).join("");
@@ -5552,6 +5727,44 @@ html.standalone #splash { display:flex; }
     window.scrollTo(0, 0);
   }
 
+  // Every shelf entry should be a copy in your Discogs collection. Find the ones that are not (only against a fresh collection list).
+  function missingFromDiscogs() {
+    if (!coll.syncedAt) return [];
+    var byId = {};
+    coll.log.forEach(function (y) {
+      if (!y.id || y.location === "Wants" || y.status === "sold" || y.sold) return;
+      (byId[y.id] = byId[y.id] || []).push(y);
+    });
+    var out = [];
+    Object.keys(byId).forEach(function (id) {
+      var rows = byId[id], have = coll.counts[String(id)] || 0;
+      rows.sort(function (p, q) { return String(p.at).localeCompare(String(q.at)); });
+      rows.slice(have).forEach(function (y) { out.push(y); });
+    });
+    return out;
+  }
+  function renderMissing() {
+    var box = $("missBox"), miss = missingFromDiscogs();
+    if (!miss.length) { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    box.innerHTML = "<p><strong>" + miss.length + (miss.length === 1 ? " record is" : " records are") + " on your shelves but not in your Discogs collection.</strong></p><p class=\"coll-note\">" +
+      miss.slice(0, 8).map(function (y) { return esc((y.artist || "") + " - " + (y.title || "") + " (" + (y.location || "") + ")"); }).join("<br>") + (miss.length > 8 ? "<br>and " + (miss.length - 8) + " more" : "") +
+      '</p><button class="btn primary" type="button" id="missAdd">Add ' + (miss.length === 1 ? "it" : "them") + " to Discogs</button>";
+    $("missAdd").onclick = async function () {
+      var b = this, all = missingFromDiscogs(), done = 0, bad = 0;
+      b.disabled = true;
+      for (var i = 0; i < all.length; i += 15) {
+        b.textContent = "Adding " + Math.min(i + 15, all.length) + " of " + all.length;
+        try {
+          var out = await api("/api/collection/addmissing", { items: all.slice(i, i + 15).map(function (y) { return { id: y.id, at: y.at }; }) });
+          (out.results || []).forEach(function (r) { if (r.status === "added") done++; else bad++; });
+        } catch (e) { bad += Math.min(15, all.length - i); }
+      }
+      toast(done + " added to Discogs." + (bad ? " " + bad + " could not be added." : ""));
+      await syncCollection(true);
+    };
+  }
+
   function addLocalCollectionItem(rel) {
     if (!coll.syncedAt || !rel || !rel.id) return;
     coll.items.unshift({
@@ -5591,9 +5804,10 @@ html.standalone #splash { display:flex; }
     b.disabled = false;
     b.setAttribute("data-step", "0");
   }
-  function swSetOpen(li, on) {
-    swRes(li).style.transform = on ? "translateX(-" + SW + "px)" : "";
-    li.classList.toggle("sw-open", on);
+  function swSetOpen(li, on, right) {
+    swRes(li).style.transform = on ? "translateX(" + (right ? "" : "-") + SW + "px)" : "";
+    li.classList.toggle("sw-open", on && !right);
+    li.classList.toggle("sw-open-r", on && !!right);
     var b = swBtn(li);
     if (b) b.tabIndex = on ? 0 : -1;
     if (!on) swReset(li);
@@ -5611,7 +5825,7 @@ html.standalone #splash { display:flex; }
     sw.li = li;
     sw.x0 = ev.touches[0].clientX;
     sw.y0 = ev.touches[0].clientY;
-    sw.base = li.classList.contains("sw-open") ? -SW : 0;
+    sw.base = li.classList.contains("sw-open") ? -SW : li.classList.contains("sw-open-r") ? SW : 0;
     sw.cur = sw.base;
     sw.horiz = null;
   }
@@ -5624,7 +5838,7 @@ html.standalone #splash { display:flex; }
     }
     if (!sw.horiz) return;
     ev.preventDefault();
-    sw.cur = Math.max(-SW, Math.min(0, sw.base + dx));
+    sw.cur = Math.max(-SW, Math.min(sw.li.querySelector(".swipe-got") ? SW : 0, sw.base + dx));
     swRes(sw.li).style.transform = "translateX(" + sw.cur + "px)";
   }
   function swTouchEnd() {
@@ -5632,7 +5846,8 @@ html.standalone #splash { display:flex; }
     var li = sw.li;
     swRes(li).style.transition = "";
     if (sw.horiz) {
-      swSetOpen(li, sw.cur < -SW / 2);
+      if (sw.cur > SW / 2) swSetOpen(li, true, true);
+      else swSetOpen(li, sw.cur < -SW / 2);
       sw.blockClick = Date.now() + 400;
     }
     sw.li = null;
@@ -5641,7 +5856,7 @@ html.standalone #splash { display:flex; }
   // Which log entry belongs to this copy? Match by time added. Never guess when it is unclear.
   function pickLogEntry(item) {
     if (isSoldCopy(item)) return null;   // a sold copy belongs to a sale, not to a record in stock
-    var rows = coll.log.filter(function (x) { return String(x.id) === String(item.id); });
+    var rows = coll.log.filter(function (x) { return String(x.id) === String(item.id) && x.location !== "Wants"; });
     if (!rows.length) return null;
     var nCopies = coll.counts[String(item.id)] || 1;
     var t0 = item.d ? new Date(item.d).getTime() : NaN;
@@ -5660,7 +5875,7 @@ html.standalone #splash { display:flex; }
   // opts.entry names the log entry to use (an order marks the green ones). opts.quiet skips the redraws, which the caller does once at the end.
   async function retireCopy(item, mode, opts) {
     var entry = opts && opts.entry !== undefined ? opts.entry : pickLogEntry(item);
-    var hadLog = coll.log.some(function (x) { return String(x.id) === String(item.id); });
+    var hadLog = coll.log.some(function (x) { return String(x.id) === String(item.id) && x.location !== "Wants"; });
     var cameFrom = item.fo;
     if (mode === "sold") {
       // The copy goes to the Sold folder on Discogs, so it stays a record in your collection
@@ -5795,6 +6010,21 @@ html.standalone #splash { display:flex; }
       (bulkSold.stop && left > 0 ? " Stopped with " + left + " left." : ""));
   }
 
+  // Swipe a want right: it opens the full record card to choose the shelf and condition. Saving adds it to Discogs and takes it off your wants.
+  async function gotIt(r) {
+    if (!r) return;
+    showTab("scan");
+    await pick({ id: r.id, thumb: r.th });
+    var sel = $("location"), last = "";
+    try { last = localStorage.getItem("rs_location") || ""; } catch (e) {}
+    var real = state.locs.filter(function (l) { return l.name !== "Wants"; });
+    var pickLoc = real.some(function (l) { return l.name === last; }) ? last : (real[0] ? real[0].name : "");
+    if (pickLoc) { sel.value = pickLoc; syncPick(sel); syncNewLocBox(); }
+    syncWantsMode();
+    $("addDiscogs").checked = true;
+    toast("Pick a shelf and condition, then Save. It comes off your wants.");
+  }
+
   async function swipeRemoveStep(b) {
     var li = b.closest("li");
     var r = coll.view[Number(b.getAttribute("data-i"))];
@@ -5802,7 +6032,7 @@ html.standalone #splash { display:flex; }
     if (b.getAttribute("data-step") === "0") {
       var only = (coll.counts[String(r.id)] || 0) <= 1;
       b.setAttribute("data-step", "1");
-      b.innerHTML = only ? 'Really remove?<small>Only copy</small>' : "Really remove?";
+      b.innerHTML = r.want ? 'Really remove?<small>Off your wants</small>' : only ? 'Really remove?<small>Only copy</small>' : "Really remove?";
       b.classList.add("sure");
       clearTimeout(sw.timer);
       sw.timer = setTimeout(function () { swReset(li); }, 5000);
@@ -5812,6 +6042,14 @@ html.standalone #splash { display:flex; }
     b.disabled = true;
     b.textContent = "Removing";
     sw.open = null;
+    if (r.want) {
+      try { await api("/api/wants/set", { id: r.id, add: false }); }
+      catch (e) { swSetOpen(li, false); setCollStatus(e.message, "error"); return; }
+      coll.log = coll.log.filter(function (y) { return !(String(y.id) === String(r.id) && y.location === "Wants"); });
+      buildLogIndex(); renderFilters(); renderColl(); loadLocationList();
+      toast("Taken off your wants.");
+      return;
+    }
     var note;
     try {
       note = await retireCopy(r, "remove");
@@ -5950,7 +6188,7 @@ html.standalone #splash { display:flex; }
       }
       var when = r.date ? "Sold " + dayName(r.date) : "Marked sold " + dayName(r.marked);
       var order = r.order ? '<a href="https://www.discogs.com/sell/order/' + encodeURIComponent(r.order) + '" target="_blank" rel="noopener">Order ' + esc(r.order) + "</a>" : "";
-      html += '<li><div class="result sellrow soldrow"><span><strong>' + esc((r.artist || "") + " - " + (r.title || "")) + "</strong>" +
+      html += '<li><div class="result sellrow soldrow" role="button" tabindex="0" data-si="' + i + '"><span><strong>' + esc((r.artist || "") + " - " + (r.title || "")) + "</strong>" +
         (livedIn(r) ? '<small class="whereline">' + esc(livedIn(r)) + "</small>" : "") +
         "<small>" + esc([when, r.buyer, saleStageNow(r) && saleStageNow(r) !== "shipped" && saleStageNow(r) !== "x" ? saleStatusNow(r) : ""].filter(Boolean).join(" \u00b7 ")) + '</small><small class="logline">' +
         (Number(r.price) ? "<span>" + esc(saleMoney(Number(r.price), r.currency || "GBP")) + "</span>" : '<span class="muted">No sale details</span>') + order + "</small></span></div></li>";
@@ -6299,7 +6537,7 @@ html.standalone #splash { display:flex; }
     return '<a class="btn withic" style="text-decoration:none" href="https://www.discogs.com/sell/order/' + encodeURIComponent(o.id) + '" target="_blank" rel="noopener">' + ico("ext") + "View on Discogs</a>";
   }
   function ordRef(o) {
-    return '<p style="margin:0"><button class="ord-ref" type="button" data-act="ordcopy" data-k="ref" data-oid="' + esc(o.id) + '" aria-label="Copy order number">Order ' + esc(o.id) + ico("copy") + "</button></p>";
+    return '<p style="margin:0"><button class="ord-ref" type="button" data-act="ordcopy" data-k="ref" data-oid="' + esc(o.id) + '" aria-label="Copy order number">' + esc(o.id) + ico("copy") + "</button></p>";
   }
   function ordHtml(o) {
     if (ord.open !== o.id) return '<button class="btn withic ord-open" type="button" data-act="ordopen" data-oid="' + esc(o.id) + '">' + ico("list") + "Order details and status</button>";
@@ -6337,10 +6575,10 @@ html.standalone #splash { display:flex; }
         '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordcdcheck" data-oid="' + esc(oid) + '"' + (ord.cdBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.cdBusy ? "Checking..." : "Check Click &amp; Drop") + "</button></div>" : "") +
       "<h5>Postage QR code</h5>" +
       (has ? (ord.qrMeta && ord.qrMeta.stamp ? '<div class="qr-card"><b>Order ' + esc(oid) + "</b>" + (ord.qrCd ? "<span>Click &amp; Drop " + esc(ord.qrCd) + "</span>" : "") + '<img alt="Royal Mail QR code for this order" src="' + ord.qr + '">' +
-          (ord.qrMeta.postBy || ord.qrMeta.service ? "<small>" + esc([ord.qrMeta.service, ord.qrMeta.cost ? "\u00a3" + ord.qrMeta.cost : "", ord.qrMeta.postBy ? "post by " + ord.qrMeta.postBy : ""].filter(Boolean).join(" - ")) + "</small>" : "") + "</div>"
+          (ord.qrMeta.service || ord.qrMeta.cost ? "<small>" + esc([ord.qrMeta.service, ord.qrMeta.cost ? "\u00a3" + ord.qrMeta.cost : ""].filter(Boolean).join(" - ")) + "</small>" : "") + (ord.qrMeta.postBy ? "<small><b>Post by " + esc(ord.qrMeta.postBy) + "</b></small>" : "") + "</div>"
         : '<img class="qr-img" alt="Royal Mail QR code for this order" src="' + ord.qr + '">') : '<p class="muted" style="margin:0">Screenshot the QR code from Royal Mail and keep it here, ready to scan at the counter. It clears itself ' + ord.qrDays + ' days after you save it.</p>') +
       '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordqradd" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("camera") + (ord.qrBusy ? "Saving..." : has ? "Replace" : "Add screenshot") + "</button>" +
-      (sales.gm ? '<button class="btn withic" type="button" data-act="ordqrmail" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.qrBusy ? "Looking..." : "Reload from email") + "</button>" : "") +
+      (sales.gm ? '<button class="btn withic" type="button" data-act="ordqrmail" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.qrBusy ? "Looking..." : "Reload QR") + "</button>" : "") +
       (has ? '<button class="btn withic" type="button" data-act="ordqrdel" data-oid="' + esc(oid) + '"' + (ord.qrBusy ? " disabled" : "") + ">" + ico("x") + "Remove</button>" : "") + "</div>" +
       (ord.qrErr ? '<p class="ord-err">' + esc(ord.qrErr) + "</p>" : "");
   }
@@ -6900,10 +7138,10 @@ html.standalone #splash { display:flex; }
   function msgHtml(o) {
     if (msg.open !== o.id) return "";
     var thread = msg.busy && !msg.list.length ? '<p class="msg-empty">Loading...</p>'
-      : msg.list.length ? '<div class="msg-thread">' + msg.list.slice().reverse().map(function (m) {
-        return '<div class="msg ' + (m.sys ? "sys" : m.me ? "me" : "them") + '"><span>' + esc(m.m) + "</span><small>" + esc(saleWhen(m.at)) + "</small></div>";
+      : msg.list.length ? '<p class="msg-earlier">The exchange, newest first</p><div class="msg-thread">' + msg.list.slice().reverse().map(function (m) {
+        return '<div class="msg ' + (m.sys ? "sys" : m.me ? "me" : "them") + '">' + (m.sys ? "" : '<b class="from">' + esc(m.me ? "You" : (o.b || "Buyer")) + "</b>") + '<span>' + esc(m.m) + "</span><small>" + esc(saleWhen(m.at)) + "</small></div>";
       }).join("") + "</div>" : '<p class="msg-empty">No messages yet.</p>';
-    return '<div class="msg-panel"><div class="msg-head"><b>Messages</b><button class="ib" type="button" data-act="msgclose" aria-label="Close messages" title="Close">' + ico("x") + '</button></div>' +
+    return '<div>' +
       '<div class="msg-quick">' + quickReplies(o).map(function (t, i) { return '<button class="chip" type="button" data-act="msgquick" data-i="' + i + '">' + esc(["Posting", "Packed", "Sent"][i] || t) + "</button>"; }).join("") +
       '<button class="chip withic" type="button" data-act="msgphoto" data-oid="' + esc(o.id) + '" aria-label="Add a condition photo" title="Add a condition photo"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("camera") + "</button></div>" +
       '<textarea id="msgInput" class="msg-input" rows="3" maxlength="2000" placeholder="Write to ' + esc(o.b || "the buyer") + '">' + esc(msg.text) + "</textarea>" +
@@ -6912,7 +7150,46 @@ html.standalone #splash { display:flex; }
   function msgBtn(o) {
     return '<button class="ib msgbtn' + (o.act ? " hot" : "") + '" type="button" data-act="msgopen" data-oid="' + esc(o.id) + '" aria-label="' + (o.act ? "Messages, new" : "Messages") + '" title="Messages">' + ico("chat") + "</button>";
   }
-  function msgRepaint() { msg.fresh = true; paintSales(); msg.fresh = false; }
+  var msgY = 0;
+  function msgRepaint() {
+    msg.fresh = true; paintSales(); msg.fresh = false;
+    var o = msg.open ? orderOf(msg.open) : null, sh = $("msgSheet");
+    if (!o) {
+      if (!sh.hidden) { sh.hidden = true; $("msgBack").hidden = true; document.body.classList.remove("modal-open"); document.body.style.top = ""; window.scrollTo(0, msgY); }
+      return;
+    }
+    if (sh.hidden) {
+      msgY = window.scrollY || 0;
+      document.body.style.top = "-" + msgY + "px";
+      document.body.classList.add("modal-open");
+      sh.hidden = false; $("msgBack").hidden = false; $("msgBody").scrollTop = 0;
+    }
+    $("msgTitle").textContent = (o.b || "Buyer") + " - order " + String(o.id).replace(/^\d+-/, "");
+    var keep = document.activeElement && document.activeElement.id === "msgInput";
+    $("msgBody").innerHTML = msgHtml(o);
+    msgGrow();
+    if (keep) { var el = $("msgInput"); if (el) el.focus(); }
+  }
+  // The writing box grows with what is in it (up to about half the screen), so nothing hides inside it
+  function msgGrow() {
+    var el = $("msgInput");
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight + 2, Math.round(window.innerHeight * 0.55)) + "px";
+  }
+  // Keep the box in view above the keyboard
+  function msgShow() {
+    var el = $("msgInput");
+    if (!el || document.activeElement !== el) return;
+    try { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { el.scrollIntoView(); }
+  }
+  function msgFocus(caret) {
+    var el = $("msgInput");
+    if (!el) return;
+    el.focus();
+    try { el.setSelectionRange(caret, caret); el.scrollTop = 0; } catch (e) {}
+    setTimeout(msgShow, 350);
+  }
   async function msgOpen(oid) {
     var o = orderOf(oid);
     msg = { open: oid, list: [], busy: true, text: "", err: "", fresh: false };
@@ -6972,8 +7249,9 @@ html.standalone #splash { display:flex; }
       var o = orderOf(msg.open), q = o ? quickReplies(o)[Number(b.getAttribute("data-i"))] : "";
       if (!q) return;
       var el = $("msgInput"), cur = el ? el.value : msg.text;
-      msg.text = cur && cur.trim() ? cur.replace(/\s+$/, "") + " " + q : q;
+      msg.text = cur && cur.trim() ? q + "\n\n" + cur.replace(/^\s+/, "") : q;
       msgRepaint();
+      msgFocus(q.length);
     }
   }
 
@@ -7087,6 +7365,9 @@ html.standalone #splash { display:flex; }
     var typing = trk.open && !trk.fresh && typeof document !== "undefined" && document.activeElement && document.activeElement.id === "trkInput";
     var writing = msg.open && !msg.fresh && typeof document !== "undefined" && document.activeElement && document.activeElement.id === "msgInput";
     if (writing) typing = true;
+    if (!msg.fresh && !trk.fresh) {
+      try { var sl = window.getSelection(); if (sl && !sl.isCollapsed && sl.anchorNode && $("salesList").contains(sl.anchorNode)) typing = true; } catch (e) {}
+    }
     var vis = salesFiltered();
     paintCnd();
     if (!typing) $("salesList").innerHTML = vis.slice(0, salesUi.page).map(function (o) {
@@ -7096,7 +7377,7 @@ html.standalone #splash { display:flex; }
         '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
         '<span class="acc-end"><span class="sale-count" aria-label="' + saleCount(o) + ' records">' + saleCount(o) + '</span>' +
         '<small class="acc-price">' + esc(saleMoney(o.v, o.c)) + '</small></span></button>' + msgBtn(o) + '</div>' +
-        '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) + saleItemsHtml(o) + ordHtml(o) + trackHtml(o) + msgHtml(o) + saleActionHtml(o) + "</div></li>";
+        '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) + saleItemsHtml(o) + ordHtml(o) + trackHtml(o) + saleActionHtml(o) + "</div></li>";
     }).join("");
     if (!typing) {
       paintPast();
@@ -7128,7 +7409,7 @@ html.standalone #splash { display:flex; }
       '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
       '<span class="acc-end"><b class="past-val">' + esc(saleMoney(o.v, o.c)) + "</b></span></button>" + msgBtn(o) + '</div>' +
       '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, when, c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) +
-      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b></p>" : "") + msgHtml(o) + "</div></li>";
+      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b></p>" : "") + "</div></li>";
   }
   // The old "Past orders" button is gone: the Sales tab has filters instead
   function paintPast() { var el = $("pastWrap"); if (el) el.innerHTML = ""; }
@@ -7160,6 +7441,10 @@ html.standalone #splash { display:flex; }
       var out = check ? await api("/api/sales/check", {}) : await api("/api/sales");
       takeSales(out);
       gmNudge();
+      if (out.autoSold) {
+        toast(out.autoSold + (out.autoSold === 1 ? " record" : " records") + " from posted orders marked sold and moved to your Discogs Sold folder.");
+        soldState.loaded = false; loadSold(); loadLog();
+      }
       if (check && force) note = sales.unseen ? "" : "Checked just now. Nothing new.";
     } catch (e) {
       note = e.message || "Could not check for sales.";
@@ -8164,6 +8449,14 @@ html.standalone #splash { display:flex; }
   $("salesSeen").addEventListener("click", markSalesSeen);
   $("salesList").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "trkInput") trkTyped(ev.target.value); if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   $("pastWrap").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
+  document.addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msgGrow(); });
+  $("msgDone").innerHTML = ico("x");
+  $("msgDone").addEventListener("click", function () { msg.open = ""; msgRepaint(); });
+  $("msgBack").addEventListener("click", function () { msg.open = ""; msgRepaint(); });
+  $("msgBody").addEventListener("click", function (ev) { var b = ev.target.closest ? ev.target.closest("button[data-act]") : null; if (b) msgAction(b.getAttribute("data-act"), b); });
+  $("msgBody").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
+  document.addEventListener("focusin", function (ev) { if (ev.target && ev.target.id === "msgInput") setTimeout(msgShow, 350); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", function () { setTimeout(msgShow, 50); });
   $("msgPhoto").addEventListener("change", function (ev) {
     var f = (ev.target.files || [])[0];
     ev.target.value = "";
@@ -8249,6 +8542,16 @@ html.standalone #splash { display:flex; }
     refreshPrices(sellRows());
   });
   $("sellAll").addEventListener("click", sellAllStep);
+  // A sold record opens its details sheet. The order link still goes to Discogs.
+  $("sellList").addEventListener("click", function (ev) {
+    if (sell.plan !== "Sold" || (ev.target.closest && ev.target.closest("a"))) return;
+    var card = ev.target.closest ? ev.target.closest("[data-si]") : null;
+    if (!card) return;
+    var row = soldState.rows[Number(card.getAttribute("data-si"))];
+    if (!row) return;
+    var entry = soldEntries().filter(function (e) { return e.sale === row; })[0] || soldItem(row);
+    openSheet(entry);
+  });
   $("sellList").addEventListener("click", function (ev) {
     var row = ev.target.closest ? ev.target.closest(".sellrow") : null;
     var item = row ? itemForId(row.getAttribute("data-rid")) : null;
@@ -8269,7 +8572,7 @@ html.standalone #splash { display:flex; }
     if (!btn) return;
     if (Date.now() < sw.blockClick) return;
     var li = btn.closest("li");
-    if (li.classList.contains("sw-open")) { swSetOpen(li, false); return; }
+    if (li.classList.contains("sw-open") || li.classList.contains("sw-open-r")) { swSetOpen(li, false); return; }
     var r = coll.view[Number(btn.getAttribute("data-i"))];
     if (r && coll.sel.on) { toggleSel(r); return; }
     if (r) openSheet(r);
@@ -8469,6 +8772,8 @@ html.standalone #splash { display:flex; }
   $("collList").addEventListener("click", function (ev) {
     var b = ev.target.closest ? ev.target.closest(".swipe-btn") : null;
     if (b) swipeRemoveStep(b);
+    var g = ev.target.closest ? ev.target.closest(".swipe-got") : null;
+    if (g) gotIt(coll.view[Number(g.getAttribute("data-i"))]);
   });
   var collTimer;
   $("collSearch").addEventListener("input", function () {
@@ -8516,6 +8821,9 @@ html.standalone #splash { display:flex; }
   });
 
   $("saveBtn").addEventListener("click", saveClick);
+  $("location").addEventListener("change", syncWantsMode);
+  $("wantSyncBtn").addEventListener("click", function () { syncWants(true, false); });
+  $("wantAddBtn").addEventListener("click", function () { var d = state.detail; if (d) save(d, { notes: "", addDiscogs: false, want: true }); });
 
   $("listNowSeg").addEventListener("click", function (ev) {
     var b = ev.target.closest ? ev.target.closest("button[data-ln]") : null;
@@ -8538,6 +8846,8 @@ html.standalone #splash { display:flex; }
   loadCollCache();
   renderFlags();
   loadLocationList();
+  syncWants(false, true);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) syncWants(false, true); });
   api("/api/config").then(function (cfg) {
     state.currency = cfg.currency || "GBP";
     state.addDefault = !!cfg.add_to_discogs_default;
