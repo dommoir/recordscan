@@ -925,6 +925,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .row-ib { width:100%; box-sizing:border-box; grid-column:1 / -1; align-self:stretch; display:grid; grid-template-columns:1fr 48px; gap:8px; margin-top:8px; }
 .row-ib:has(#clearBtn[hidden]) { grid-template-columns:1fr; }
 .row-ib.back-first { grid-template-columns:48px 1fr; }
+.row-ib.back-first:has(#wantAddBtn:not([hidden])) { grid-template-columns:48px 2fr 1fr; }
+#wantAddBtn { font-size:14px; padding-left:8px; padding-right:8px; }
 .row-ib .btn { margin-top:0; }
 .row-ib .ib { width:48px; height:auto; min-height:44px; border-radius:12px; }
 .ib .lbl { display:none; }
@@ -1203,7 +1205,7 @@ html.standalone #splash { display:flex; }
           <div id="newLocMsg" class="coll-note" aria-live="polite"></div>
           <button class="btn primary" id="newLocAdd" type="button">Add location</button>
         </div>
-        <div class="loc-tools"><button class="linkbtn" id="locEditBtn" type="button" hidden>Edit location</button> <button class="linkbtn" id="wantSyncBtn" type="button" hidden>Sync wants with Discogs</button></div>
+        <div class="loc-tools"><button class="linkbtn" id="locEditBtn" type="button" hidden>Edit location</button> <button class="linkbtn" id="wantSyncBtn" type="button">Sync wants with Discogs</button></div>
         <div id="locEditBox" class="loc-edit" hidden>
           <label class="field" for="locName">Rename location</label>
           <input id="locName" autocomplete="off" autocapitalize="sentences">
@@ -1309,6 +1311,7 @@ html.standalone #splash { display:flex; }
         <div class="row-ib back-first">
           <button class="ib" id="backBtn" type="button" aria-label="Back to results" title="Back to results"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 6l-6 6 6 6M4 12h16"/></svg></button>
           <button class="btn primary withic" id="saveBtn" type="button" data-sig=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="lbl">Log record</span></button>
+          <button class="btn" id="wantAddBtn" type="button" hidden>+ Wants</button>
         </div>
       </div>
     </div>
@@ -1730,10 +1733,10 @@ html.standalone #splash { display:flex; }
     var sel = $("location");
     var want = pick || sel.value || "";
     if (!want || want === NEW_LOC) { try { want = localStorage.getItem("rs_location") || ""; } catch (e) {} }
-    sel.innerHTML = state.locs.map(function (l) {
+    sel.innerHTML = state.locs.filter(function (l) { return l.name !== "Wants"; }).map(function (l) {
       return '<option value="' + esc(l.name) + '">' + esc(l.name) + (l.count ? " (" + l.count + ")" : "") + '</option>';
     }).join("") + '<option value="' + NEW_LOC + '">Add a new location...</option>';
-    var has = state.locs.some(function (l) { return l.name === want; });
+    var has = state.locs.some(function (l) { return l.name === want && l.name !== "Wants"; });
     var firstReal = state.locs.filter(function (l) { return l.name !== "Wants"; })[0];
     sel.value = has ? want : (firstReal ? firstReal.name : NEW_LOC);
     syncNewLocBox();
@@ -2244,12 +2247,10 @@ html.standalone #splash { display:flex; }
   }
 
   // Wants is a location. Choosing it swaps the form for one button that adds the release to your Discogs wantlist.
-  function wantsMode() { return $("location").value === "Wants"; }
+  function wantsMode() { return false; }   // Wants is no longer a choice in the picker: the + Wants button adds it
   function syncWantsMode() {
     var on = wantsMode(), box = $("ownBox"), ed = $("locEditBtn");
     if (box) box.hidden = on;
-    var sb = $("wantSyncBtn");
-    if (sb) sb.hidden = !on;
     if (ed && on) ed.hidden = true;
     if (on) { $("saveBtn").disabled = false; setLbl("saveBtn", "Add to wants"); }
     else if (state.detail) {
@@ -2261,6 +2262,7 @@ html.standalone #splash { display:flex; }
   // Wants: your own Discogs wantlist, shown under the release you are looking at
   function renderWant(d) {
     var box = $("wantBox"), w = d.wl;
+    $("wantAddBtn").hidden = !d.id || !!(w && w.on);   // already on your wants: nothing to add
     if (!w) { box.hidden = true; box.innerHTML = ""; return; }
     if (w.err) { box.className = "dup info"; box.innerHTML = "<p><strong>Wants:</strong> " + esc(w.err) + "</p>"; box.hidden = false; box.onclick = null; return; }
     var btn = function (act, label) { return '<button class="btn" type="button" data-w="' + act + '"' + (d.wlBusy ? " disabled" : "") + ">" + (d.wlBusy ? "Working..." : label) + "</button>"; };
@@ -2488,7 +2490,7 @@ html.standalone #splash { display:flex; }
   }
 
   async function save(release, extra) {
-    var loc = $("location").value.trim();
+    var loc = extra.want ? "Wants" : $("location").value.trim();
     if (!loc || loc === NEW_LOC) {
       setStatus("Choose where this record lives, or add a new location first.", "error");
       $("location").focus();
@@ -2498,8 +2500,9 @@ html.standalone #splash { display:flex; }
     var problem = wm ? "" : listNowProblem(release);
     if (problem) { setStatus(problem, "error"); return; }
     $("saveBtn").disabled = true;
+    $("wantAddBtn").disabled = true;
     $("manualBtn").disabled = true;
-    setStatus("Logging", "busy");
+    setStatus(wm ? "Adding to wants" : "Logging", "busy");
     try {
       var listing = !wm && !!(ln.mode && release && release.id);
       var out = await api("/api/save", {
@@ -2533,6 +2536,7 @@ html.standalone #splash { display:flex; }
       setStatus(e.message, "error");
     } finally {
       $("saveBtn").disabled = false;
+      $("wantAddBtn").disabled = false;
       $("manualBtn").disabled = false;
     }
   }
@@ -4333,7 +4337,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 166";
+  var PAGE_BUILD = "11 Dec 2026, build 167";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -8694,6 +8698,7 @@ html.standalone #splash { display:flex; }
   $("saveBtn").addEventListener("click", saveClick);
   $("location").addEventListener("change", syncWantsMode);
   $("wantSyncBtn").addEventListener("click", function () { syncWants(true, false); });
+  $("wantAddBtn").addEventListener("click", function () { var d = state.detail; if (d) save(d, { notes: "", addDiscogs: false, want: true }); });
 
   $("listNowSeg").addEventListener("click", function (ev) {
     var b = ev.target.closest ? ev.target.closest("button[data-ln]") : null;
