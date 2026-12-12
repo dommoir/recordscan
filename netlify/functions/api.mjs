@@ -1093,7 +1093,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 155";
+const SERVER_BUILD = "11 Dec 2026, build 156";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1514,10 +1514,25 @@ async function updateLogRow(id, at, location) {
   const row = rows.find((r) => r.discogs_id === String(id) && r.logged_at === at && isActive(r));
   if (!row) throw new ApiError("That log entry was not found.", 404);
   const known = new Set(rows.filter(isActive).map((r) => r.location).filter(Boolean));
+  known.add(WANTS_LOC);
   if (!known.has(loc)) throw new ApiError("Choose one of your existing locations.", 400);
+  const rid = str(row.discogs_id);
+  let wants = "";
+  if (loc === WANTS_LOC && !isWant(row)) {
+    // Moving a record to Wants puts it on your Discogs wantlist and takes it out of what you own
+    if (rows.some((r) => r !== row && r.discogs_id === rid && isWant(r))) throw new ApiError("Already on your wants.", 409);
+    row.status = "want"; row.ask_price = "";
+    try { await wantsSet({ id: rid, master: "", title: [row.artist, row.title].filter(Boolean).join(" - "), add: true, keepLog: true }); wants = "added"; }
+    catch (e) { wants = "failed (" + e.message + ")"; }
+  } else if (loc !== WANTS_LOC && isWant(row)) {
+    // Moving it out of Wants means you have it now: off the wantlist
+    row.status = "";
+    try { await wantsSet({ id: rid, add: false, keepLog: true }); wants = "removed"; }
+    catch (e) { wants = "failed (" + e.message + ")"; }
+  }
   row.location = loc;
   await saveLog(rows);
-  return { updated: true, location: loc };
+  return { updated: true, location: loc, wants };
 }
 
 async function undoLast() {

@@ -3535,13 +3535,15 @@ html.standalone #splash { display:flex; }
     if (act === "loccancel") { ed.hidden = true; ed.innerHTML = ""; return; }
 
     if (act === "locedit") {
-      var locs = Object.keys(coll.locCounts).sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); });
+      var locs = Object.keys(coll.locCounts);
+      if (locs.indexOf("Wants") === -1) locs.push("Wants");
+      locs.sort(function (x, y) { return x === "Wants" ? -1 : y === "Wants" ? 1 : x.localeCompare(y, undefined, { numeric: true }); });
       if (locs.length < 2) {
         ed.innerHTML = '<p class="coll-note">You have only one location so far. Log a record to another location first, then it will be here to choose.</p>' +
           '<button class="btn" type="button" data-act="loccancel">Close</button>';
       } else {
         ed.innerHTML = '<label class="field">Move to</label><select class="locselect">' + locs.map(function (l) {
-          return '<option value="' + esc(l) + '"' + (row && row.location === l ? " selected" : "") + '>' + esc(l) + ' (' + coll.locCounts[l] + ')</option>';
+          return '<option value="' + esc(l) + '"' + (row && row.location === l ? " selected" : "") + '>' + esc(l) + ' (' + (coll.locCounts[l] || 0) + ')</option>';
         }).join("") + '</select><div class="btn-row" style="margin-top:12px">' +
           '<button class="btn primary" type="button" data-act="locsave" data-at="' + esc(at) + '">Save location</button>' +
           '<button class="btn" type="button" data-act="loccancel">Cancel</button></div>';
@@ -3562,7 +3564,7 @@ html.standalone #splash { display:flex; }
       if (row && row.location === val) { ed.hidden = true; ed.innerHTML = ""; return; }
       Array.prototype.forEach.call(ed.querySelectorAll("button"), function (b) { b.disabled = true; });
       try {
-        await api("/api/log/update", { id: r.id, at: at, location: val });
+        var upd = await api("/api/log/update", { id: r.id, at: at, location: val });
       } catch (e) {
         ed.insertAdjacentHTML("afterbegin", '<p class="status error">' + esc(e.message) + '</p>');
         Array.prototype.forEach.call(ed.querySelectorAll("button"), function (b) { b.disabled = false; });
@@ -3573,7 +3575,9 @@ html.standalone #splash { display:flex; }
       renderFilters();
       renderColl();
       renderSheet();
-      toast("Location changed to " + val + ".");
+      var wmsg = upd && upd.wants === "added" ? " On your Discogs wants now." : upd && upd.wants === "removed" ? " Taken off your wants." : upd && /^failed/.test(upd.wants || "") ? " Discogs said: " + upd.wants + "." : "";
+      toast("Location changed to " + val + "." + wmsg);
+      if (upd && upd.wants) { loadLocationList(); loadLog(); }
     }
   }
 
@@ -4238,7 +4242,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 155";
+  var PAGE_BUILD = "11 Dec 2026, build 156";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
