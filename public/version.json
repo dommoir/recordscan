@@ -1,5 +1,5 @@
 {
-  "build": 184,
+  "build": 185,
   "date": "13 Dec 2026",
-  "notes": "Sign-in ignores spaces at either end of the passphrase."
+  "notes": "Changing the passphrase clears any sign-in lock. The lock after five wrong tries is now five minutes."
 }
