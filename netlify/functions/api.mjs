@@ -1096,7 +1096,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 190";
+const SERVER_BUILD = "11 Dec 2026, build 191";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1303,7 +1303,7 @@ function rmSummaryOf(p) {
 async function rmDelivery(doc) {
   if (!env("RM_CLIENT_ID").trim()) return 0;
   const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  const due = Object.values(doc.orders).filter((o) => stageOf(o.st) === "shipped" && o.trk && !(o.dlv && o.dlv.done) && String(o.n).slice(0, 10) >= since && Date.now() - (Number(o.dlvAt) || 0) > (o.dlv && o.dlv.err ? 10 * 60 * 1000 : 20 * 3600 * 1000)).slice(0, 10);   // a refused check is tried again after 10 minutes
+  const due = Object.values(doc.orders).filter((o) => stageOf(o.st) === "shipped" && o.trk && !(o.dlv && o.dlv.done) && String(o.n).slice(0, 10) >= since && Date.now() - (Number(o.dlvAt) || 0) > (o.dlv && o.dlv.err ? 60 * 60 * 1000 : 20 * 3600 * 1000)).slice(0, 5);   // a refused check is tried again after an hour; the free plan allows 25 calls per 12 hours
   let done = 0;
   for (const o of due) {
     o.dlvAt = Date.now();

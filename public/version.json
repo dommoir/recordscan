@@ -1,5 +1,5 @@
 {
-  "build": 190,
+  "build": 191,
   "date": "13 Dec 2026",
-  "notes": "A refused Royal Mail tracking check is tried again after 10 minutes, not a day."
+  "notes": "Royal Mail tracking stays inside the free plan: up to 5 orders a check, refused checks retried hourly."
 }
