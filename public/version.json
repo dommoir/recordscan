@@ -1,5 +1,5 @@
 {
-  "build": 187,
+  "build": 188,
   "date": "13 Dec 2026",
-  "notes": "Shipped orders no longer show the Click & Drop check or QR. Auto-despatch checks unknown orders one at a time."
+  "notes": "Optional Royal Mail tracking: shipped orders show Delivered and who signed for them."
 }
