@@ -3750,6 +3750,23 @@ html.standalone #splash { display:flex; }
     if (act === "selsold") { openSoldAssign(selPending.gone); return; }
     if (act === "tag") return tagAction(el);
     if (act === "plan") return planAction(el);
+    // The Mark as sold button under a sale's note: asks once, then does what the Mark sold tile below does
+    if (act === "soldjump") {
+      if (el.getAttribute("data-step") !== "1") {
+        el.setAttribute("data-step", "1");
+        el.innerHTML = ico("tag") + "Tap again to mark sold";
+        clearTimeout(el._t);
+        el._t = setTimeout(function () { el.setAttribute("data-step", "0"); el.innerHTML = ico("tag") + "Mark as sold"; }, 5000);
+        return;
+      }
+      clearTimeout(el._t);
+      var tile = $("sheet").querySelector('.copies [data-act="sell"]');
+      if (!tile) { toast("No copy of this in your collection to mark sold."); return; }
+      el.disabled = true; el.textContent = "Marking as sold";
+      tile.setAttribute("data-step", "1");
+      tile.click();
+      return;
+    }
     if (act === "locwantgot") { var gr = coll.sheet.r; closeSheet(); gotIt(gr); return; }
     if (act.indexOf("loc") === 0) return locAction(el);
     var copy = el.closest(".copy");
@@ -4358,7 +4375,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 194";
+  var PAGE_BUILD = "11 Dec 2026, build 195";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -7851,7 +7868,7 @@ html.standalone #splash { display:flex; }
     var i = sales.soldInfo && sales.soldInfo[String(rel)], stage = soldStage(rel);
     return "Sold on Discogs" + (i && i.b ? " to " + i.b : "") + (i && i.n && saleWhen(i.n) ? ", " + saleWhen(i.n) : "") + "." +
       (stage === "progress" ? " The order is in progress." : stage === "shipped" ? " The order has shipped." : "") +
-      (stage === "shipped" ? " Use Mark as sold below to take it out of your collection." : " Use Mark as sold below once it is on its way.");
+      (stage === "shipped" ? " Mark it sold to take it out of your collection." : " Mark it sold once it is on its way.");
   }
   function markText(k) { return k === "sd" ? "Sold on Discogs" : k === "lv" ? "For sale on Discogs" : k === "dr" ? "Draft on Discogs" : ""; }
   function markListed() {
@@ -8084,7 +8101,8 @@ html.standalone #splash { display:flex; }
     var stage = soldStage(row.id);
     var label = l ? (l.st === "Draft" ? "Draft" : "Live") : sold ? STAGE_LABEL[stage] : "Sell";
     chips += '<button type="button" class="seg-b' + (sold ? " sold st-" + stage : "") + (l || sold || open || plan === "List singly" ? " on" : "") + '" data-act="sellchip" data-at="' + at + '" aria-expanded="' + (open ? "true" : "false") + '">' + label + "</button>";
-    if (sold) return '<div class="seg" role="group" aria-label="Plan">' + chips + '</div><p class="coll-note soldnote st-' + stage + '">' + esc(soldLine(row.id)) + "</p>";
+    if (sold) return '<div class="seg" role="group" aria-label="Plan">' + chips + '</div><p class="coll-note soldnote st-' + stage + '">' + esc(soldLine(row.id)) + "</p>" +
+      '<button class="btn withic" type="button" data-act="soldjump" data-step="0" style="width:100%;margin-top:8px">' + ico("tag") + "Mark as sold</button>";
     var box = open ? '<div class="sellbox">' + (l ? listedBoxInner(r, row, l) : sellBoxInner(r, row)) + "</div>"
       : "";
     return '<div class="seg" role="group" aria-label="Plan">' + chips + "</div>" + box;
