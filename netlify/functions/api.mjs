@@ -1096,7 +1096,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 191";
+const SERVER_BUILD = "11 Dec 2026, build 192";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2681,6 +2681,7 @@ const normaliseListing = (l) => ({
   at: str(l.posted),
   d: str(l.release && l.release.description).slice(0, 100),
   ext: str(l.external_id).slice(0, 60),
+  th: str(l.release && l.release.thumbnail).slice(0, 300),
 });
 
 async function readListings() {

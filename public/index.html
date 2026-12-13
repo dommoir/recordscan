@@ -4358,7 +4358,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 191";
+  var PAGE_BUILD = "11 Dec 2026, build 192";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6236,7 +6236,8 @@ html.standalone #splash { display:flex; }
     var gone = soldListingIds();
     $("sellList").innerHTML = items.map(function (l) {
       var when = l.at ? saleWhen(l.at) : "", row = rowForListing(l), sold = !!gone[l.id];
-      return '<li><div class="result sellrow' + (sold ? " sd st-" + soldStage(l.rel) : "") + '" data-rid="' + esc(l.rel) + '">' + (th[l.rel] ? '<img loading="lazy" alt="" src="' + esc(th[l.rel]) + '">' : '<div class="cover-ph"></div>') +
+      var pic = th[l.rel] || l.th;
+      return '<li><div class="result sellrow' + (sold ? " sd st-" + soldStage(l.rel) : "") + '" data-rid="' + esc(l.rel) + '">' + (pic ? '<img loading="lazy" alt="" src="' + esc(pic) + '">' : '<div class="cover-ph"></div>') +
         '<span><strong>' + esc(names[l.rel] || l.d || "Release " + l.rel) + '</strong>' + (row && row.location ? '<small class="whereline">' + esc(row.location) + '</small>' : "") + '<small>' + esc(lstCond(l) + (when ? " \u00b7 listed " + when : "")) + '</small>' +
         '<small class="logline">' + esc(saleMoney(l.v, l.c)) + '</small>' + (sold ? '<span class="lstmark">Sold on Discogs</span>' : "") + '</span></div></li>';
     }).join("");
@@ -8570,7 +8571,17 @@ html.standalone #splash { display:flex; }
   });
   $("sellList").addEventListener("click", function (ev) {
     var row = ev.target.closest ? ev.target.closest(".sellrow") : null;
-    var item = row ? itemForId(row.getAttribute("data-rid")) : null;
+    var rid = row ? row.getAttribute("data-rid") : "";
+    var item = rid ? itemForId(rid) : null;
+    if (!item && rid) {
+      // Listed on Discogs but not in your collection: open it from the listing
+      var l = lst.items.filter(function (x) { return x.rel === rid; })[0];
+      if (l) {
+        var dd = String(l.d || ""), cut = dd.indexOf(" - ");
+        item = { id: rid, iid: 0, fo: 0, a: cut > 0 ? dd.slice(0, cut) : "", t: cut > 0 ? dd.slice(cut + 3) : dd || "Release " + rid, y: "", f: "", l: "", c: "", g: [], s: [], th: l.th || "", d: l.at || "" };
+        item._h = (item.a + " " + item.t).toLowerCase();
+      }
+    }
     if (item) openSheet(item);
   });
   $("sellCsv").addEventListener("click", function () {
