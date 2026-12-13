@@ -30,6 +30,8 @@ class ApiError extends Error {
 }
 
 const env = (k, d = "") => process.env[k] || d;
+// The passphrase, without spaces or line breaks picked up at either end when it was pasted into Netlify
+const pinEnv = () => env("ACCESS_PIN").trim();
 
 const reply = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), {
@@ -161,7 +163,7 @@ export function claudeProblem(status, data) {
 export async function setupCheck() {
   const claudeUrl = "https://platform.claude.com/settings/keys";
   const pin = async () => {
-    const n = env("ACCESS_PIN").length;
+    const n = pinEnv().length;
     return n >= 12 ? { ok: true, msg: "Your passphrase is long enough." }
       : { ok: false, msg: n ? "Your passphrase is short. Use 12 or more characters." : "ACCESS_PIN is not set.", fix: { text: "Change ACCESS_PIN in Netlify", url: "https://app.netlify.com" } };
   };
@@ -1094,7 +1096,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 181";
+const SERVER_BUILD = "11 Dec 2026, build 191";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1286,6 +1288,67 @@ async function moveOneToSold(rid) {
   if (!inst) return "already in Sold";
   const mv = await httpJson(`https://api.discogs.com/users/${user}/collection/folders/${inst.folder_id}/releases/${rid}/instances/${inst.instance_id}`, { method: "POST", headers: discogsHeaders(true), body: { folder_id: soldId } });
   return mv.status === 204 || mv.status === 200 ? "moved" : "Discogs would not move it (" + mv.status + ")";
+}
+
+// ---------- Royal Mail Tracking API: has a shipped order arrived, and who signed for it. Optional: needs RM_CLIENT_ID and RM_CLIENT_SECRET.
+// Each shipped order with a tracking number is asked about at most once a day, and never again once delivered. Orders older than 30 days are left alone.
+const RM_URL = "https://api.royalmail.net/mailpieces/v2";
+const rmHeaders = () => ({ "X-IBM-Client-Id": env("RM_CLIENT_ID").trim(), ...(env("RM_CLIENT_SECRET").trim() ? { "X-IBM-Client-Secret": env("RM_CLIENT_SECRET").trim() } : {}), "X-Accept-RMG-Terms": "yes", Accept: "application/json" });
+function rmSummaryOf(p) {
+  const s = (p && p.summary) || {};
+  const words = [s.statusCategory, s.statusDescription, s.lastEventName, s.summaryLine].map(str).join(" ");
+  const delivered = /deliver/i.test(words) && !/attempt|undeliver|not delivered|out for delivery|due to be delivered/i.test(words);
+  return { line: str(s.summaryLine || s.statusDescription || s.lastEventName).slice(0, 160), at: str(s.lastEventDateTime), delivered };
+}
+async function rmDelivery(doc) {
+  if (!env("RM_CLIENT_ID").trim()) return 0;
+  const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const due = Object.values(doc.orders).filter((o) => stageOf(o.st) === "shipped" && o.trk && !(o.dlv && o.dlv.done) && String(o.n).slice(0, 10) >= since && Date.now() - (Number(o.dlvAt) || 0) > (o.dlv && o.dlv.err ? 60 * 60 * 1000 : 20 * 3600 * 1000)).slice(0, 5);   // a refused check is tried again after an hour; the free plan allows 25 calls per 12 hours
+  let done = 0;
+  for (const o of due) {
+    o.dlvAt = Date.now();
+    try {
+      const res = await httpJson(RM_URL + "/" + encodeURIComponent(o.trk) + "/events", { headers: rmHeaders(), timeoutMs: 8000 });
+      if (res.status !== 200 || !res.data) {
+        // Shown on the order so a refused key or an unknown number is visible, not silent
+        const words = res.data && (res.data.httpMessage || res.data.moreInformation || (Array.isArray(res.data.errors) && res.data.errors[0] && (res.data.errors[0].errorDescription || res.data.errors[0].errorCause)));
+        o.dlv = { line: "", at: "", done: false, by: "", err: String(res.status) + (words ? " - " + str(words).slice(0, 120) : "") };
+        continue;
+      }
+      const p = res.data.mailPieces || res.data;
+      const sm = rmSummaryOf(p);
+      const sig = p.signature || {};
+      o.dlv = { line: sm.line, at: sm.at, done: sm.delivered, by: str(sig.recipientName).slice(0, 60) };
+      if (sm.delivered) done++;
+    } catch (e) { /* try again tomorrow */ }
+  }
+  return done;
+}
+
+// Orders on Click & Drop that it shows as despatched are set to Shipped on Discogs (the buyer gets Discogs' shipped email), with the tracking number kept.
+// No message is sent to the buyer beyond that. Anything refused is left alone and tried again on the next check.
+async function autoDespatch(doc) {
+  const sent = await readCdSent();
+  // Orders sent from RecordScan first, then any other order still to ship: Click & Drop finds those by their Discogs order number,
+  // so orders added from a file or by hand are covered too
+  const open = Object.entries(doc.orders).filter(([, o]) => stageOf(o.st) === "progress" || stageOf(o.st) === "sold").map(([id]) => id);
+  // Sent ones in one call; the rest one at a time, because Click & Drop refuses a whole batch if one order number is unknown to it
+  const results = [];
+  const mine = open.filter((id) => sent[id]).slice(0, 25);
+  if (mine.length) results.push(...(await cdStatus(mine)).orders);
+  for (const id of open.filter((id) => !sent[id]).slice(0, 5)) {
+    try { results.push(...(await cdStatus([id])).orders); } catch (e) { /* not on Click & Drop */ }
+  }
+  let n = 0;
+  for (const r of results) {
+    if (r.state !== "shipped") continue;
+    try { await setOrderStatus(r.id, "Shipped"); n++; }
+    catch (e) {
+      // Some orders must go through In Progress first
+      try { await setOrderStatus(r.id, "In Progress"); await setOrderStatus(r.id, "Shipped"); n++; } catch (e2) { /* next check */ }
+    }
+  }
+  return n;
 }
 
 // Posting an order marks its records sold: the oldest copies logged before the order, as many as it bought, less any already marked for it.
@@ -1699,7 +1762,7 @@ const unb64u = (v) => Buffer.from(String(v || ""), "base64url");
 const sha256 = (buf) => createHash("sha256").update(buf).digest();
 const SESSION_MS = 30 * 24 * 3600 * 1000;
 const LOCK_AFTER = 5;
-const LOCK_MS = 15 * 60 * 1000;
+const LOCK_MS = 5 * 60 * 1000;
 
 // The signing secret, passkeys and wrong-guess counters live together in one private blob.
 async function authDoc() {
@@ -1713,10 +1776,11 @@ async function authDoc() {
   doc.fails = doc.fails || {};
   doc.used = doc.used || [];
   // Changing the passphrase in Netlify signs every phone out
-  const pm = mac(doc, "pin:" + env("ACCESS_PIN"));
+  const pm = mac(doc, "pin:" + pinEnv());
   if (doc.pinMac !== pm) {
     if (doc.pinMac) doc.epoch = (doc.epoch || 1) + 1;
     doc.pinMac = pm;
+    doc.fails = {};   // a new passphrase also clears any lock from wrong guesses
     await saveAuth(doc);
   }
   return doc;
@@ -1760,7 +1824,7 @@ async function passphraseLogin(req, doc, body) {
   if (f && f.until > now) {
     throw new ApiError(`Too many wrong attempts. Try again in ${Math.ceil((f.until - now) / 60000)} minutes.`, 429);
   }
-  if (safeEq(str(body.pin), env("ACCESS_PIN"))) {
+  if (safeEq(str(body.pin).trim(), pinEnv())) {
     if (f) {
       delete doc.fails[ip];
       await saveAuth(doc);
@@ -2518,9 +2582,22 @@ export async function runSalesCheck({ push = true } = {}) {
   doc.orders = Object.fromEntries(keep);
   doc.base = true;
   doc.at = Date.now();
-  let autoSold = 0;
+  let autoSold = 0, despatched = 0;
   try { autoSold = await autoSoldShipped(doc); } catch (e) { /* the sales check carries on */ }
+  let delivered = 0;
+  try { delivered = await rmDelivery(doc); } catch (e) { /* tracking can wait */ }
+  const askCd = !!env("CLICKDROP_API_KEY") && Date.now() - (Number(doc.cdAuto) || 0) > 4 * 60 * 1000;
+  if (askCd) doc.cdAuto = Date.now();
   await saveSales(doc);
+  if (askCd) {
+    try { despatched = await autoDespatch(doc); } catch (e) { /* Click & Drop can wait for the next check */ }
+    if (despatched) {
+      const after = await readSales();
+      try { autoSold += await autoSoldShipped(after); } catch (e) { /* next check */ }
+      await saveSales(after);
+      Object.assign(doc, after);
+    }
+  }
   let sent = 0;
   if (fresh.length) sent = (await pushToPhones(saleMessage(fresh, unseenCount(doc)))).sent;
   for (const f of msgFresh.slice(0, 3)) {
@@ -2532,14 +2609,14 @@ export async function runSalesCheck({ push = true } = {}) {
     } catch {}
     sent += (await pushToPhones({ title: "Message from " + (f.b || "a buyer"), body, tag: "msg", url: "/#sell", count: unseenCount(doc) })).sent;
   }
-  return { fresh: fresh.length, sent, autoSold, ...salesView(doc, await readLog()) };
+  return { fresh: fresh.length, sent, autoSold, despatched, delivered, ...salesView(doc, await readLog()), cdSent: Object.keys(await readCdSent()) };
 }
 
 async function markSalesSeen() {
   const doc = await readSales();
   for (const o of Object.values(doc.orders)) o.seen = true;
   await saveSales(doc);
-  return salesView(doc, await readLog());
+  return { ...salesView(doc, await readLog()), cdSent: Object.keys(await readCdSent()) };
 }
 
 async function addSubscription(sub) {
@@ -3232,7 +3309,7 @@ const handle = async (req) => {
   const url = new URL(req.url);
   const route = url.pathname.replace(/^\/api/, "") || "/";
 
-  if (!env("ACCESS_PIN")) {
+  if (!pinEnv()) {
     return reply({ error: "Set ACCESS_PIN in your Netlify environment variables, then redeploy." }, 503);
   }
   // A page on another site must not be able to make requests as you
@@ -3251,7 +3328,7 @@ const handle = async (req) => {
       return reply({
         signedIn,
         passkeys: doc.passkeys.length,
-        weak: signedIn ? env("ACCESS_PIN").length < 10 : undefined,
+        weak: signedIn ? pinEnv().length < 10 : undefined,
         keys: signedIn ? doc.passkeys.map((k) => ({ id: k.id, created: k.created, label: k.label })) : undefined,
       });
     }
@@ -3327,7 +3404,7 @@ const handle = async (req) => {
       if (route === "/hello/state") { const h = await helloState(); return reply({ on: !!h.on, email: h.email || "", scans: !!h.scans }); }
       if (route === "/installs") return reply(await installsView());
       if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD });
-      if (route === "/sales") { await qrSweep(false); return reply(salesView(await readSales(), await readLog())); }
+      if (route === "/sales") { await qrSweep(false); return reply({ ...salesView(await readSales(), await readLog()), cdSent: Object.keys(await readCdSent()) }); }
       if (route === "/listings") return reply(listingsView(await readListings()));
       if (route === "/push/key") return reply({ key: vapidPublic(await pushKeys()) });
       if (route === "/collection") return reply(await collectionPage(url.searchParams.get("page")));
