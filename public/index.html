@@ -1047,6 +1047,9 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sale-act small { display:block; margin-bottom:6px; }
 .sale-act .btn.mini { width:100%; min-height:44px; padding:0 14px; }
 #salesList .sale-items, #salesList small + small { display:block; }
+.chip { display:inline-block; margin-left:6px; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600; vertical-align:2px; background:rgba(127,127,127,.18); }
+.chip.sold { background:rgba(46,160,67,.22); }
+.chip.prog { background:rgba(214,158,46,.25); }
 .lstmark { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 #results .result img { cursor: zoom-in; }
 body.zooming { overflow:hidden; }
@@ -4358,7 +4361,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 192";
+  var PAGE_BUILD = "11 Dec 2026, build 193";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6177,6 +6180,22 @@ html.standalone #splash { display:flex; }
     $("sellNote").textContent = soldState.note || (soldState.missing ? plural(soldState.missing, "sold record has", "sold records have") + " no sale details yet. Fill in the ones Discogs has an order for."
       : soldState.loaded && rows.length ? "Prices are what each record sold for, not including postage. Fees are each record's share of its order's Discogs fee." : "");
     var html = "", month = "";
+    // Sales not posted yet: shown first with an In progress chip. They join the Sold list, and its totals, once shipped.
+    var pend = [];
+    (sales.orders || []).forEach(function (o) {
+      var g = stageOf(o.st);
+      if (g !== "progress" && g !== "sold") return;
+      (o.it && o.it.length ? o.it : [{ r: (o.rel || [])[0], d: o.d, p: o.v }]).forEach(function (it) { pend.push({ o: o, it: it, g: g }); });
+    });
+    if (pend.length) {
+      html += '<li class="soldmonth"><b>Not posted yet</b><span></span><small>' + esc(plural(pend.length, "record", "records")) + "</small></li>";
+      pend.forEach(function (p) {
+        var order = '<a href="https://www.discogs.com/sell/order/' + encodeURIComponent(p.o.id) + '" target="_blank" rel="noopener">Order ' + esc(p.o.id) + "</a>";
+        html += '<li><div class="result sellrow soldrow" data-rid="' + esc(p.it.r || "") + '"><span><strong>' + esc(p.it.d || "A record") + '<span class="chip prog">' + (p.g === "progress" ? "In progress" : "New order") + "</span></strong>" +
+          "<small>" + esc(["Ordered " + dayName(String(p.o.n).slice(0, 10)), p.o.b].filter(Boolean).join(" \u00b7 ")) + '</small><small class="logline">' +
+          (Number(p.it.p) ? "<span>" + esc(saleMoney(Number(p.it.p), p.o.c || "GBP")) + "</span>" : "<span></span>") + order + "</small></span></div></li>";
+      });
+    }
     rows.forEach(function (r, i) {
       var key = (r.date || String(r.marked || "").slice(0, 10)).slice(0, 7);
       if (key !== month) {
@@ -6188,7 +6207,7 @@ html.standalone #splash { display:flex; }
       }
       var when = r.date ? "Sold " + dayName(r.date) : "Marked sold " + dayName(r.marked);
       var order = r.order ? '<a href="https://www.discogs.com/sell/order/' + encodeURIComponent(r.order) + '" target="_blank" rel="noopener">Order ' + esc(r.order) + "</a>" : "";
-      html += '<li><div class="result sellrow soldrow" role="button" tabindex="0" data-si="' + i + '"><span><strong>' + esc((r.artist || "") + " - " + (r.title || "")) + "</strong>" +
+      html += '<li><div class="result sellrow soldrow" role="button" tabindex="0" data-si="' + i + '"><span><strong>' + esc((r.artist || "") + " - " + (r.title || "")) + '<span class="chip sold">Sold</span></strong>' +
         (livedIn(r) ? '<small class="whereline">' + esc(livedIn(r)) + "</small>" : "") +
         "<small>" + esc([when, r.buyer, saleStageNow(r) && saleStageNow(r) !== "shipped" && saleStageNow(r) !== "x" ? saleStatusNow(r) : ""].filter(Boolean).join(" \u00b7 ")) + '</small><small class="logline">' +
         (Number(r.price) ? "<span>" + esc(saleMoney(Number(r.price), r.currency || "GBP")) + "</span>" : '<span class="muted">No sale details</span>') + order + "</small></span></div></li>";
