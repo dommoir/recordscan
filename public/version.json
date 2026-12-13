@@ -1,5 +1,5 @@
 {
-  "build": 193,
+  "build": 194,
   "date": "13 Dec 2026",
-  "notes": "Sold list shows sales not posted yet at the top with an In progress chip; sold records get a Sold chip."
+  "notes": "Sold list uses the corner flag: amber for not posted yet, green for sold."
 }
