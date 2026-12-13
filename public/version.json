@@ -1,5 +1,5 @@
 {
-  "build": 189,
+  "build": 190,
   "date": "13 Dec 2026",
-  "notes": "Royal Mail tracking works with just a client ID, and shows Royal Mail's answer if it refuses."
+  "notes": "A refused Royal Mail tracking check is tried again after 10 minutes, not a day."
 }
