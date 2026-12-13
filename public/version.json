@@ -1,5 +1,5 @@
 {
-  "build": 183,
+  "build": 184,
   "date": "13 Dec 2026",
-  "notes": "Orders despatched in Click & Drop are set to Shipped on Discogs automatically, then their records are marked sold."
+  "notes": "Sign-in ignores spaces at either end of the passphrase."
 }

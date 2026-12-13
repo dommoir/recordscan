@@ -30,6 +30,8 @@ class ApiError extends Error {
 }
 
 const env = (k, d = "") => process.env[k] || d;
+// The passphrase, without spaces or line breaks picked up at either end when it was pasted into Netlify
+const pinEnv = () => env("ACCESS_PIN").trim();
 
 const reply = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), {
@@ -161,7 +163,7 @@ export function claudeProblem(status, data) {
 export async function setupCheck() {
   const claudeUrl = "https://platform.claude.com/settings/keys";
   const pin = async () => {
-    const n = env("ACCESS_PIN").length;
+    const n = pinEnv().length;
     return n >= 12 ? { ok: true, msg: "Your passphrase is long enough." }
       : { ok: false, msg: n ? "Your passphrase is short. Use 12 or more characters." : "ACCESS_PIN is not set.", fix: { text: "Change ACCESS_PIN in Netlify", url: "https://app.netlify.com" } };
   };
@@ -1094,7 +1096,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 183";
+const SERVER_BUILD = "11 Dec 2026, build 184";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1732,7 +1734,7 @@ async function authDoc() {
   doc.fails = doc.fails || {};
   doc.used = doc.used || [];
   // Changing the passphrase in Netlify signs every phone out
-  const pm = mac(doc, "pin:" + env("ACCESS_PIN"));
+  const pm = mac(doc, "pin:" + pinEnv());
   if (doc.pinMac !== pm) {
     if (doc.pinMac) doc.epoch = (doc.epoch || 1) + 1;
     doc.pinMac = pm;
@@ -1779,7 +1781,7 @@ async function passphraseLogin(req, doc, body) {
   if (f && f.until > now) {
     throw new ApiError(`Too many wrong attempts. Try again in ${Math.ceil((f.until - now) / 60000)} minutes.`, 429);
   }
-  if (safeEq(str(body.pin), env("ACCESS_PIN"))) {
+  if (safeEq(str(body.pin).trim(), pinEnv())) {
     if (f) {
       delete doc.fails[ip];
       await saveAuth(doc);
@@ -3262,7 +3264,7 @@ const handle = async (req) => {
   const url = new URL(req.url);
   const route = url.pathname.replace(/^\/api/, "") || "/";
 
-  if (!env("ACCESS_PIN")) {
+  if (!pinEnv()) {
     return reply({ error: "Set ACCESS_PIN in your Netlify environment variables, then redeploy." }, 503);
   }
   // A page on another site must not be able to make requests as you
@@ -3281,7 +3283,7 @@ const handle = async (req) => {
       return reply({
         signedIn,
         passkeys: doc.passkeys.length,
-        weak: signedIn ? env("ACCESS_PIN").length < 10 : undefined,
+        weak: signedIn ? pinEnv().length < 10 : undefined,
         keys: signedIn ? doc.passkeys.map((k) => ({ id: k.id, created: k.created, label: k.label })) : undefined,
       });
     }
