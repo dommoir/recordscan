@@ -4358,7 +4358,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 180";
+  var PAGE_BUILD = "11 Dec 2026, build 181";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5501,7 +5501,7 @@ html.standalone #splash { display:flex; }
         '<p>If a record is for sale on both Discogs and Vinted, take it down on the other one as soon as it sells.</p>') +
       box("list", "Order details and status", '<p>On the Sales tab, open an order and tap <b>Order details and status</b>. It shows the postal address, the buyer\'s notes, the postage, Discogs\' fee and the total, with buttons to copy the address and to open the order on Discogs. The address is read from Discogs when you open it and is never saved in the app.</p>' +
         '<p>Under it are buttons to mark the order <b>in progress</b> or <b>shipped</b>. Each needs a second tap to confirm, and Discogs tells the buyer about every change. The app only offers a step Discogs says is allowed for that order. If one is missing, change it on Discogs.</p>') +
-      box("dl", "Posting orders (Royal Mail Click & Drop)", '<p>On the Sales tab, <b>Post</b> covers every order you still have to post, and <b>Choose orders</b> lets you tick just some. One order has its own <b>Post this order</b> button inside <b>Order details and status</b>. In Settings, under <b>Posting</b>, pick how you post.</p>' +
+      box("dl", "Posting orders (Royal Mail Click & Drop)", '<p>On the Sales tab, <b>Add to Click & Drop</b> sends every order you still have to post, and <b>Choose orders</b> lets you tick just some. One order has its own <b>Add to Click & Drop</b> button inside <b>Order details and status</b>. In Settings, under <b>Posting</b>, pick how you post.</p>' +
         '<p><b>C&amp;D file</b> saves the file Click &amp; Drop imports and a packing list for each order. In Click &amp; Drop choose Orders, then Import, and upload it. The first time, match the columns. It remembers them after that.</p>' +
         '<p><b>C&amp;D direct</b> (only if your Click &amp; Drop key is set up) sends the orders into Click &amp; Drop for you, with no file. If an order was already sent, Post skips it and offers <b>Send again</b>, handy if you deleted it in Click &amp; Drop. You still choose the service and buy the postage there.</p>' +
         '<p><b>Labels</b> makes an address label and then a packing list for each order, all on A4. The label fills the top half of the sheet, which is A5, and one straight cut at the marks frees it.</p>' +
@@ -6564,7 +6564,7 @@ html.standalone #splash { display:flex; }
       '<div class="ord-btns">' + (d.address ? '<button class="btn withic" type="button" data-act="ordcopy" data-k="addr">' + ico("copy") + "Copy address</button>" : "") +
       (d.email ? '<button class="btn withic" type="button" data-act="ordcopy" data-k="email">' + ico("copy") + "Copy email</button>" : "") +
       '<button class="btn withic" type="button" data-act="ordcopy" data-k="all">' + ico("copy") + "Copy all</button>" + ordDiscogs(o) +
-      (/ship|cancel|refund|merged/i.test(d.status) ? "" : '<button class="btn withic" type="button" data-act="ordcnd" data-oid="' + esc(o.id) + '">' + ico("send") + "Post this order</button>") + "</div>" +
+      (/ship|cancel|refund|merged/i.test(d.status) ? "" : '<button class="btn withic" type="button" data-act="ordcnd" data-oid="' + esc(o.id) + '">' + ico("send") + "Add to Click &amp; Drop</button>") + "</div>" +
       (moves ? '<div class="ord-btns">' + moves + "</div>" : ordLiveMove(d)) +
       (ord.err ? '<p class="ord-err">' + esc(ord.err) + "</p>" : "") + "</div>";
   }
@@ -6901,7 +6901,7 @@ html.standalone #splash { display:flex; }
     var n = cndIds().length;
     if (!n || salesUi.f === "shipped" || salesUi.f === "x") return "";
     var k = cnd.pick ? cndPicked().length : n;
-    var main = '<button class="btn withic" type="button" data-act="' + (cnd.pick ? "ordcndsel" : "ordcndall") + '"' + (cnd.busy || !k ? " disabled" : "") + ">" + ico("send") + (cnd.busy ? "Making the files..." : "Post " + k + (k === 1 ? " order" : " orders")) + "</button>";
+    var main = '<button class="btn withic" type="button" data-act="' + (cnd.pick ? "ordcndsel" : "ordcndall") + '"' + (cnd.busy || !k ? " disabled" : "") + ">" + ico("send") + (cnd.busy ? "Adding to Click &amp; Drop..." : "Add " + k + " to Click &amp; Drop") + "</button>";
     var btns = cnd.pick
       ? main + '<button class="btn" type="button" data-act="ordcndallpick">' + (k === n ? "Clear all" : "Select all") + "</button>" + '<button class="btn" type="button" data-act="ordcndstop">Done</button>'
       : main + (n > 1 && !cnd.busy ? '<button class="btn" type="button" data-act="ordcndpick">Choose orders</button>' : "") +

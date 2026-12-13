@@ -464,7 +464,7 @@ The same panel has **Mark in progress** and **Mark shipped** buttons, each with 
 
 ## Royal Mail Click & Drop file
 
-On the Sales tab, **Post N orders** covers every order still to post, and **Order details and status** has a **Post this order** button for one. **Choose orders** puts a tick box on each order so you can post just some of them. Orders you have already posted from this device start unticked.
+On the Sales tab, **Add N to Click & Drop** covers every order still to post, and **Order details and status** has an **Add to Click & Drop** button for one. **Choose orders** puts a tick box on each order so you can post just some of them. Orders you have already posted from this device start unticked.
 
 What Post makes depends on the choice in Settings, under **Posting**. It is saved on that device.
 
@@ -493,13 +493,13 @@ To switch it on:
 3. In Netlify, open your site, then Site configuration, then Environment variables, and add one called `CLICKDROP_API_KEY` with the key as its value. Deploy again.
 4. In the app, open Settings, find **Posting** and choose **C&D direct**. The choice only appears once the key is in place.
 
-An order you have already sent is not sent twice in a batch. The message after Post lists any it skipped, each with a **Send again** link. Use it if you deleted the order in Click & Drop and want it back. **Post this order** on a single order sends it again too. Orders Click & Drop will not take, such as an address it rejects or a country the app does not recognise, are listed after Post so you can fix them. The packing lists are made either way. Royal Mail can only return labels through this connection for business (OBA) accounts, so with a pay-as-you-go account you buy the postage in Click & Drop.
+An order you have already sent is not sent twice in a batch. The message after Add to Click & Drop lists any it skipped, each with a **Send again** link. Use it if you deleted the order in Click & Drop and want it back. **Post this order** on a single order sends it again too. Orders Click & Drop will not take, such as an address it rejects or a country the app does not recognise, are listed after Post so you can fix them. The packing lists are made either way. Royal Mail can only return labels through this connection for business (OBA) accounts, so with a pay-as-you-go account you buy the postage in Click & Drop.
 
 ## Checking Click & Drop from an order
 
 If you use **C&D direct**, open an order, tap **Order details and status** and then **Check Click & Drop**. It asks Click & Drop whether the order is waiting for postage, bought, or shipped, and if a tracking number has appeared it saves it on the order for you. Nothing is sent to the buyer: tracking is kept in your app. Royal Mail only lets business (OBA) accounts download labels, but this lookup has no such limit. It has not been tried on every account type, so if it finds nothing, the order card still has **Add tracking number**. Click & Drop allows 5 calls a second, which is far more than the app uses.
 
-To check every order still to ship in one go, tap **Check Click & Drop** at the top of the Sales tab, next to **Post**. It reports how many have postage bought, how many are shipped, how many are still waiting for you to buy postage, and which are not in Click & Drop, and it saves any tracking numbers it finds.
+To check every order still to ship in one go, tap **Check Click & Drop** at the top of the Sales tab, next to **Add N to Click & Drop**. It reports how many have postage bought, how many are shipped, how many are still waiting for you to buy postage, and which are not in Click & Drop, and it saves any tracking numbers it finds.
 
 ## Royal Mail QR code on an order
 
