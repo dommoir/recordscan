@@ -1096,7 +1096,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 185";
+const SERVER_BUILD = "11 Dec 2026, build 186";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1294,7 +1294,10 @@ async function moveOneToSold(rid) {
 // No message is sent to the buyer beyond that. Anything refused is left alone and tried again on the next check.
 async function autoDespatch(doc) {
   const sent = await readCdSent();
-  const ids = Object.entries(doc.orders).filter(([id, o]) => sent[id] && (stageOf(o.st) === "progress" || stageOf(o.st) === "sold")).map(([id]) => id).slice(0, 25);
+  // Orders sent from RecordScan first, then any other order still to ship: Click & Drop finds those by their Discogs order number,
+  // so orders added from a file or by hand are covered too
+  const open = Object.entries(doc.orders).filter(([, o]) => stageOf(o.st) === "progress" || stageOf(o.st) === "sold").map(([id]) => id);
+  const ids = open.filter((id) => sent[id]).concat(open.filter((id) => !sent[id])).slice(0, 25);
   if (!ids.length) return 0;
   const out = await cdStatus(ids);   // also keeps any new tracking number
   let n = 0;
