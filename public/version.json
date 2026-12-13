@@ -1,5 +1,5 @@
 {
-  "build": 182,
+  "build": 183,
   "date": "13 Dec 2026",
-  "notes": "Orders already on Click & Drop no longer offer Add to Click & Drop. Button text on two lines."
+  "notes": "Orders despatched in Click & Drop are set to Shipped on Discogs automatically, then their records are marked sold."
 }

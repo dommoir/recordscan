@@ -4358,7 +4358,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 182";
+  var PAGE_BUILD = "11 Dec 2026, build 183";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -7445,6 +7445,7 @@ html.standalone #splash { display:flex; }
       var out = check ? await api("/api/sales/check", {}) : await api("/api/sales");
       takeSales(out);
       gmNudge();
+      if (out.despatched) toast(out.despatched + (out.despatched === 1 ? " order" : " orders") + " despatched in Click & Drop, now marked Shipped on Discogs.");
       if (out.autoSold) {
         toast(out.autoSold + (out.autoSold === 1 ? " record" : " records") + " from posted orders marked sold and moved to your Discogs Sold folder.");
         soldState.loaded = false; loadSold(); loadLog();

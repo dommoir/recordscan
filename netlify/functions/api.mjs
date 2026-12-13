@@ -1094,7 +1094,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 182";
+const SERVER_BUILD = "11 Dec 2026, build 183";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1286,6 +1286,25 @@ async function moveOneToSold(rid) {
   if (!inst) return "already in Sold";
   const mv = await httpJson(`https://api.discogs.com/users/${user}/collection/folders/${inst.folder_id}/releases/${rid}/instances/${inst.instance_id}`, { method: "POST", headers: discogsHeaders(true), body: { folder_id: soldId } });
   return mv.status === 204 || mv.status === 200 ? "moved" : "Discogs would not move it (" + mv.status + ")";
+}
+
+// Orders on Click & Drop that it shows as despatched are set to Shipped on Discogs (the buyer gets Discogs' shipped email), with the tracking number kept.
+// No message is sent to the buyer beyond that. Anything refused is left alone and tried again on the next check.
+async function autoDespatch(doc) {
+  const sent = await readCdSent();
+  const ids = Object.entries(doc.orders).filter(([id, o]) => sent[id] && (stageOf(o.st) === "progress" || stageOf(o.st) === "sold")).map(([id]) => id).slice(0, 25);
+  if (!ids.length) return 0;
+  const out = await cdStatus(ids);   // also keeps any new tracking number
+  let n = 0;
+  for (const r of out.orders) {
+    if (r.state !== "shipped") continue;
+    try { await setOrderStatus(r.id, "Shipped"); n++; }
+    catch (e) {
+      // Some orders must go through In Progress first
+      try { await setOrderStatus(r.id, "In Progress"); await setOrderStatus(r.id, "Shipped"); n++; } catch (e2) { /* next check */ }
+    }
+  }
+  return n;
 }
 
 // Posting an order marks its records sold: the oldest copies logged before the order, as many as it bought, less any already marked for it.
@@ -2518,9 +2537,20 @@ export async function runSalesCheck({ push = true } = {}) {
   doc.orders = Object.fromEntries(keep);
   doc.base = true;
   doc.at = Date.now();
-  let autoSold = 0;
+  let autoSold = 0, despatched = 0;
   try { autoSold = await autoSoldShipped(doc); } catch (e) { /* the sales check carries on */ }
+  const askCd = !!env("CLICKDROP_API_KEY") && Date.now() - (Number(doc.cdAuto) || 0) > 4 * 60 * 1000;
+  if (askCd) doc.cdAuto = Date.now();
   await saveSales(doc);
+  if (askCd) {
+    try { despatched = await autoDespatch(doc); } catch (e) { /* Click & Drop can wait for the next check */ }
+    if (despatched) {
+      const after = await readSales();
+      try { autoSold += await autoSoldShipped(after); } catch (e) { /* next check */ }
+      await saveSales(after);
+      Object.assign(doc, after);
+    }
+  }
   let sent = 0;
   if (fresh.length) sent = (await pushToPhones(saleMessage(fresh, unseenCount(doc)))).sent;
   for (const f of msgFresh.slice(0, 3)) {
@@ -2532,7 +2562,7 @@ export async function runSalesCheck({ push = true } = {}) {
     } catch {}
     sent += (await pushToPhones({ title: "Message from " + (f.b || "a buyer"), body, tag: "msg", url: "/#sell", count: unseenCount(doc) })).sent;
   }
-  return { fresh: fresh.length, sent, autoSold, ...salesView(doc, await readLog()), cdSent: Object.keys(await readCdSent()) };
+  return { fresh: fresh.length, sent, autoSold, despatched, ...salesView(doc, await readLog()), cdSent: Object.keys(await readCdSent()) };
 }
 
 async function markSalesSeen() {
