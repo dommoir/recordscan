@@ -1096,7 +1096,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 186";
+const SERVER_BUILD = "11 Dec 2026, build 187";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1297,11 +1297,15 @@ async function autoDespatch(doc) {
   // Orders sent from RecordScan first, then any other order still to ship: Click & Drop finds those by their Discogs order number,
   // so orders added from a file or by hand are covered too
   const open = Object.entries(doc.orders).filter(([, o]) => stageOf(o.st) === "progress" || stageOf(o.st) === "sold").map(([id]) => id);
-  const ids = open.filter((id) => sent[id]).concat(open.filter((id) => !sent[id])).slice(0, 25);
-  if (!ids.length) return 0;
-  const out = await cdStatus(ids);   // also keeps any new tracking number
+  // Sent ones in one call; the rest one at a time, because Click & Drop refuses a whole batch if one order number is unknown to it
+  const results = [];
+  const mine = open.filter((id) => sent[id]).slice(0, 25);
+  if (mine.length) results.push(...(await cdStatus(mine)).orders);
+  for (const id of open.filter((id) => !sent[id]).slice(0, 5)) {
+    try { results.push(...(await cdStatus([id])).orders); } catch (e) { /* not on Click & Drop */ }
+  }
   let n = 0;
-  for (const r of out.orders) {
+  for (const r of results) {
     if (r.state !== "shipped") continue;
     try { await setOrderStatus(r.id, "Shipped"); n++; }
     catch (e) {

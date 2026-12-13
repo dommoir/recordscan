@@ -1,5 +1,5 @@
 {
-  "build": 186,
+  "build": 187,
   "date": "13 Dec 2026",
-  "notes": "Auto-despatch also covers orders put into Click & Drop from a file or by hand."
+  "notes": "Shipped orders no longer show the Click & Drop check or QR. Auto-despatch checks unknown orders one at a time."
 }

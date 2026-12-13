@@ -4358,7 +4358,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 186";
+  var PAGE_BUILD = "11 Dec 2026, build 187";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6571,6 +6571,8 @@ html.standalone #splash { display:flex; }
   }
   // The Royal Mail QR code for this order: a screenshot you add yourself (Royal Mail does not hand it to apps), kept privately in the app
   function qrHtml(oid) {
+    var oo = orderOf(oid), g = oo ? stageOf(oo.st) : "";
+    if (g === "shipped" || g === "x") return "";   // posted or cancelled: no postage to check or QR to show
     var has = !!ord.qr;
     return (sales.cd ? "<h5>Click &amp; Drop</h5>" + (ord.cdMsg ? '<p style="margin:0 0 6px">' + ord.cdMsg + "</p>" : '<p class="muted" style="margin:0 0 6px">See if the postage is bought and the tracking number is in.</p>') +
         '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordcdcheck" data-oid="' + esc(oid) + '"' + (ord.cdBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.cdBusy ? "Checking..." : "Check Click &amp; Drop") + "</button></div>" : "") +
