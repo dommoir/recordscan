@@ -1,5 +1,5 @@
 {
-  "build": 188,
+  "build": 189,
   "date": "13 Dec 2026",
-  "notes": "Optional Royal Mail tracking: shipped orders show Delivered and who signed for them."
+  "notes": "Royal Mail tracking works with just a client ID, and shows Royal Mail's answer if it refuses."
 }

@@ -1096,7 +1096,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 188";
+const SERVER_BUILD = "11 Dec 2026, build 189";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1293,7 +1293,7 @@ async function moveOneToSold(rid) {
 // ---------- Royal Mail Tracking API: has a shipped order arrived, and who signed for it. Optional: needs RM_CLIENT_ID and RM_CLIENT_SECRET.
 // Each shipped order with a tracking number is asked about at most once a day, and never again once delivered. Orders older than 30 days are left alone.
 const RM_URL = "https://api.royalmail.net/mailpieces/v2";
-const rmHeaders = () => ({ "X-IBM-Client-Id": env("RM_CLIENT_ID"), "X-IBM-Client-Secret": env("RM_CLIENT_SECRET"), "X-Accept-RMG-Terms": "yes", Accept: "application/json" });
+const rmHeaders = () => ({ "X-IBM-Client-Id": env("RM_CLIENT_ID").trim(), ...(env("RM_CLIENT_SECRET").trim() ? { "X-IBM-Client-Secret": env("RM_CLIENT_SECRET").trim() } : {}), "X-Accept-RMG-Terms": "yes", Accept: "application/json" });
 function rmSummaryOf(p) {
   const s = (p && p.summary) || {};
   const words = [s.statusCategory, s.statusDescription, s.lastEventName, s.summaryLine].map(str).join(" ");
@@ -1301,7 +1301,7 @@ function rmSummaryOf(p) {
   return { line: str(s.summaryLine || s.statusDescription || s.lastEventName).slice(0, 160), at: str(s.lastEventDateTime), delivered };
 }
 async function rmDelivery(doc) {
-  if (!env("RM_CLIENT_ID") || !env("RM_CLIENT_SECRET")) return 0;
+  if (!env("RM_CLIENT_ID").trim()) return 0;
   const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const due = Object.values(doc.orders).filter((o) => stageOf(o.st) === "shipped" && o.trk && !(o.dlv && o.dlv.done) && String(o.n).slice(0, 10) >= since && Date.now() - (Number(o.dlvAt) || 0) > 20 * 3600 * 1000).slice(0, 10);
   let done = 0;
@@ -1309,7 +1309,12 @@ async function rmDelivery(doc) {
     o.dlvAt = Date.now();
     try {
       const res = await httpJson(RM_URL + "/" + encodeURIComponent(o.trk) + "/events", { headers: rmHeaders(), timeoutMs: 8000 });
-      if (res.status !== 200 || !res.data) continue;
+      if (res.status !== 200 || !res.data) {
+        // Shown on the order so a refused key or an unknown number is visible, not silent
+        const words = res.data && (res.data.httpMessage || res.data.moreInformation || (Array.isArray(res.data.errors) && res.data.errors[0] && (res.data.errors[0].errorDescription || res.data.errors[0].errorCause)));
+        o.dlv = { line: "", at: "", done: false, by: "", err: String(res.status) + (words ? " - " + str(words).slice(0, 120) : "") };
+        continue;
+      }
       const p = res.data.mailPieces || res.data;
       const sm = rmSummaryOf(p);
       const sig = p.signature || {};
