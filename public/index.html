@@ -4358,7 +4358,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 181";
+  var PAGE_BUILD = "11 Dec 2026, build 182";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6432,6 +6432,7 @@ html.standalone #splash { display:flex; }
     sales.base = out.base === undefined ? sales.base : !!out.base;
     sales.cron = out.cron === undefined ? sales.cron : !!out.cron;
     sales.cd = out.cd === undefined ? sales.cd : !!out.cd;
+    if (Array.isArray(out.cdSent)) { sales.cdSent = {}; out.cdSent.forEach(function (id) { sales.cdSent[id] = 1; }); }
     sales.gm = out.gm === undefined ? sales.gm : !!out.gm;
     sales.cronAt = out.cronAt || sales.cronAt;
     sales.owed = out.owed || {};
@@ -6564,7 +6565,7 @@ html.standalone #splash { display:flex; }
       '<div class="ord-btns">' + (d.address ? '<button class="btn withic" type="button" data-act="ordcopy" data-k="addr">' + ico("copy") + "Copy address</button>" : "") +
       (d.email ? '<button class="btn withic" type="button" data-act="ordcopy" data-k="email">' + ico("copy") + "Copy email</button>" : "") +
       '<button class="btn withic" type="button" data-act="ordcopy" data-k="all">' + ico("copy") + "Copy all</button>" + ordDiscogs(o) +
-      (/ship|cancel|refund|merged/i.test(d.status) ? "" : '<button class="btn withic" type="button" data-act="ordcnd" data-oid="' + esc(o.id) + '">' + ico("send") + "Add to Click &amp; Drop</button>") + "</div>" +
+      (/ship|cancel|refund|merged/i.test(d.status) ? "" : onCd(o.id) ? '<p class="coll-note" style="margin:0">On Click &amp; Drop. Next: buy postage and despatch it there. <button class="linkbtn" type="button" data-act="ordcnd" data-oid="' + esc(o.id) + '">Send again</button></p>' : '<button class="btn withic" type="button" data-act="ordcnd" data-oid="' + esc(o.id) + '">' + ico("send") + "Add to Click &amp; Drop</button>") + "</div>" +
       (moves ? '<div class="ord-btns">' + moves + "</div>" : ordLiveMove(d)) +
       (ord.err ? '<p class="ord-err">' + esc(ord.err) + "</p>" : "") + "</div>";
   }
@@ -6789,7 +6790,7 @@ html.standalone #splash { display:flex; }
     if (act === "ordcndpick") return cndPickStart();
     if (act === "ordcdall") return cdCheckAll();
     if (act === "ordcndstop") return cndPickStop();
-    if (act === "ordcndallpick") { var all = cndIds(), full = cndPicked().length === all.length; cnd.sel = {}; if (!full) all.forEach(function (id) { cnd.sel[id] = true; }); return paintSales(); }
+    if (act === "ordcndallpick") { var all = cndNewIds(), full = cndPicked().length === all.length; cnd.sel = {}; if (!full) all.forEach(function (id) { cnd.sel[id] = true; }); return paintSales(); }
     if (act === "ordcnd") return postOrders([oid], false);
     if (act === "ordopen") return ordOpen(oid);
     if (act === "ordcdcheck") return cdCheck(oid);
@@ -6856,7 +6857,10 @@ html.standalone #splash { display:flex; }
     try { localStorage.setItem("rs_exported", JSON.stringify(keep)); } catch (e) {}
   }
   function cndIds() { return sales.orders.filter(function (o) { var g = stageOf(o.st); return g === "progress" || g === "sold"; }).map(function (o) { return o.id; }); }
-  function cndPicked() { return cndIds().filter(function (id) { return cnd.sel[id]; }); }
+  // Orders already on Click & Drop (sent from any device, or exported from this one) are past this step: the next one is dispatch
+  function onCd(id) { return !!((sales.cdSent && sales.cdSent[id]) || exportedMap()[id]); }
+  function cndNewIds() { return cndIds().filter(function (id) { return !onCd(id); }); }
+  function cndPicked() { return cndNewIds().filter(function (id) { return cnd.sel[id]; }); }
   // Ask Click & Drop about every order still to ship: which have postage bought, and pick up any tracking numbers
   async function cdCheckAll() {
     if (cnd.busy) return;
@@ -6893,15 +6897,15 @@ html.standalone #splash { display:flex; }
   function cndPickStart() {
     var done = exportedMap();
     cnd.pick = true; cnd.msg = ""; cnd.sel = {};
-    cndIds().forEach(function (id) { if (!done[id]) cnd.sel[id] = true; });
+    cndNewIds().forEach(function (id) { if (!done[id]) cnd.sel[id] = true; });
     paintSales();
   }
   function cndPickStop() { cnd.pick = false; cnd.sel = {}; paintSales(); }
   function cndBarHtml() {
-    var n = cndIds().length;
-    if (!n || salesUi.f === "shipped" || salesUi.f === "x") return "";
+    var all = cndIds().length, n = cndNewIds().length;
+    if (!all || salesUi.f === "shipped" || salesUi.f === "x") return "";
     var k = cnd.pick ? cndPicked().length : n;
-    var main = '<button class="btn withic" type="button" data-act="' + (cnd.pick ? "ordcndsel" : "ordcndall") + '"' + (cnd.busy || !k ? " disabled" : "") + ">" + ico("send") + (cnd.busy ? "Adding to Click &amp; Drop..." : "Add " + k + " to Click &amp; Drop") + "</button>";
+    var main = !n && !cnd.busy ? "" : '<button class="btn withic" type="button" data-act="' + (cnd.pick ? "ordcndsel" : "ordcndall") + '"' + (cnd.busy || !k ? " disabled" : "") + ">" + ico("send") + (cnd.busy ? "Adding to<br>Click &amp; Drop..." : "Add " + k + " to<br>Click &amp; Drop") + "</button>";
     var btns = cnd.pick
       ? main + '<button class="btn" type="button" data-act="ordcndallpick">' + (k === n ? "Clear all" : "Select all") + "</button>" + '<button class="btn" type="button" data-act="ordcndstop">Done</button>'
       : main + (n > 1 && !cnd.busy ? '<button class="btn" type="button" data-act="ordcndpick">Choose orders</button>' : "") +
@@ -7399,7 +7403,7 @@ html.standalone #splash { display:flex; }
   function pickBox(o) {
     if (!cnd.pick) return "";
     var g = stageOf(o.st);
-    if (g !== "progress" && g !== "sold") return "";
+    if ((g !== "progress" && g !== "sold") || onCd(o.id)) return "";
     return '<input type="checkbox" class="cndpick" data-pick="' + esc(o.id) + '"' + (cnd.sel[o.id] ? " checked" : "") + ' aria-label="Include ' + esc(o.b || "this order") + (exportedMap()[o.id] ? " (already in a file)" : "") + '" style="flex:none;width:22px;height:22px;margin:0 2px 0 4px">';
   }
   function pastRowHtml(o) {

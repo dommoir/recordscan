@@ -1094,7 +1094,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 181";
+const SERVER_BUILD = "11 Dec 2026, build 182";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2532,14 +2532,14 @@ export async function runSalesCheck({ push = true } = {}) {
     } catch {}
     sent += (await pushToPhones({ title: "Message from " + (f.b || "a buyer"), body, tag: "msg", url: "/#sell", count: unseenCount(doc) })).sent;
   }
-  return { fresh: fresh.length, sent, autoSold, ...salesView(doc, await readLog()) };
+  return { fresh: fresh.length, sent, autoSold, ...salesView(doc, await readLog()), cdSent: Object.keys(await readCdSent()) };
 }
 
 async function markSalesSeen() {
   const doc = await readSales();
   for (const o of Object.values(doc.orders)) o.seen = true;
   await saveSales(doc);
-  return salesView(doc, await readLog());
+  return { ...salesView(doc, await readLog()), cdSent: Object.keys(await readCdSent()) };
 }
 
 async function addSubscription(sub) {
@@ -3327,7 +3327,7 @@ const handle = async (req) => {
       if (route === "/hello/state") { const h = await helloState(); return reply({ on: !!h.on, email: h.email || "", scans: !!h.scans }); }
       if (route === "/installs") return reply(await installsView());
       if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD });
-      if (route === "/sales") { await qrSweep(false); return reply(salesView(await readSales(), await readLog())); }
+      if (route === "/sales") { await qrSweep(false); return reply({ ...salesView(await readSales(), await readLog()), cdSent: Object.keys(await readCdSent()) }); }
       if (route === "/listings") return reply(listingsView(await readListings()));
       if (route === "/push/key") return reply({ key: vapidPublic(await pushKeys()) });
       if (route === "/collection") return reply(await collectionPage(url.searchParams.get("page")));
