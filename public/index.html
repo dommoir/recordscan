@@ -842,6 +842,7 @@ details.flags.digital { background:rgba(var(--dig-rgb), .2); border-color:rgba(v
 .result.sd::after, .result.soldout::after { background:linear-gradient(225deg, var(--ok) 50%, transparent 50%); }
 .result.soldout { opacity:0.82; }
 .result.sd.st-sold::after, .result.soldout.st-sold::after { background:linear-gradient(225deg, var(--st-sold) 50%, transparent 50%); }
+.result.sd.st-x::after { background:linear-gradient(225deg, #d9534f 50%, transparent 50%); }
 .result.sd.st-progress::after, .result.soldout.st-progress::after { background:linear-gradient(225deg, var(--st-progress) 50%, transparent 50%); }
 .result.sd.st-sold small.logline::after { content:"Sold"; color:var(--st-sold); }
 .result.sd.st-progress small.logline::after { content:"In progress"; color:var(--st-progress); }
@@ -3750,6 +3751,23 @@ html.standalone #splash { display:flex; }
     if (act === "selsold") { openSoldAssign(selPending.gone); return; }
     if (act === "tag") return tagAction(el);
     if (act === "plan") return planAction(el);
+    // The Mark as sold button under a sale's note: asks once, then does what the Mark sold tile below does
+    if (act === "soldjump") {
+      if (el.getAttribute("data-step") !== "1") {
+        el.setAttribute("data-step", "1");
+        el.innerHTML = ico("tag") + "Tap again to mark sold";
+        clearTimeout(el._t);
+        el._t = setTimeout(function () { el.setAttribute("data-step", "0"); el.innerHTML = ico("tag") + "Mark as sold"; }, 5000);
+        return;
+      }
+      clearTimeout(el._t);
+      var tile = $("sheet").querySelector('.copies [data-act="sell"]');
+      if (!tile) { toast("No copy of this in your collection to mark sold."); return; }
+      el.disabled = true; el.textContent = "Marking as sold";
+      tile.setAttribute("data-step", "1");
+      tile.click();
+      return;
+    }
     if (act === "locwantgot") { var gr = coll.sheet.r; closeSheet(); gotIt(gr); return; }
     if (act.indexOf("loc") === 0) return locAction(el);
     var copy = el.closest(".copy");
@@ -4358,7 +4376,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 194";
+  var PAGE_BUILD = "11 Dec 2026, build 197";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6154,6 +6172,7 @@ html.standalone #splash { display:flex; }
   function soldTotals(rows) {
     var by = {};
     rows.forEach(function (r) {
+      if (saleStageNow(r) === "x") return;   // refunded or cancelled: no money
       var v = Number(r.price) || 0, f = Number(r.fee) || 0, c = r.currency || "GBP";
       if (!v) return;
       by[c] = by[c] || { sum: 0, fee: 0 };
@@ -6204,9 +6223,11 @@ html.standalone #splash { display:flex; }
       }
       var when = r.date ? "Sold " + dayName(r.date) : "Marked sold " + dayName(r.marked);
       var order = r.order ? '<a href="https://www.discogs.com/sell/order/' + encodeURIComponent(r.order) + '" target="_blank" rel="noopener">Order ' + esc(r.order) + "</a>" : "";
-      html += '<li><div class="result sellrow soldrow sd" role="button" tabindex="0" data-si="' + i + '"><span><strong>' + esc((r.artist || "") + " - " + (r.title || "")) + "</strong>" +
-        (livedIn(r) ? '<small class="whereline">' + esc(livedIn(r)) + "</small>" : "") +
-        "<small>" + esc([when, r.buyer, saleStageNow(r) && saleStageNow(r) !== "shipped" && saleStageNow(r) !== "x" ? saleStatusNow(r) : ""].filter(Boolean).join(" \u00b7 ")) + '</small><small class="logline">' +
+      var gx = saleStageNow(r) === "x";
+      html += '<li><div class="result sellrow soldrow sd' + (gx ? " st-x" : "") + '" role="button" tabindex="0" data-si="' + i + '"><span><strong>' + esc((r.artist || "") + " - " + (r.title || "")) + "</strong>" +
+        (livedIn(r) ? '<small class="whereline">From ' + esc(livedIn(r)) + "</small>" : "") +
+        "<small>" + esc([when, r.buyer, saleStageNow(r) && saleStageNow(r) !== "shipped" && saleStageNow(r) !== "x" ? saleStatusNow(r) : ""].filter(Boolean).join(" \u00b7 ")) + "</small>" +
+        (gx ? '<small class="whereline">Order ' + esc(String(saleStatusNow(r) || "cancelled").toLowerCase()) + ", so it does not count. If the record came back, tap it and use Return to stock.</small>" : "") + '<small class="logline">' +
         (Number(r.price) ? "<span>" + esc(saleMoney(Number(r.price), r.currency || "GBP")) + "</span>" : '<span class="muted">No sale details</span>') + order + "</small></span></div></li>";
     });
     $("sellList").innerHTML = html;
@@ -6555,8 +6576,11 @@ html.standalone #splash { display:flex; }
     l.push("Postage" + (d.ship.method ? " (" + d.ship.method + ")" : "") + ": " + ordMoneyOf(d.ship.v, d.ship.c), "Total: " + ordMoneyOf(d.total, d.c), "Order " + d.id + " from " + d.buyer);
     return l.join("\n");
   }
-  function ordMoves(d) {
-    var have = (d.next || []).map(function (n) { return n.toLowerCase(); }), now = String(d.status || "").toLowerCase();
+  function ordMoves(d, o) {
+    // The sales list is refreshed by every check (including the timer setting Shipped), so it wins over order details opened earlier
+    var g = o ? stageOf(o.st) : "";
+    if (g === "shipped" || g === "x") return [];
+    var have = (d.next || []).map(function (n) { return n.toLowerCase(); }), now = String((o && o.st) || d.status || "").toLowerCase();
     return [["In Progress", "Mark in progress"], ["Shipped", "Mark shipped"]].filter(function (m) { return have.indexOf(m[0].toLowerCase()) >= 0 && m[0].toLowerCase() !== now; });
   }
   function ordDiscogs(o) {
@@ -6570,7 +6594,8 @@ html.standalone #splash { display:flex; }
     var d = ord.data && ord.data.id === o.id ? ord.data : null;
     var head = '<div class="ord-panel"><div class="ord-row"><b>Order details</b><button class="linkbtn" type="button" data-act="ordclose">Close</button></div>';
     if (!d) return head + (ord.err ? '<p class="ord-err">' + esc(ord.err) + "</p>" : '<p class="msg-empty">' + (ord.busy ? "Loading..." : "Nothing to show.") + "</p>") + '<div class="ord-btns">' + ordDiscogs(o) + "</div></div>";
-    var moves = ordMoves(d).map(function (m) {
+    if (o.st && d.status !== o.st) d.status = o.st;
+    var moves = ordMoves(d, o).map(function (m) {
       var armed = ord.armed === m[0];
       return '<button class="btn' + (armed ? " primary" : "") + '" type="button" data-act="ordmove" data-oid="' + esc(o.id) + '" data-st="' + esc(m[0]) + '"' + (ord.busy ? " disabled" : "") + ">" + esc(armed ? "Tap again to confirm" : m[1]) + "</button>";
     }).join("");
@@ -7851,7 +7876,7 @@ html.standalone #splash { display:flex; }
     var i = sales.soldInfo && sales.soldInfo[String(rel)], stage = soldStage(rel);
     return "Sold on Discogs" + (i && i.b ? " to " + i.b : "") + (i && i.n && saleWhen(i.n) ? ", " + saleWhen(i.n) : "") + "." +
       (stage === "progress" ? " The order is in progress." : stage === "shipped" ? " The order has shipped." : "") +
-      (stage === "shipped" ? " Use Mark as sold below to take it out of your collection." : " Use Mark as sold below once it is on its way.");
+      (stage === "shipped" ? " It should move to Sold on the next check, or mark it now." : " It moves to Sold by itself once it ships, or mark it now.");
   }
   function markText(k) { return k === "sd" ? "Sold on Discogs" : k === "lv" ? "For sale on Discogs" : k === "dr" ? "Draft on Discogs" : ""; }
   function markListed() {
@@ -8084,7 +8109,8 @@ html.standalone #splash { display:flex; }
     var stage = soldStage(row.id);
     var label = l ? (l.st === "Draft" ? "Draft" : "Live") : sold ? STAGE_LABEL[stage] : "Sell";
     chips += '<button type="button" class="seg-b' + (sold ? " sold st-" + stage : "") + (l || sold || open || plan === "List singly" ? " on" : "") + '" data-act="sellchip" data-at="' + at + '" aria-expanded="' + (open ? "true" : "false") + '">' + label + "</button>";
-    if (sold) return '<div class="seg" role="group" aria-label="Plan">' + chips + '</div><p class="coll-note soldnote st-' + stage + '">' + esc(soldLine(row.id)) + "</p>";
+    if (sold) return '<div class="seg" role="group" aria-label="Plan">' + chips + '</div><p class="coll-note soldnote st-' + stage + '">' + esc(soldLine(row.id)) + "</p>" +
+      '<button class="btn withic" type="button" data-act="soldjump" data-step="0" style="width:100%;margin-top:8px">' + ico("tag") + "Mark as sold</button>";
     var box = open ? '<div class="sellbox">' + (l ? listedBoxInner(r, row, l) : sellBoxInner(r, row)) + "</div>"
       : "";
     return '<div class="seg" role="group" aria-label="Plan">' + chips + "</div>" + box;
