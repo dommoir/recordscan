@@ -4375,7 +4375,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 195";
+  var PAGE_BUILD = "11 Dec 2026, build 196";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6572,8 +6572,11 @@ html.standalone #splash { display:flex; }
     l.push("Postage" + (d.ship.method ? " (" + d.ship.method + ")" : "") + ": " + ordMoneyOf(d.ship.v, d.ship.c), "Total: " + ordMoneyOf(d.total, d.c), "Order " + d.id + " from " + d.buyer);
     return l.join("\n");
   }
-  function ordMoves(d) {
-    var have = (d.next || []).map(function (n) { return n.toLowerCase(); }), now = String(d.status || "").toLowerCase();
+  function ordMoves(d, o) {
+    // The sales list is refreshed by every check (including the timer setting Shipped), so it wins over order details opened earlier
+    var g = o ? stageOf(o.st) : "";
+    if (g === "shipped" || g === "x") return [];
+    var have = (d.next || []).map(function (n) { return n.toLowerCase(); }), now = String((o && o.st) || d.status || "").toLowerCase();
     return [["In Progress", "Mark in progress"], ["Shipped", "Mark shipped"]].filter(function (m) { return have.indexOf(m[0].toLowerCase()) >= 0 && m[0].toLowerCase() !== now; });
   }
   function ordDiscogs(o) {
@@ -6587,7 +6590,8 @@ html.standalone #splash { display:flex; }
     var d = ord.data && ord.data.id === o.id ? ord.data : null;
     var head = '<div class="ord-panel"><div class="ord-row"><b>Order details</b><button class="linkbtn" type="button" data-act="ordclose">Close</button></div>';
     if (!d) return head + (ord.err ? '<p class="ord-err">' + esc(ord.err) + "</p>" : '<p class="msg-empty">' + (ord.busy ? "Loading..." : "Nothing to show.") + "</p>") + '<div class="ord-btns">' + ordDiscogs(o) + "</div></div>";
-    var moves = ordMoves(d).map(function (m) {
+    if (o.st && d.status !== o.st) d.status = o.st;
+    var moves = ordMoves(d, o).map(function (m) {
       var armed = ord.armed === m[0];
       return '<button class="btn' + (armed ? " primary" : "") + '" type="button" data-act="ordmove" data-oid="' + esc(o.id) + '" data-st="' + esc(m[0]) + '"' + (ord.busy ? " disabled" : "") + ">" + esc(armed ? "Tap again to confirm" : m[1]) + "</button>";
     }).join("");
