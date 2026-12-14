@@ -842,6 +842,7 @@ details.flags.digital { background:rgba(var(--dig-rgb), .2); border-color:rgba(v
 .result.sd::after, .result.soldout::after { background:linear-gradient(225deg, var(--ok) 50%, transparent 50%); }
 .result.soldout { opacity:0.82; }
 .result.sd.st-sold::after, .result.soldout.st-sold::after { background:linear-gradient(225deg, var(--st-sold) 50%, transparent 50%); }
+.result.sd.st-x::after { background:linear-gradient(225deg, #d9534f 50%, transparent 50%); }
 .result.sd.st-progress::after, .result.soldout.st-progress::after { background:linear-gradient(225deg, var(--st-progress) 50%, transparent 50%); }
 .result.sd.st-sold small.logline::after { content:"Sold"; color:var(--st-sold); }
 .result.sd.st-progress small.logline::after { content:"In progress"; color:var(--st-progress); }
@@ -4375,7 +4376,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 196";
+  var PAGE_BUILD = "11 Dec 2026, build 197";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6171,6 +6172,7 @@ html.standalone #splash { display:flex; }
   function soldTotals(rows) {
     var by = {};
     rows.forEach(function (r) {
+      if (saleStageNow(r) === "x") return;   // refunded or cancelled: no money
       var v = Number(r.price) || 0, f = Number(r.fee) || 0, c = r.currency || "GBP";
       if (!v) return;
       by[c] = by[c] || { sum: 0, fee: 0 };
@@ -6221,9 +6223,11 @@ html.standalone #splash { display:flex; }
       }
       var when = r.date ? "Sold " + dayName(r.date) : "Marked sold " + dayName(r.marked);
       var order = r.order ? '<a href="https://www.discogs.com/sell/order/' + encodeURIComponent(r.order) + '" target="_blank" rel="noopener">Order ' + esc(r.order) + "</a>" : "";
-      html += '<li><div class="result sellrow soldrow sd" role="button" tabindex="0" data-si="' + i + '"><span><strong>' + esc((r.artist || "") + " - " + (r.title || "")) + "</strong>" +
-        (livedIn(r) ? '<small class="whereline">' + esc(livedIn(r)) + "</small>" : "") +
-        "<small>" + esc([when, r.buyer, saleStageNow(r) && saleStageNow(r) !== "shipped" && saleStageNow(r) !== "x" ? saleStatusNow(r) : ""].filter(Boolean).join(" \u00b7 ")) + '</small><small class="logline">' +
+      var gx = saleStageNow(r) === "x";
+      html += '<li><div class="result sellrow soldrow sd' + (gx ? " st-x" : "") + '" role="button" tabindex="0" data-si="' + i + '"><span><strong>' + esc((r.artist || "") + " - " + (r.title || "")) + "</strong>" +
+        (livedIn(r) ? '<small class="whereline">From ' + esc(livedIn(r)) + "</small>" : "") +
+        "<small>" + esc([when, r.buyer, saleStageNow(r) && saleStageNow(r) !== "shipped" && saleStageNow(r) !== "x" ? saleStatusNow(r) : ""].filter(Boolean).join(" \u00b7 ")) + "</small>" +
+        (gx ? '<small class="whereline">Order ' + esc(String(saleStatusNow(r) || "cancelled").toLowerCase()) + ", so it does not count. If the record came back, tap it and use Return to stock.</small>" : "") + '<small class="logline">' +
         (Number(r.price) ? "<span>" + esc(saleMoney(Number(r.price), r.currency || "GBP")) + "</span>" : '<span class="muted">No sale details</span>') + order + "</small></span></div></li>";
     });
     $("sellList").innerHTML = html;
@@ -7872,7 +7876,7 @@ html.standalone #splash { display:flex; }
     var i = sales.soldInfo && sales.soldInfo[String(rel)], stage = soldStage(rel);
     return "Sold on Discogs" + (i && i.b ? " to " + i.b : "") + (i && i.n && saleWhen(i.n) ? ", " + saleWhen(i.n) : "") + "." +
       (stage === "progress" ? " The order is in progress." : stage === "shipped" ? " The order has shipped." : "") +
-      (stage === "shipped" ? " Mark it sold to take it out of your collection." : " Mark it sold once it is on its way.");
+      (stage === "shipped" ? " It should move to Sold on the next check, or mark it now." : " It moves to Sold by itself once it ships, or mark it now.");
   }
   function markText(k) { return k === "sd" ? "Sold on Discogs" : k === "lv" ? "For sale on Discogs" : k === "dr" ? "Draft on Discogs" : ""; }
   function markListed() {

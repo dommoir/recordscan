@@ -1096,7 +1096,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 196";
+const SERVER_BUILD = "11 Dec 2026, build 197";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1371,6 +1371,23 @@ async function autoSoldShipped(doc) {
       const free = rows.filter((r) => r.discogs_id === rel && isOwned(r) && String(r.logged_at).slice(0, 10) <= day)
         .sort((x, y) => String(x.logged_at).localeCompare(String(y.logged_at)))
         .slice(0, Math.max(0, want[rel] - already));
+      // Sold on Discogs but never logged here (listed straight on Discogs): add it to the log as sold, so Sold and its totals are complete
+      const short = Math.max(0, want[rel] - already - free.length);
+      const item = (Array.isArray(o.it) ? o.it : []).find((i) => String(i.r) === rel) || {};
+      const desc = str(item.d), cut = desc.indexOf(" - ");
+      for (let k = 0; k < short; k++) {
+        const row = {
+          logged_at: "", location: "", artist: cut > 0 ? desc.slice(0, cut) : "", title: (cut > 0 ? desc.slice(cut + 3) : desc).replace(/\s*\([^)]*\)\s*$/, "") || "Release " + rel,
+          label: "", catno: "", year: "", country: "", format: "", condition: "", sleeve_condition: "", notes: "", ask_price: "", discogs_id: rel,
+          discogs_url: "https://www.discogs.com/release/" + rel, lowest_price: "", num_for_sale: "", suggested_vgplus: "", have: "", want: "", currency: "",
+          in_discogs_collection: "", status: "", sold_at: "", sold_order: "", sold_date: "", sold_price: "", sold_currency: "", sold_buyer: "", sold_fee: "",
+          sold_track: "", sold_edited: "", sold_from: "", sold_folder: "", sold_history: "", returned_at: "", thumb: "", priced_at: "", genres: "", styles: "",
+        };
+        row.logged_at = uniqueStamp(rows, rel, ukStamp());
+        row.priced_at = row.logged_at;
+        rows.push(row);
+        free.push(row);
+      }
       for (const row of free) {
         row.status = "sold";
         row.sold_at = ukStamp();
