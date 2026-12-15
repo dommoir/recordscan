@@ -2974,6 +2974,7 @@ async function installsView() {
 // A photo for an order message. It is stored under a long random address, so anyone who has the link can open it and nobody else can find it.
 // The expiry is part of the address, so clearing out old ones needs only the list of names. Every photo goes after PHOTO_DAYS days.
 const PHOTO_DAYS = 60;
+const PHOTO_RECEIPT_DAYS = 180;
 const PHOTO_MAX = 300;
 const PHOTO_BYTES = 1500000;
 const PHOTO_ID = /^([0-9a-z]{6,9})x([0-9a-f]{32})$/;
@@ -3252,11 +3253,13 @@ async function photoSave(body, origin) {
     throw new ApiError("That photo is too large or not a photo. Try another.", 400);
   }
   if ((await photoSweep()) >= PHOTO_MAX) throw new ApiError("There are too many photos saved at the moment. They clear out after " + PHOTO_DAYS + " days.", 429);
-  const id = (Date.now() + PHOTO_DAYS * 86400000).toString(36) + "x" + randomBytes(16).toString("hex");
-  await store().setJSON("photo:" + id, { b64 });
+  // Post Office receipts are proof of postage, so they are kept longer (a lost-item claim can come months later); record photos the usual time
+  const days = str(body.kind) === "receipt" ? PHOTO_RECEIPT_DAYS : PHOTO_DAYS;
+  const id = (Date.now() + days * 86400000).toString(36) + "x" + randomBytes(16).toString("hex");
+  await store().setJSON("photo:" + id, { b64, kind: str(body.kind) === "receipt" ? "receipt" : "record" });
   const full = origin + "/api/p/" + id;
   const short = await photoShorten(full);
-  return { url: short || full, full, short: !!short, days: PHOTO_DAYS };
+  return { url: short || full, full, short: !!short, days };
 }
 
 // What a buyer sees when they open a photo link after it has expired. The expiry is part of the address, so this works even after the photo itself is cleared out.

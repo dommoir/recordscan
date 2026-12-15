@@ -7261,7 +7261,8 @@ html.standalone #splash { display:flex; }
       }).join("") + "</div>" : '<p class="msg-empty">No messages yet.</p>';
     return '<div>' +
       '<div class="msg-quick">' + quickReplies(o).map(function (t, i) { return '<button class="chip" type="button" data-act="msgquick" data-i="' + i + '">' + esc(["Posting", "Packed", "Sent"][i] || t) + "</button>"; }).join("") +
-      '<button class="chip withic" type="button" data-act="msgphoto" data-oid="' + esc(o.id) + '" aria-label="Add a condition photo" title="Add a condition photo"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("camera") + "</button></div>" +
+      '<button class="chip withic" type="button" data-act="msgphoto" data-k="receipt" data-oid="' + esc(o.id) + '" title="Add a photo of the Post Office receipt"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("list") + "Receipt</button>" +
+      '<button class="chip withic" type="button" data-act="msgphoto" data-k="record" data-oid="' + esc(o.id) + '" title="Add a photo of the record"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("camera") + "Record</button></div>" +
       '<textarea id="msgInput" class="msg-input" rows="3" maxlength="2000" placeholder="Write to ' + esc(o.b || "the buyer") + '">' + esc(msg.text) + "</textarea>" +
       '<small class="trk-note">' + esc(msg.err) + '</small><button class="btn primary withic" type="button" data-act="msgsend" data-oid="' + esc(o.id) + '"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("send") + (msg.busy ? "Sending..." : "Send to " + esc(o.b || "buyer")) + "</button>" + thread + "</div>";
   }
@@ -7331,10 +7332,12 @@ html.standalone #splash { display:flex; }
     msgRepaint();
     try {
       var url = await fileToJpeg(file, 1600);
-      var out = await api("/api/photo", { image: url });
+      var receipt = msg.kind === "receipt";
+      var out = await api("/api/photo", { image: url, kind: receipt ? "receipt" : "record" });
       if (msg.open !== oid) return;
-      var hint = " - in the Discogs app, copy and paste into your browser";
-      var line = "Photo" + (msg.text.indexOf(hint) < 0 ? hint : "") + ":\n\n" + out.url;
+      // A receipt and a record photo read differently, and a receipt is kept longer, as proof of postage
+      var hint = " (in the Discogs app, copy and paste the link into your browser)";
+      var line = (receipt ? "Here is your proof of postage from the Post Office" : "Here is a photo of the record") + (msg.text.indexOf(hint) < 0 ? hint : "") + ":\n\n" + out.url;
       msg.text = msg.text && msg.text.trim() ? msg.text.replace(/\s+$/, "") + "\n\n" + line : line;
       msg.err = "Photo added. The link works for " + out.days + " days.";
     } catch (e) { if (msg.open !== oid) return; msg.err = e.message || "Could not add that photo."; }
@@ -7362,7 +7365,7 @@ html.standalone #splash { display:flex; }
     if (act === "msgopen") { if (msg.open === oid) { msg.open = ""; return msgRepaint(); } return msgOpen(oid); }
     if (act === "msgclose") { msg.open = ""; return msgRepaint(); }
     if (act === "msgsend") return msgSend(oid);
-    if (act === "msgphoto") { var pf = $("msgPhoto"); if (pf && !msg.busy && !msg.up) pf.click(); return; }
+    if (act === "msgphoto") { var pf = $("msgPhoto"); msg.kind = b.getAttribute("data-k") === "receipt" ? "receipt" : "record"; if (pf && !msg.busy && !msg.up) pf.click(); return; }
     if (act === "msgquick") {
       var o = orderOf(msg.open), q = o ? quickReplies(o)[Number(b.getAttribute("data-i"))] : "";
       if (!q) return;
