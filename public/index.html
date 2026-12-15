@@ -1000,6 +1000,10 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sales-list li.sale.st-x { --flag:#d9534f; }
 #mktBack { z-index:42; }
 #mktSheet { z-index:43; max-height:80vh; max-height:80dvh; }
+.ask-row { display:grid; grid-template-columns:2fr 1fr; gap:8px; align-items:stretch; }
+.ask-row .det-sugg { display:flex; }
+.ask-row .det-sugg .btn { width:100%; min-height:44px; padding:2px 6px; display:flex; flex-direction:column; justify-content:center; line-height:1.15; }
+.ask-row .det-sugg .btn small { font-size:11px; font-weight:400; opacity:.75; }
 .lst-btns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0 10px; }
 .lst-btns .btn { width:100%; min-height:44px; }
 .mkt-row { display:flex; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid var(--line); font-size:15px; }
@@ -3342,7 +3346,7 @@ html.standalone #splash { display:flex; }
   function askPlaceholder(id, cond) { var s = askSugg(id, cond); return s ? "Suggested at " + s.k + ": " + money(s.v, s.c) : "Set a price"; }
   function askUseHtml(id, cond) {
     var s = askSugg(id, cond);
-    return s ? '<button class="linkbtn" type="button" data-act="detuse" data-v="' + esc(s.v) + '">Use ' + esc(money(s.v, s.c)) + " (suggested at " + esc(s.k) + ")</button>" : "";
+    return s ? '<button class="btn" type="button" data-act="detuse" data-v="' + esc(s.v) + '" title="Use the price Discogs suggests at ' + esc(s.k) + '">' + esc(money(s.v, s.c)) + "<small>at " + esc(s.k) + "</small></button>" : "";
   }
   function detEditorHtml(x) {
     var p = splitNotes(x.notes);
@@ -3357,8 +3361,8 @@ html.standalone #splash { display:flex; }
     return '<div class="grid2"><div><label class="field">Media condition</label><select class="det-cond" data-id="' + esc(x.id) + '">' + opts(conds, x.condition) + '</select></div>' +
       '<div><label class="field">Sleeve condition</label><select class="det-sleeve">' + opts(sleeves, x.sleeve) + '</select></div></div>' +
       '<label class="field" style="margin-top:8px">Asking price</label>' +
-      '<input class="det-price" inputmode="decimal" autocomplete="off" placeholder="' + esc(askPlaceholder(x.id, x.condition)) + '" value="' + esc(Number(x.ask) ? Number(x.ask).toFixed(2) : "") + '">' +
-      '<p class="coll-note det-sugg" style="margin:4px 0 0">' + askUseHtml(x.id, x.condition) + "</p>" +
+      '<div class="ask-row"><input class="det-price" inputmode="decimal" autocomplete="off" placeholder="' + esc(askPlaceholder(x.id, x.condition)) + '" value="' + esc(Number(x.ask) ? Number(x.ask).toFixed(2) : "") + '">' +
+      '<span class="det-sugg">' + askUseHtml(x.id, x.condition) + "</span></div>" +
       '<details class="flags" style="margin-top:8px"><summary>Flags' + (p.flags.length ? " - " + p.flags.length : "") + '</summary>' +
       '<div class="flag-group"><h4>Vinyl</h4>' + flagRows(FLAG_GROUPS[1][2].concat(LEGACY_FLAGS.filter(function (f) { return p.flags.indexOf(f) !== -1; }))) + '</div>' +
       '<div class="flag-group"><h4>Sleeve</h4>' + flagRows(FLAG_GROUPS[2][2]) + '</div></details>' +
@@ -4509,7 +4513,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 220";
+  var PAGE_BUILD = "11 Dec 2026, build 221";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
