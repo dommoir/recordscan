@@ -1,5 +1,5 @@
 {
-  "build": 197,
-  "date": "14 Dec 2026",
-  "notes": "Sold list: refunded or cancelled sales get a red corner, do not count, and point to Return to stock. Where a record lived reads From."
+  "build": 215,
+  "date": "15 Dec 2026",
+  "notes": "Packed and Sent say record or records to match the order."
 }
