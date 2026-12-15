@@ -994,6 +994,9 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sales-list li.sale.st-sold, .sales-list li.sale.st-progress { --flag:#e2b04a; }
 .sales-list li.sale.st-shipped { --flag:#3fae6a; }
 .sales-list li.sale.st-x { --flag:#d9534f; }
+.trk-link { margin:4px 0 8px; font-size:15px; }
+.trk-link a { font-weight:600; }
+.ord-msg { width:100%; min-height:44px; margin-top:14px; }
 .acc-sub { display:block; margin-top:3px; font-size:13px; font-weight:400; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ord-ref.small { font-size:20px; }
 .sale-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
@@ -1495,7 +1498,6 @@ html.standalone #splash { display:flex; }
 <div class="sheet msg-sheet" id="ordSheet" role="dialog" aria-modal="true" aria-labelledby="ordTitle" hidden>
   <div class="sheet-head">
     <div class="sheet-title" id="ordTitle"></div>
-    <span id="ordMsg"></span>
     <button class="sheet-done" id="ordDone" type="button" aria-label="Close order" title="Close"></button>
   </div>
   <div class="sheet-body" id="ordBody"></div>
@@ -4393,7 +4395,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 202";
+  var PAGE_BUILD = "11 Dec 2026, build 203";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6520,14 +6522,17 @@ html.standalone #splash { display:flex; }
   // ---------- an order opens in its own sheet, like messages: the list stays a stack of closed cards
   var ordSh = { id: "", y: 0 };
   function liveBody(o) {
-    return '<p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) + saleItemsHtml(o) + ordHtml(o) + trackHtml(o) + saleActionHtml(o);
+    return '<p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) + trackLinkHtml(o) + saleItemsHtml(o) + trackHtml(o) + saleActionHtml(o) + ordMsgBtn(o) + ordHtml(o);
   }
   function pastBody(o) {
     var g = stageOf(o.st), c = saleCount(o);
     return '<p class="past-meta">' + esc([g === "x" ? o.st : "", saleWhen(o.n), c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o, true) +
-      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + '</b> <a href="' + esc(trackLink(o.trk)) + '" target="_blank" rel="noopener" data-trk="' + esc(o.trk) + '">Track</a> <button class="linkbtn icolink" type="button" data-act="trkcopy" data-n="' + esc(o.trk) + '" aria-label="Copy tracking number">' + ico("copy") + "</button></p>" : "");
+      trackLinkHtml(o) + saleItemsHtml(o) + ordMsgBtn(o) + ordHtml(o);
   }
-  function openOrdSheet(id) { ordSh.id = id; var o = orderOf(id); if (o) o.seen = o.seen; paintOrdSheet(); }
+  function ordMsgBtn(o) {
+    return '<button class="btn withic ord-msg' + (o.act ? " primary" : "") + '" type="button" data-act="msgopen" data-oid="' + esc(o.id) + '">' + ico("chat") + (o.act ? "New message from " : "Message ") + esc(o.b || "the buyer") + "</button>";
+  }
+  function openOrdSheet(id) { ordSh.id = id; if (ord.open !== id || !ord.data) ordOpen(id); else paintOrdSheet(); }
   function closeOrdSheet() { ordSh.id = ""; paintOrdSheet(); }
   function paintOrdSheet() {
     var o = ordSh.id ? orderOf(ordSh.id) : null, sh = $("ordSheet");
@@ -6546,7 +6551,6 @@ html.standalone #splash { display:flex; }
       sh.hidden = false; $("ordBack").hidden = false; $("ordBody").scrollTop = 0;
     }
     $("ordTitle").textContent = (o.b || "Buyer") + " - " + saleMoney(o.v, o.c);
-    $("ordMsg").innerHTML = msgBtn(o);
     var keepY = $("ordBody").scrollTop;
     $("ordBody").innerHTML = '<div class="sales-list" style="margin:0">' + (isPastOrder(o) && !o.act ? pastBody(o) : liveBody(o)) + "</div>";
     $("ordBody").scrollTop = keepY;
@@ -6597,8 +6601,14 @@ html.standalone #splash { display:flex; }
   });
   function trackLink(n) { return n ? "https://www.royalmail.com/track-your-item#/tracking-results/" + encodeURIComponent(n) : ""; }
 
+  // Tracking as one link, under the order number: "Track: MZ686786044GB". Tapping it opens Royal Mail and copies the number.
+  function trackLinkHtml(o) {
+    if (!o.trk || trk.open === o.id) return "";
+    return '<p class="trk-link"><a href="' + esc(trackLink(o.trk)) + '" target="_blank" rel="noopener" data-trk="' + esc(o.trk) + '">Track: ' + esc(o.trk) + "</a></p>";
+  }
   function trackHtml(o) {
     if (!orderLive(o)) return "";
+    if (o.trk && trk.open !== o.id) return "";   // shown as a link under the order number
     if (trk.open === o.id) {
       return '<div class="trk-panel"><label class="field" for="trkInput">Tracking number</label>' +
         '<input id="trkInput" class="trk-input" value="' + esc(trk.value) + '" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="AB123456789GB">' +
@@ -6642,7 +6652,7 @@ html.standalone #splash { display:flex; }
   function ordHtml(o) {
     if (ord.open !== o.id) return '<button class="btn withic ord-open" type="button" data-act="ordopen" data-oid="' + esc(o.id) + '">' + ico("list") + "Order details and status</button>";
     var d = ord.data && ord.data.id === o.id ? ord.data : null;
-    var head = '<div class="ord-panel"><div class="ord-row"><b>Order details</b><button class="linkbtn" type="button" data-act="ordclose">Close</button></div>';
+    var head = '<div class="ord-panel">';
     if (!d) return head + (ord.err ? '<p class="ord-err">' + esc(ord.err) + "</p>" : '<p class="msg-empty">' + (ord.busy ? "Loading..." : "Nothing to show.") + "</p>") + '<div class="ord-btns">' + ordDiscogs(o) + "</div></div>";
     if (o.st && d.status !== o.st) d.status = o.st;
     var moves = ordMoves(d, o).map(function (m) {
@@ -8561,8 +8571,12 @@ html.standalone #splash { display:flex; }
   $("ordDone").innerHTML = ico("x");
   $("ordDone").addEventListener("click", closeOrdSheet);
   $("ordBack").addEventListener("click", closeOrdSheet);
-  $("ordMsg").addEventListener("click", function (ev) { var b = ev.target.closest ? ev.target.closest("button[data-act]") : null; if (b) { closeOrdSheet(); salesAction(b); } });
-  $("ordBody").addEventListener("click", function (ev) { var b = ev.target.closest ? ev.target.closest("button[data-act]") : null; if (b) salesAction(b); });
+  $("ordBody").addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("button[data-act]") : null;
+    if (!b) return;
+    if (b.getAttribute("data-act") === "msgopen") closeOrdSheet();   // messages take over from the order
+    salesAction(b);
+  });
   $("ordBody").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "trkInput") trkTyped(ev.target.value); });
   $("msgDone").innerHTML = ico("x");
   $("msgDone").addEventListener("click", function () { msg.open = ""; msgRepaint(); });

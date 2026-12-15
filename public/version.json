@@ -1,5 +1,5 @@
 {
-  "build": 202,
+  "build": 203,
   "date": "15 Dec 2026",
-  "notes": "Tapping an order opens it in its own sheet, like messages. The list stays a stack of closed cards."
+  "notes": "Order sheet: details load by themselves, Track: number is one link under the order number, and a labelled Message button."
 }
