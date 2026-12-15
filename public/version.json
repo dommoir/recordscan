@@ -1,5 +1,5 @@
 {
-  "build": 206,
+  "build": 207,
   "date": "15 Dec 2026",
-  "notes": "Messages: separate Receipt and Record photo buttons, each with its own wording; receipts are kept 180 days."
+  "notes": "Messages: one camera button that asks Post Office receipt or photo of the record."
 }
