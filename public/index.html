@@ -2850,6 +2850,18 @@ html.standalone #splash { display:flex; }
   function viewInTiles(r) { return !r.sold && coll.items.filter(function (x) { return String(x.id) === String(r.id) && !isSoldCopy(x); }).length === 1; }
   function viewLink(r) { return '<a class="btn" href="' + discogsUrl(r) + '" target="_blank" rel="noopener">View on Discogs</a>'; }
 
+  // The suggested price at your copy's media grade (M, NM, VG+ ...), when Discogs gave a price for it
+  function gradeSuggest(d, cond) {
+    var c = String(cond || "").toUpperCase().replace(/\s+/g, "");
+    if (!c || !Array.isArray(d.grades)) return null;
+    var keys = { "M": "(M)", "NM": "(NM", "M-": "(NM", "VG+": "(VG+)", "VG": "(VG)", "G+": "(G+)", "G": "(G)", "F": "(F)", "P": "(P)" };
+    var want = keys[c] || "";
+    if (!want) { var m = /\(([A-Z+\-]+)/.exec(c); want = m && keys[m[1]] ? keys[m[1]] : ""; }
+    var hit = want ? d.grades.filter(function (g) { return g.g.indexOf(want) >= 0; })[0] : null;
+    if (!hit) return null;
+    var short = /\(([^) ]+)/.exec(hit.g);
+    return { k: short ? short[1] : c, v: hit.v, c: hit.c };
+  }
   // ---------- prices pop-up: tap "For sale now" for the lowest price, Discogs' suggested price at each grade, and a link to every copy for sale
   var mktSeen = {};
   function mktKeep(d) { if (d && d.id) mktSeen[String(d.id)] = d; }
@@ -2901,7 +2913,14 @@ html.standalone #splash { display:flex; }
       ["For sale now", d.num_for_sale == null ? "0" : String(d.num_for_sale), "mkt"],
       ["Have / want", (d.have == null ? "-" : d.have) + " / " + (d.want == null ? "-" : d.want)]
     ];
-    if (d.suggested_vgplus != null) stats.push(["Suggested at VG+", money(d.suggested_vgplus, d.suggested_currency)]);
+    // Suggested price at your copy's grade; details saved before grade prices were kept fetch them once, then redraw
+    var gp = gradeSuggest(d, (logRowsFor(r.id).filter(function (y) { return y.condition && y.location !== "Wants"; })[0] || {}).condition);
+    if (gp) stats.push(["Suggested at " + gp.k, money(gp.v, gp.c)]);
+    else if (d.suggested_vgplus != null) stats.push(["Suggested at VG+", money(d.suggested_vgplus, d.suggested_currency)]);
+    if (!Array.isArray(d.grades) && !d._gFetch) {
+      d._gFetch = true;
+      api("/api/detail", { id: r.id }).then(function (f) { if (f && Array.isArray(f.grades)) { d.grades = f.grades; renderSheet(); } }).catch(function () {});
+    }
     mktKeep(d);
     return '<div class="stats">' + stats.map(statHtml(d)).join("") + '</div>' + detailAgeNote(r) + tagsHtml(r) + digitalHtml(r, d) + (r.sold ? soldSheetHtml(r) : locationsHtml(r) + listingHtml(r) + copiesHtml(r) + earlierSalesHtml(r)) + (viewInTiles(r) ? "" : viewLink(r));
   }
@@ -4462,7 +4481,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 218";
+  var PAGE_BUILD = "11 Dec 2026, build 219";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
