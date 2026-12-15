@@ -1,5 +1,5 @@
 {
-  "build": 226,
+  "build": 227,
   "date": "15 Dec 2026",
-  "notes": "Collection: shorter filter buttons and count cards, no digital tally, simpler estimate line."
+  "notes": "Sell: summary matches the refresh button height; the Synced line clears after 10 seconds."
 }

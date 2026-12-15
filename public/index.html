@@ -551,7 +551,7 @@ details.flags summary { min-height:46px; font-size:14px; font-weight:600; }
 .seg { border-radius:11px; }
 .seg-b { min-height:43px; font-size:13px; }
 .seg-b.on { background:var(--accent-soft); color:var(--accent); }
-#sellSummary { padding:12px 15px; background:var(--surface); border:1px solid var(--line); border-radius:11px; }
+#sellSummary { flex:1; display:flex; align-items:center; min-height:44px; box-sizing:border-box; padding:0 15px; background:var(--surface); border:1px solid var(--line); border-radius:11px; }
 #sellNote:not(:empty) { padding:10px 12px; border-left:3px solid var(--accent); background:var(--accent-soft); border-radius:0 10px 10px 0; }
 .sheet { max-width:650px; border-radius:20px 20px 0 0; box-shadow:0 -10px 50px rgba(0,0,0,.18); }
 .sheet-head { padding:17px 20px; }
@@ -1003,6 +1003,9 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sales-list li.sale.st-x { --flag:#d9534f; }
 #mktBack { z-index:42; }
 #mktSheet { z-index:43; max-height:80vh; max-height:80dvh; }
+.sell-top { align-items:stretch; gap:8px; }
+.sell-top #sellSync { min-height:44px; height:auto; }
+#sellNote:empty { display:none; }
 .upd-row { display:flex; gap:8px; margin-top:10px; }
 .upd-row .btn { margin-top:0; }
 .upd-row .btn[data-act="push"] { flex:1; }
@@ -1479,7 +1482,7 @@ html.standalone #splash { display:flex; }
       <button class="seg-b" type="button" data-plan="Bulk lot">Bulk lot</button>
       <button class="seg-b" type="button" data-plan="Sold">Sold</button>
     </div>
-    <div class="line" style="margin-top:8px"><p class="coll-meta" id="sellSummary" style="margin:0"></p><button class="btn mini withic" id="sellSync" type="button" hidden aria-label="Sync"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span class="lbl"></span></button></div>
+    <div class="line sell-top" style="margin-top:8px"><p class="coll-meta" id="sellSummary" style="margin:0"></p><button class="btn mini withic" id="sellSync" type="button" hidden aria-label="Sync"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span class="lbl"></span></button></div>
     <div class="btn-row" id="sellBtns">
       <button class="btn primary withic" id="sellRefresh" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span class="lbl">Refresh prices</span></button>
       <button class="ib" id="sellCsv" type="button" aria-label="Download CSV" title="Download CSV"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
@@ -4561,7 +4564,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 226";
+  var PAGE_BUILD = "11 Dec 2026, build 227";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6451,7 +6454,9 @@ html.standalone #splash { display:flex; }
     $("sellReady").textContent = ready ? plural(ready, "record is", "records are") + " marked List singly and not on Discogs yet." : "";
     $("sellListBtn").hidden = !ready || !!bl.stage;
     $("sellListBtn").disabled = bl.busy;
-    $("sellNote").textContent = lst.note || (lst.loaded && lst.at ? "Synced " + agoText(Date.now() - lst.at) + "." : "");
+    var sn = lst.note || (lst.loaded && lst.at && Date.now() - (lst.shownAt || 0) < 10000 ? "Synced " + agoText(Date.now() - lst.at) + "." : "");
+    if (!lst.note && lst.loaded && lst.at && !lst.shownAt) { lst.shownAt = Date.now(); sn = "Synced " + agoText(Date.now() - lst.at) + "."; setTimeout(function () { if (!lst.note && $("sellNote").textContent.indexOf("Synced") === 0) $("sellNote").textContent = ""; }, 10000); }
+    $("sellNote").textContent = sn;
     var th = {}, names = {};
     coll.items.forEach(function (r) { if (r.th) th[String(r.id)] = r.th; names[String(r.id)] = r.a + " - " + r.t; });
     var gone = soldListingIds();
@@ -8179,6 +8184,7 @@ html.standalone #splash { display:flex; }
       lst.items = res.items || [];
       lst.at = res.at || 0;
       lst.loaded = true;
+      lst.shownAt = 0;
       var n = lst.items.length;
       toast(n + (n === 1 ? " listing" : " listings") + " found.");
     } catch (e) {
