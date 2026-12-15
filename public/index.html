@@ -4401,7 +4401,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 208";
+  var PAGE_BUILD = "11 Dec 2026, build 209";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -7254,7 +7254,7 @@ html.standalone #splash { display:flex; }
   var msg = { open: "", list: [], busy: false, text: "", err: "", fresh: false };
   function quickReplies(o) {
     var q = ["Thanks for your order. I will post it shortly.", "Thanks, all packed and ready to go."];
-    q.push(o.trk ? "Posted today. Tracking number: " + o.trk : "Posted today, thank you.");
+    q.push(o.trk ? "Posted today. Tracking number: " + o.trk + "\n\nTrack it at Royal Mail:\n" + trackLink(o.trk) : "Posted today, thank you.");
     return q;
   }
   function msgHtml(o) {
