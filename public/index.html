@@ -4401,7 +4401,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 211";
+  var PAGE_BUILD = "11 Dec 2026, build 212";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -7252,8 +7252,18 @@ html.standalone #splash { display:flex; }
 
   // ---------- buyer messages, read and answered through Discogs
   var msg = { open: "", list: [], busy: false, text: "", err: "", fresh: false };
+  // The buyer's first name, from the delivery address when the order's details have been read; otherwise their Discogs name
+  function buyerFirst(o) {
+    var d = ord.data && ord.data.id === o.id ? ord.data : (msg.det && msg.det.id === o.id ? msg.det : null);
+    var line = d && d.address ? String(d.address).split("\n")[0].trim() : "";
+    var first = line.split(/\s+/)[0] || "";
+    return /^[A-Za-z][A-Za-z'-]{1,}$/.test(first) ? first.charAt(0).toUpperCase() + first.slice(1).toLowerCase() : (o.b || "there");
+  }
+  function signName() { try { return localStorage.getItem("rs_sign") || ""; } catch (e) { return ""; } }
   function quickReplies(o) {
-    var q = ["Thanks for your order.", "Thanks, all packed and ready to go."];
+    var sign = signName();
+    var q = ["Hey " + buyerFirst(o) + ",\n\nThanks for your order!\n\nI'll get it all packed and ready to ship in the next day or so.\n\nI do re-check each record prior to shipping, so keep an eye on your Discogs inbox just in case there's anything to discuss.\n\nThanks again!" + (sign ? "\n\n" + sign : ""),
+      "Thanks, all packed and ready to go."];
     q.push(o.trk ? "Posted today. Tracking number: " + o.trk + "\n\nTrack it at Royal Mail:\n" + trackLink(o.trk) : "Posted today, thank you.");
     return q;
   }
@@ -7316,7 +7326,10 @@ html.standalone #splash { display:flex; }
   }
   async function msgOpen(oid) {
     var o = orderOf(oid);
-    msg = { open: oid, list: [], busy: true, text: "", err: "", fresh: false };
+    if (!(ord.data && ord.data.id === oid) && !(msg.det && msg.det.id === oid)) {
+      api("/api/sales/order", { order: oid }).then(function (out) { msg.det = out.order; }).catch(function () {});
+    }
+    msg = { open: oid, list: [], busy: true, text: "", err: "", fresh: false, det: msg.det };
     salesOpen[oid] = true;
     if (o) o.act = false;
     msgRepaint();
@@ -7373,6 +7386,11 @@ html.standalone #splash { display:flex; }
     if (act === "msgpmenu") { msg.text = $("msgInput") ? $("msgInput").value : msg.text; msg.pmenu = !msg.pmenu; return msgRepaint(); }
     if (act === "msgphoto") { msg.pmenu = false; var pf = $("msgPhoto"); msg.kind = b.getAttribute("data-k") === "receipt" ? "receipt" : "record"; if (pf && !msg.busy && !msg.up) pf.click(); return; }
     if (act === "msgquick") {
+      // The first time, ask how to sign off; it is kept on this device (Settings can be added later)
+      if (b.getAttribute("data-i") === "0" && !signName()) {
+        var nm = window.prompt("How should your messages be signed off? For example your first name.", "");
+        if (nm && nm.trim()) { try { localStorage.setItem("rs_sign", nm.trim().slice(0, 40)); } catch (e) {} }
+      }
       var o = orderOf(msg.open), q = o ? quickReplies(o)[Number(b.getAttribute("data-i"))] : "";
       if (!q) return;
       var el = $("msgInput"), cur = el ? el.value : msg.text;
