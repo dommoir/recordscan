@@ -1000,6 +1000,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sales-list li.sale.st-x { --flag:#d9534f; }
 #mktBack { z-index:42; }
 #mktSheet { z-index:43; max-height:80vh; max-height:80dvh; }
+.lst-btns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0 10px; }
+.lst-btns .btn { width:100%; min-height:44px; }
 .mkt-row { display:flex; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid var(--line); font-size:15px; }
 .mkt-row:first-of-type { border-top:0; }
 .mkt-row b { font-weight:600; }
@@ -4452,7 +4454,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 216";
+  var PAGE_BUILD = "11 Dec 2026, build 217";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -7946,8 +7948,9 @@ html.standalone #splash { display:flex; }
     return '<h4 class="coll-h">On Discogs</h4>' + mine.map(function (l) {
       var editing = lst.edit === l.id, hint = lstHint(r, l);
       return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(saleMoney(l.v, l.c)) + '</strong> <span class="coll-note">' +
-        esc(lstCond(l) + lstTag(l) + (l.at && saleWhen(l.at) ? " \u00b7 listed " + saleWhen(l.at) : "")) + "</span></p>" +
-        (editing ? "" : '<span style="display:flex;gap:6px">' + flipBtn(l) + '<button class="btn mini" type="button" data-act="lstedit" data-id="' + esc(l.id) + '">Change price</button></span>') + "</div>" +
+        esc(lstCond(l) + lstTag(l) + (l.at && saleWhen(l.at) ? " \u00b7 listed " + saleWhen(l.at) : "")) + "</span></p></div>" +
+        // The two buttons sit on their own row under the price, half each, so they never run off the side
+        (editing ? "" : '<div class="lst-btns">' + flipBtn(l) + '<button class="btn mini" type="button" data-act="lstedit" data-id="' + esc(l.id) + '">Change price</button></div>') +
         (!editing && askHint(r, l, mine.length)
           ? '<p class="coll-note" style="margin:0 0 6px">Your asking price is ' + esc(saleMoney(askHint(r, l, mine.length), l.c)) + ". This listing has not changed. " +
             '<button class="linkbtn" type="button" data-act="lstedit" data-id="' + esc(l.id) + '" data-ask="' + esc(askHint(r, l, mine.length)) + '">Use it</button></p>'

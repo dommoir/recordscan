@@ -1,5 +1,5 @@
 {
-  "build": 216,
+  "build": 217,
   "date": "15 Dec 2026",
-  "notes": "Tap For sale now for a prices pop-up: lowest price, suggested price by grade, and a link to every copy for sale on Discogs."
+  "notes": "Listing buttons (Move to draft, Change price) sit on their own row under the price."
 }
