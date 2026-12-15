@@ -1,5 +1,5 @@
 {
-  "build": 201,
+  "build": 202,
   "date": "15 Dec 2026",
-  "notes": "Sales: each order is its own card with a corner flag; finished orders sit closed as two lines with a smaller order number."
+  "notes": "Tapping an order opens it in its own sheet, like messages. The list stays a stack of closed cards."
 }

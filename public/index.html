@@ -1491,6 +1491,15 @@ html.standalone #splash { display:flex; }
   </div>
   <div class="sheet-body" id="sheetBody"></div>
 </div>
+<div class="sheet-back" id="ordBack" hidden></div>
+<div class="sheet msg-sheet" id="ordSheet" role="dialog" aria-modal="true" aria-labelledby="ordTitle" hidden>
+  <div class="sheet-head">
+    <div class="sheet-title" id="ordTitle"></div>
+    <span id="ordMsg"></span>
+    <button class="sheet-done" id="ordDone" type="button" aria-label="Close order" title="Close"></button>
+  </div>
+  <div class="sheet-body" id="ordBody"></div>
+</div>
 <div class="sheet-back" id="msgBack" hidden></div>
 <div class="sheet msg-sheet" id="msgSheet" role="dialog" aria-modal="true" aria-labelledby="msgTitle" hidden>
   <div class="sheet-head">
@@ -4384,7 +4393,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 201";
+  var PAGE_BUILD = "11 Dec 2026, build 202";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6508,6 +6517,40 @@ html.standalone #splash { display:flex; }
   // Shipped, cancelled, refunded and merged orders: kept, but out of the way
   function pastOrders() { return sales.orders.filter(function (o) { var g = stageOf(o.st); return (g === "shipped" || g === "x") && !o.act; }); }
   var salesOpen = {}, pastUi = { show: false };
+  // ---------- an order opens in its own sheet, like messages: the list stays a stack of closed cards
+  var ordSh = { id: "", y: 0 };
+  function liveBody(o) {
+    return '<p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) + saleItemsHtml(o) + ordHtml(o) + trackHtml(o) + saleActionHtml(o);
+  }
+  function pastBody(o) {
+    var g = stageOf(o.st), c = saleCount(o);
+    return '<p class="past-meta">' + esc([g === "x" ? o.st : "", saleWhen(o.n), c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o, true) +
+      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + '</b> <a href="' + esc(trackLink(o.trk)) + '" target="_blank" rel="noopener" data-trk="' + esc(o.trk) + '">Track</a> <button class="linkbtn icolink" type="button" data-act="trkcopy" data-n="' + esc(o.trk) + '" aria-label="Copy tracking number">' + ico("copy") + "</button></p>" : "");
+  }
+  function openOrdSheet(id) { ordSh.id = id; var o = orderOf(id); if (o) o.seen = o.seen; paintOrdSheet(); }
+  function closeOrdSheet() { ordSh.id = ""; paintOrdSheet(); }
+  function paintOrdSheet() {
+    var o = ordSh.id ? orderOf(ordSh.id) : null, sh = $("ordSheet");
+    if (!o) {
+      ordSh.id = "";
+      if (!sh.hidden) {
+        sh.hidden = true; $("ordBack").hidden = true;
+        if ($("msgSheet").hidden) { document.body.classList.remove("modal-open"); document.body.style.top = ""; window.scrollTo(0, ordSh.y); }
+      }
+      return;
+    }
+    if (sh.hidden) {
+      ordSh.y = window.scrollY || 0;
+      document.body.style.top = "-" + ordSh.y + "px";
+      document.body.classList.add("modal-open");
+      sh.hidden = false; $("ordBack").hidden = false; $("ordBody").scrollTop = 0;
+    }
+    $("ordTitle").textContent = (o.b || "Buyer") + " - " + saleMoney(o.v, o.c);
+    $("ordMsg").innerHTML = msgBtn(o);
+    var keepY = $("ordBody").scrollTop;
+    $("ordBody").innerHTML = '<div class="sales-list" style="margin:0">' + (isPastOrder(o) && !o.act ? pastBody(o) : liveBody(o)) + "</div>";
+    $("ordBody").scrollTop = keepY;
+  }
   function accIsOpen(o) { return !!salesOpen[o.id] || trk.open === o.id || bulkSold.armed === o.id || !!bulkSold.msg[o.id]; }
   function orderOf(id) { return id ? sales.orders.filter(function (o) { return o.id === id; })[0] || null : null; }
   // A record already marked sold follows its order as it moves along. If the order is no longer held, what the server last said stands.
@@ -7435,14 +7478,15 @@ html.standalone #splash { display:flex; }
     paintCnd();
     if (!typing) $("salesList").innerHTML = vis.slice(0, salesUi.page).map(function (o) {
       if (isPastOrder(o) && !o.act) return pastRowHtml(o);
-      var isNew = !o.seen && orderLive(o), open = accIsOpen(o);
-      return '<li class="sale st-' + stageOf(o.st) + (isNew ? " new" : "") + (open ? " open" : "") + '"><div class="acc-row">' + pickBox(o) + '<button class="acc-head" type="button" data-acc="' + esc(o.id) + '" aria-expanded="' + open + '">' +
-        '<span class="acc-who"><b class="who">' + esc(o.b || "A buyer") + '</b></span>' +
+      var isNew = !o.seen && orderLive(o), it0 = orderItems(o), c0 = saleCount(o);
+      var sub0 = [(it0[0] && it0[0].d ? String(it0[0].d).replace(/\s*\([^)]*\)\s*$/, "") : "") + (c0 > 1 ? " + " + (c0 - 1) + " more" : ""), o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ");
+      return '<li class="sale st-' + stageOf(o.st) + (isNew ? " new" : "") + '"><div class="acc-row">' + pickBox(o) + '<button class="acc-head" type="button" data-acc="' + esc(o.id) + '" aria-haspopup="dialog">' +
+        '<span class="acc-who"><b class="who">' + esc(o.b || "A buyer") + '</b><small class="acc-sub">' + esc(sub0) + "</small></span>" +
         '<span class="acc-end"><span class="sale-count" aria-label="' + saleCount(o) + ' records">' + saleCount(o) + '</span>' +
-        '<small class="acc-price">' + esc(saleMoney(o.v, o.c)) + '</small></span></button>' + msgBtn(o) + '</div>' +
-        '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) + saleItemsHtml(o) + ordHtml(o) + trackHtml(o) + saleActionHtml(o) + "</div></li>";
+        '<small class="acc-price">' + esc(saleMoney(o.v, o.c)) + '</small></span></button>' + msgBtn(o) + "</div></li>";
     }).join("");
     if (!typing) {
+      paintOrdSheet();
       paintPast();
       $("salesMore").innerHTML = vis.length > salesUi.page ? '<button class="btn" type="button" data-salesmore="1" style="width:100%">Show more (' + (vis.length - salesUi.page) + ')</button>' : "";
     }
@@ -7466,16 +7510,12 @@ html.standalone #splash { display:flex; }
     return '<input type="checkbox" class="cndpick" data-pick="' + esc(o.id) + '"' + (cnd.sel[o.id] ? " checked" : "") + ' aria-label="Include ' + esc(o.b || "this order") + (exportedMap()[o.id] ? " (already in a file)" : "") + '" style="flex:none;width:22px;height:22px;margin:0 2px 0 4px">';
   }
   function pastRowHtml(o) {
-    var open = !!salesOpen[o.id], when = saleWhen(o.n), c = saleCount(o);
-    // Closed: who and how much. The status, date and number of records are inside.
-    var g = stageOf(o.st), it = orderItems(o), first = it[0] && it[0].d ? String(it[0].d).replace(/\s*\([^)]*\)\s*$/, "") : "";
-    // Finished orders sit closed as two lines: who and how much, then what and when. The corner flag says shipped or refunded.
+    var when = saleWhen(o.n), c = saleCount(o), g = stageOf(o.st), it = orderItems(o), first = it[0] && it[0].d ? String(it[0].d).replace(/\s*\([^)]*\)\s*$/, "") : "";
+    // Finished orders: who and how much, then what and when. The corner flag says shipped or refunded.
     var sub = [first + (c > 1 ? " + " + (c - 1) + " more" : ""), when].filter(Boolean).join(" \u00b7 ");
-    return '<li class="sale past st-' + g + (open ? " open" : "") + '"><div class="acc-row"><button class="acc-head" type="button" data-acc="' + esc(o.id) + '" aria-expanded="' + open + '">' +
-      '<span class="acc-who"><b class="who">' + esc(o.b || "A buyer") + '</b>' + (open ? "" : '<small class="acc-sub">' + esc(sub) + "</small>") + '</span>' +
-      '<span class="acc-end"><b class="past-val">' + esc(saleMoney(o.v, o.c)) + "</b></span></button>" + msgBtn(o) + '</div>' +
-      '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([g === "x" ? o.st : "", when, c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o, true) +
-      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + '</b> <a href="' + esc(trackLink(o.trk)) + '" target="_blank" rel="noopener" data-trk="' + esc(o.trk) + '">Track</a> <button class="linkbtn icolink" type="button" data-act="trkcopy" data-n="' + esc(o.trk) + '" aria-label="Copy tracking number">' + ico("copy") + "</button></p>" : "") + "</div></li>";
+    return '<li class="sale past st-' + g + '"><div class="acc-row"><button class="acc-head" type="button" data-acc="' + esc(o.id) + '" aria-haspopup="dialog">' +
+      '<span class="acc-who"><b class="who">' + esc(o.b || "A buyer") + '</b><small class="acc-sub">' + esc(sub) + "</small></span>" +
+      '<span class="acc-end"><b class="past-val">' + esc(saleMoney(o.v, o.c)) + "</b></span></button>" + msgBtn(o) + "</div></li>";
   }
   // The old "Past orders" button is gone: the Sales tab has filters instead
   function paintPast() { var el = $("pastWrap"); if (el) el.innerHTML = ""; }
@@ -8518,6 +8558,12 @@ html.standalone #splash { display:flex; }
   $("salesList").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "trkInput") trkTyped(ev.target.value); if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   $("pastWrap").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   document.addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msgGrow(); });
+  $("ordDone").innerHTML = ico("x");
+  $("ordDone").addEventListener("click", closeOrdSheet);
+  $("ordBack").addEventListener("click", closeOrdSheet);
+  $("ordMsg").addEventListener("click", function (ev) { var b = ev.target.closest ? ev.target.closest("button[data-act]") : null; if (b) { closeOrdSheet(); salesAction(b); } });
+  $("ordBody").addEventListener("click", function (ev) { var b = ev.target.closest ? ev.target.closest("button[data-act]") : null; if (b) salesAction(b); });
+  $("ordBody").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "trkInput") trkTyped(ev.target.value); });
   $("msgDone").innerHTML = ico("x");
   $("msgDone").addEventListener("click", function () { msg.open = ""; msgRepaint(); });
   $("msgBack").addEventListener("click", function () { msg.open = ""; msgRepaint(); });
@@ -8553,7 +8599,7 @@ html.standalone #splash { display:flex; }
     var b = ev.target.closest ? ev.target.closest("button[data-act]") : null;
     if (b) return salesAction(b);
     var a = ev.target.closest ? ev.target.closest("button[data-acc]") : null;
-    if (a) { var id = a.getAttribute("data-acc"); salesOpen[id] = !salesOpen[id]; paintSales(); }
+    if (a) openOrdSheet(a.getAttribute("data-acc"));
   });
   $("salesList").addEventListener("change", function (ev) {
     var c = ev.target && ev.target.getAttribute ? ev.target.getAttribute("data-pick") : null;
@@ -8571,7 +8617,7 @@ html.standalone #splash { display:flex; }
     var p = ev.target.closest ? ev.target.closest("button[data-past]") : null;
     if (p) { pastUi.show = !pastUi.show; return paintPast(); }
     var a = ev.target.closest ? ev.target.closest("button[data-acc]") : null;
-    if (a) { var id = a.getAttribute("data-acc"); salesOpen[id] = !salesOpen[id]; paintPast(); }
+    if (a) openOrdSheet(a.getAttribute("data-acc"));
   });
   // A tapped alert opens the Sell tab, and the badge keeps itself fresh while the app is open
   window.addEventListener("hashchange", function () { if (window.location.hash === "#sell") showTab("sales"); });
