@@ -1000,6 +1000,10 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sales-list li.sale.st-x { --flag:#d9534f; }
 #mktBack { z-index:42; }
 #mktSheet { z-index:43; max-height:80vh; max-height:80dvh; }
+.sheet-h { margin:22px 0 8px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-weight:700; }
+.sheet-h:first-child { margin-top:4px; }
+.tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+.tablbl { font-size:11px; font-weight:600; line-height:1; }
 .ask-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:stretch; }
 .ask-row .det-price { margin:0; height:100%; box-sizing:border-box; }
 .ask-row .det-sugg .btn { height:100%; margin:0; }
@@ -1456,7 +1460,7 @@ html.standalone #splash { display:flex; }
 
   <div id="sellView" hidden>
     <div class="seg" id="sellSeg" role="group" aria-label="Inventory">
-      <button class="seg-b on" type="button" data-plan="Live">Live</button>
+      <button class="seg-b on" type="button" data-plan="Live">Listed</button>
       <button class="seg-b" type="button" data-plan="Drafts">Drafts</button>
       <button class="seg-b" type="button" data-plan="Bulk lot">Bulk lot</button>
       <button class="seg-b" type="button" data-plan="Sold">Sold</button>
@@ -1571,10 +1575,10 @@ html.standalone #splash { display:flex; }
   ICO.disc = '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6"/><path d="M12 4a8 8 0 0 1 8 8"/>';
   ICO.list = '<path d="M7 4h10a1 1 0 0 1 1 1v15l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3L6 20V5a1 1 0 0 1 1-1z"/><path d="M9 9h6M9 13h6"/>';
   (function () {
-    $("tabScan").innerHTML = ico("scan");
-    $("tabColl").innerHTML = ico("disc");
-    $("tabSell").innerHTML = ico("tag");
-    $("tabSales").innerHTML = ico("list") + '<span class="tabbadge" id="sellBadge" hidden></span>';
+    $("tabScan").innerHTML = ico("scan") + '<span class="tablbl">Scan</span>';
+    $("tabColl").innerHTML = ico("disc") + '<span class="tablbl">Records</span>';
+    $("tabSell").innerHTML = ico("tag") + '<span class="tablbl">Sell</span>';
+    $("tabSales").innerHTML = ico("list") + '<span class="tablbl">Sales</span><span class="tabbadge" id="sellBadge" hidden></span>';
   })();
   function setLbl(id, text) { var b = $(id), l = b && b.querySelector(".lbl"); if (l) l.textContent = text; }
 
@@ -2398,7 +2402,7 @@ html.standalone #splash { display:flex; }
     if (haveDiscogs != null) {
       stats.push(["In your Discogs", haveDiscogs ? haveDiscogs + (haveDiscogs === 1 ? " copy" : " copies") : "Not yet"]);
     }
-    stats.push(["In your RecordScan log", d.logged ? d.logged + (d.logged === 1 ? " copy" : " copies") : "Not yet"]);
+    stats.push(["On your shelves", d.logged ? d.logged + (d.logged === 1 ? " copy" : " copies") : "Not yet"]);
     mktKeep(d);
     $("stats").innerHTML = stats.map(statHtml(d)).join("");
     $("notes").value = "";
@@ -2890,7 +2894,7 @@ html.standalone #splash { display:flex; }
     }
     var n = Number(d.num_for_sale) || 0, rows = "";
     rows += '<div class="mkt-row"><span>For sale on Discogs now</span><b>' + n + "</b></div>";
-    if (n) rows += '<div class="mkt-row"><span>Lowest asking price</span><b>' + esc(money(d.lowest_price, d.currency)) + "</b></div>";
+    if (n) rows += '<div class="mkt-row"><span>Lowest listed</span><b>' + esc(money(d.lowest_price, d.currency)) + "</b></div>";
     var g = Array.isArray(d.grades) ? d.grades : [];
     var html = '<p class="coll-note" style="margin-top:0">' + esc((d.artist ? d.artist + " - " : "") + (d.title || "")) + "</p>" + rows +
       (g.length ? '<p class="mkt-h">Discogs suggested price by grade</p>' + g.map(function (x) { return '<div class="mkt-row"><span>' + esc(x.g) + "</span><b>" + esc(money(x.v, x.c)) + "</b></div>"; }).join("") : "") +
@@ -2928,7 +2932,10 @@ html.standalone #splash { display:flex; }
       api("/api/detail", { id: r.id }).then(function (f) { if (f && Array.isArray(f.grades)) { d.grades = f.grades; renderSheet(); } }).catch(function () {});
     }
     mktKeep(d);
-    return '<div class="stats">' + stats.map(statHtml(d)).join("") + '</div>' + detailAgeNote(r) + tagsHtml(r) + digitalHtml(r, d) + (r.sold ? soldSheetHtml(r) : locationsHtml(r) + listingHtml(r) + copiesHtml(r) + earlierSalesHtml(r)) + (viewInTiles(r) ? "" : viewLink(r));
+    // Three small sections: Price, Where it is and Selling. Genres and the digital copy finder sit at the end.
+    return '<h4 class="sheet-h">Price</h4><div class="stats">' + stats.map(statHtml(d)).join("") + '</div>' + detailAgeNote(r) +
+      (r.sold ? soldSheetHtml(r) : '<h4 class="sheet-h">Where it is</h4>' + locationsHtml(r) + listingHtml(r) + copiesHtml(r) + earlierSalesHtml(r)) +
+      '<h4 class="sheet-h">More</h4>' + tagsHtml(r) + digitalHtml(r, d) + (viewInTiles(r) ? "" : viewLink(r));
   }
 
   // Sales of a record that has since come back, kept on it as history
@@ -3305,7 +3312,7 @@ html.standalone #splash { display:flex; }
   function locationsHtml(r) {
     var rows = coll.log.filter(function (x) { return String(x.id) === String(r.id); });
     if (!rows.length) {
-      return '<div class="copies"><div class="line"><p class="coll-note" style="margin:0">Not in your RecordScan log yet.</p>' +
+      return '<div class="copies"><div class="line"><p class="coll-note" style="margin:0">Not on a shelf yet.</p>' +
         '<button class="btn mini" type="button" data-act="adopt">Add location</button></div></div>';
     }
     return '<div class="copies">' + rows.map(function (x) {
@@ -3350,6 +3357,9 @@ html.standalone #splash { display:flex; }
     var s = askSugg(id, cond);
     return s ? '<button class="btn" type="button" data-act="detuse" data-v="' + esc(s.v) + '" title="Use the price Discogs suggests at ' + esc(s.k) + '">' + esc(money(s.v, s.c)) + "<small>at " + esc(s.k) + "</small></button>" : "";
   }
+  // Saving also sends to Discogs when this record has a Discogs copy or listing to update
+  var detSaveOnly = false;
+  function detGoesToDiscogs() { var r = coll.sheet.r; return !!(r && (autoListing(r) || pairCopies(r).length)); }
   function detEditorHtml(x) {
     var p = splitNotes(x.notes);
     var conds = ["Mint (M)", "Near Mint (NM)", "Very Good Plus (VG+)", "Very Good (VG)", "Good Plus (G+)", "Good (G)", "Fair or Poor"];
@@ -3370,7 +3380,7 @@ html.standalone #splash { display:flex; }
       '<div class="flag-group"><h4>Sleeve</h4>' + flagRows(FLAG_GROUPS[2][2]) + '</div></details>' +
       '<label class="field" style="margin-top:8px">Notes</label><textarea class="det-notes" rows="2">' + esc(p.text) + '</textarea>' +
       '<div class="det-msg status error" hidden></div>' +
-      '<div class="btn-row" style="margin-top:8px"><button class="btn primary" type="button" data-act="detsave" data-at="' + esc(x.at) + '">Save details</button>' +
+      '<div class="btn-row" style="margin-top:8px"><button class="btn primary" type="button" data-act="detsave" data-at="' + esc(x.at) + '">' + (detGoesToDiscogs() ? "Save and update Discogs" : "Save details") + '</button>' +
       '<button class="btn" type="button" data-act="detcancel">Cancel</button></div>';
   }
 
@@ -3426,7 +3436,13 @@ html.standalone #splash { display:flex; }
       renderColl();
       renderSell();
       renderSheet();
-      toast("Details saved. Tap Update on Discogs to send them.");
+      var pb = $("sheetBody").querySelector('button[data-act="push"]');
+      if (pb && !detSaveOnly && detGoesToDiscogs() && updatePending(r).any) {
+        // The button already said "and update Discogs", so it goes now; the toast says what changed
+        var lp0 = listingPlan(r);
+        if (lp0) pb.setAttribute("data-sig", lp0.l.id + JSON.stringify(lp0.plan));
+        updateAction(pb);
+      } else toast("Details saved.");
     }
   }
 
@@ -3621,7 +3637,8 @@ html.standalone #splash { display:flex; }
   async function saveOpenEditor() {
     var body = $("sheetBody"), sv = body && body.querySelector ? body.querySelector('.detedit:not([hidden]) button[data-act="detsave"]') : null;
     if (!sv) return true;
-    await detAction(sv);
+    detSaveOnly = true;   // Update on Discogs is already on its way: saving must not start a second update
+    try { await detAction(sv); } finally { detSaveOnly = false; }
     return !body.querySelector('.detedit:not([hidden])');
   }
 
@@ -4515,7 +4532,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 222";
+  var PAGE_BUILD = "11 Dec 2026, build 223";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6380,7 +6397,7 @@ html.standalone #splash { display:flex; }
     if (!isSold) $("soldFill").hidden = true;
     if (inv) renderInventory(); else if (isSold) renderSold(); else renderPile();
     var live = lst.items.filter(function (l) { return l.st !== "Draft"; }).length, drafts = lst.items.length - live;
-    var bulk = coll.log.filter(function (x) { return parseNotes(x.notes).plan === "Bulk lot"; }).length, labels = { Live: "Live", Drafts: "Drafts", "Bulk lot": "Bulk lot", Sold: "Sold" };
+    var bulk = coll.log.filter(function (x) { return parseNotes(x.notes).plan === "Bulk lot"; }).length, labels = { Live: "Listed", Drafts: "Drafts", "Bulk lot": "Bulk lot", Sold: "Sold" };
     var counts = { Live: lst.loaded ? live : "", Drafts: lst.loaded ? drafts : "", "Bulk lot": bulk || "", Sold: soldState.loaded ? soldState.rows.length || "" : "" };
     Array.prototype.forEach.call($("sellSeg").querySelectorAll("button"), function (b) {
       var k = b.getAttribute("data-plan");
@@ -7991,7 +8008,7 @@ html.standalone #splash { display:flex; }
   function onDiscogsInner(r) {
     if (!r || !lst.checked) return "";
     if (!lst.loaded) {
-      return '<h4 class="coll-h">On Discogs</h4><p class="coll-note">' +
+      return '<h4 class="sheet-h">Selling</h4><p class="coll-note">' +
         esc(lst.syncing ? lst.progress || "Checking" : lst.note || "Find out if this record is for sale, so you can change its price or list it here.") + "</p>" +
         '<button class="btn mini" type="button" data-act="lstsync"' + (lst.syncing ? " disabled" : "") + ">Find my listings</button>";
     }
@@ -8003,10 +8020,10 @@ html.standalone #splash { display:flex; }
       var when = al.at && saleWhen(al.at) ? "Listed " + saleWhen(al.at) : "";
       var tail = lp ? (upd.armed ? "<strong>Tap again to confirm.</strong> " : "") + "Update on Discogs will change: " + esc(planText(lp.l, lp.plan)) + "."
         : hasAsk ? "Matches your asking price and grades." : "Set an asking price above to change this price from here.";
-      return '<h4 class="coll-h">On Discogs</h4><div class="copy"><p class="copy-t" style="margin:0"><strong>' + esc(saleMoney(al.v, al.c)) + '</strong> <span class="coll-note">' +
+      return '<h4 class="sheet-h">Selling</h4><div class="copy"><p class="copy-t" style="margin:0"><strong>' + esc(saleMoney(al.v, al.c)) + '</strong> <span class="coll-note">' +
         esc(lstCond(al) + lstTag(al)) + '</span></p><p class="coll-note" style="margin:4px 0 0">' + (when ? esc(when) + ". " : "") + tail + "</p></div>";
     }
-    return '<h4 class="coll-h">On Discogs</h4>' + mine.map(function (l) {
+    return '<h4 class="sheet-h">Selling</h4>' + mine.map(function (l) {
       var editing = lst.edit === l.id, hint = lstHint(r, l);
       return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(saleMoney(l.v, l.c)) + '</strong> <span class="coll-note">' +
         esc(lstCond(l) + lstTag(l) + (l.at && saleWhen(l.at) ? " \u00b7 listed " + saleWhen(l.at) : "")) + "</span></p></div>" +
@@ -8080,9 +8097,8 @@ html.standalone #splash { display:flex; }
   function soldStage(rel) { var i = sales.soldInfo && sales.soldInfo[String(rel)]; return (i && i.stage) || "sold"; }
   function soldLine(rel) {
     var i = sales.soldInfo && sales.soldInfo[String(rel)], stage = soldStage(rel);
-    return "Sold on Discogs" + (i && i.b ? " to " + i.b : "") + (i && i.n && saleWhen(i.n) ? ", " + saleWhen(i.n) : "") + "." +
-      (stage === "progress" ? " The order is in progress." : stage === "shipped" ? " The order has shipped." : "") +
-      (stage === "shipped" ? " It should move to Sold on the next check, or mark it now." : " It moves to Sold by itself once it ships, or mark it now.");
+    var who = "Sold" + (i && i.b ? " to " + i.b : "") + (i && i.n && saleWhen(i.n) ? ", " + saleWhen(i.n) : "") + ".";
+    return who + (stage === "shipped" ? " Posted. Moves to Sold on the next check." : " Moves to Sold when posted.");
   }
   function markText(k) { return k === "sd" ? "Sold on Discogs" : k === "lv" ? "For sale on Discogs" : k === "dr" ? "Draft on Discogs" : ""; }
   function markListed() {
@@ -8313,7 +8329,7 @@ html.standalone #splash { display:flex; }
       return '<button type="button" class="seg-b' + (!held && plan === pl ? " on" : "") + '"' + (held ? " disabled" : "") + ' data-act="plan" data-plan="' + esc(pl) + '" data-at="' + at + '">' + esc(pl) + "</button>";
     }).join("");
     var stage = soldStage(row.id);
-    var label = l ? (l.st === "Draft" ? "Draft" : "Live") : sold ? STAGE_LABEL[stage] : "Sell";
+    var label = l ? (l.st === "Draft" ? "Draft" : "Listed") : sold ? STAGE_LABEL[stage] : "Sell";
     chips += '<button type="button" class="seg-b' + (sold ? " sold st-" + stage : "") + (l || sold || open || plan === "List singly" ? " on" : "") + '" data-act="sellchip" data-at="' + at + '" aria-expanded="' + (open ? "true" : "false") + '">' + label + "</button>";
     if (sold) return '<div class="seg" role="group" aria-label="Plan">' + chips + '</div><p class="coll-note soldnote st-' + stage + '">' + esc(soldLine(row.id)) + "</p>" +
       '<button class="btn withic" type="button" data-act="soldjump" data-step="0" style="width:100%;margin-top:8px">' + ico("tag") + "Mark as sold</button>";
