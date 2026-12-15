@@ -1096,7 +1096,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 197";
+const SERVER_BUILD = "11 Dec 2026, build 198";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1288,41 +1288,6 @@ async function moveOneToSold(rid) {
   if (!inst) return "already in Sold";
   const mv = await httpJson(`https://api.discogs.com/users/${user}/collection/folders/${inst.folder_id}/releases/${rid}/instances/${inst.instance_id}`, { method: "POST", headers: discogsHeaders(true), body: { folder_id: soldId } });
   return mv.status === 204 || mv.status === 200 ? "moved" : "Discogs would not move it (" + mv.status + ")";
-}
-
-// ---------- Royal Mail Tracking API: has a shipped order arrived, and who signed for it. Optional: needs RM_CLIENT_ID and RM_CLIENT_SECRET.
-// Each shipped order with a tracking number is asked about at most once a day, and never again once delivered. Orders older than 30 days are left alone.
-const RM_URL = "https://api.royalmail.net/mailpieces/v2";
-const rmHeaders = () => ({ "X-IBM-Client-Id": env("RM_CLIENT_ID").trim(), ...(env("RM_CLIENT_SECRET").trim() ? { "X-IBM-Client-Secret": env("RM_CLIENT_SECRET").trim() } : {}), "X-Accept-RMG-Terms": "yes", Accept: "application/json" });
-function rmSummaryOf(p) {
-  const s = (p && p.summary) || {};
-  const words = [s.statusCategory, s.statusDescription, s.lastEventName, s.summaryLine].map(str).join(" ");
-  const delivered = /deliver/i.test(words) && !/attempt|undeliver|not delivered|out for delivery|due to be delivered/i.test(words);
-  return { line: str(s.summaryLine || s.statusDescription || s.lastEventName).slice(0, 160), at: str(s.lastEventDateTime), delivered };
-}
-async function rmDelivery(doc) {
-  if (!env("RM_CLIENT_ID").trim()) return 0;
-  const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  const due = Object.values(doc.orders).filter((o) => stageOf(o.st) === "shipped" && o.trk && !(o.dlv && o.dlv.done) && String(o.n).slice(0, 10) >= since && Date.now() - (Number(o.dlvAt) || 0) > (o.dlv && o.dlv.err ? 60 * 60 * 1000 : 20 * 3600 * 1000)).slice(0, 5);   // a refused check is tried again after an hour; the free plan allows 25 calls per 12 hours
-  let done = 0;
-  for (const o of due) {
-    o.dlvAt = Date.now();
-    try {
-      const res = await httpJson(RM_URL + "/" + encodeURIComponent(o.trk) + "/events", { headers: rmHeaders(), timeoutMs: 8000 });
-      if (res.status !== 200 || !res.data) {
-        // Shown on the order so a refused key or an unknown number is visible, not silent
-        const words = res.data && (res.data.httpMessage || res.data.moreInformation || (Array.isArray(res.data.errors) && res.data.errors[0] && (res.data.errors[0].errorDescription || res.data.errors[0].errorCause)));
-        o.dlv = { line: "", at: "", done: false, by: "", err: String(res.status) + (words ? " - " + str(words).slice(0, 120) : "") };
-        continue;
-      }
-      const p = res.data.mailPieces || res.data;
-      const sm = rmSummaryOf(p);
-      const sig = p.signature || {};
-      o.dlv = { line: sm.line, at: sm.at, done: sm.delivered, by: str(sig.recipientName).slice(0, 60) };
-      if (sm.delivered) done++;
-    } catch (e) { /* try again tomorrow */ }
-  }
-  return done;
 }
 
 // Orders on Click & Drop that it shows as despatched are set to Shipped on Discogs (the buyer gets Discogs' shipped email), with the tracking number kept.
@@ -2601,8 +2566,6 @@ export async function runSalesCheck({ push = true } = {}) {
   doc.at = Date.now();
   let autoSold = 0, despatched = 0;
   try { autoSold = await autoSoldShipped(doc); } catch (e) { /* the sales check carries on */ }
-  let delivered = 0;
-  try { delivered = await rmDelivery(doc); } catch (e) { /* tracking can wait */ }
   const askCd = !!env("CLICKDROP_API_KEY") && Date.now() - (Number(doc.cdAuto) || 0) > 4 * 60 * 1000;
   if (askCd) doc.cdAuto = Date.now();
   await saveSales(doc);
@@ -2626,7 +2589,7 @@ export async function runSalesCheck({ push = true } = {}) {
     } catch {}
     sent += (await pushToPhones({ title: "Message from " + (f.b || "a buyer"), body, tag: "msg", url: "/#sell", count: unseenCount(doc) })).sent;
   }
-  return { fresh: fresh.length, sent, autoSold, despatched, delivered, ...salesView(doc, await readLog()), cdSent: Object.keys(await readCdSent()) };
+  return { fresh: fresh.length, sent, autoSold, despatched, ...salesView(doc, await readLog()), cdSent: Object.keys(await readCdSent()) };
 }
 
 async function markSalesSeen() {

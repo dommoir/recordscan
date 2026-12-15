@@ -4376,7 +4376,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 197";
+  var PAGE_BUILD = "11 Dec 2026, build 198";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6539,14 +6539,6 @@ html.standalone #splash { display:flex; }
   // The labels are Royal Mail (Tracked 48), so a number gets a Royal Mail link, as printed. Royal Mail's own page is what takes it.
   function trackLink(n) { return n ? "https://www.royalmail.com/track-your-item#/tracking-results/" + encodeURIComponent(n) : ""; }
 
-  // What Royal Mail says about a shipped order: delivered (and who signed), or its latest step
-  function dlvHtml(o) {
-    var d = o.dlv;
-    if (d && d.err && !d.done) return '<p class="trk-line muted">Royal Mail tracking could not check this (' + esc(d.err) + ").</p>";
-    if (!d || (!d.line && !d.done)) return "";
-    var when = d.at ? saleWhen(d.at) : "";
-    return '<p class="trk-line">' + (d.done ? "<b>Delivered</b>" + (when ? " " + esc(when) : "") + (d.by ? ", signed for by " + esc(d.by) : "") : "Royal Mail: " + esc(d.line)) + "</p>";
-  }
   function trackHtml(o) {
     if (!orderLive(o)) return "";
     if (trk.open === o.id) {
@@ -6560,7 +6552,7 @@ html.standalone #splash { display:flex; }
     if (!o.trk) return '<p class="trk-line"><button class="linkbtn" type="button" data-act="trkopen" data-oid="' + esc(o.id) + '">Add tracking number</button></p>';
     var link = trackLink(o.trk), odd = trackShape(o.trk) && !s10Ok(o.trk);
     return '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b>" + (odd ? ' <span class="muted">(does not check out)</span>' : "") + (link ? ' <a href="' + esc(link) + '" target="_blank" rel="noopener">Track</a>' : "") +
-      ' <button class="linkbtn icolink" type="button" data-act="trkcopy" data-n="' + esc(o.trk) + '" aria-label="Copy tracking number">' + ico("copy") + '</button> <button class="linkbtn icolink" type="button" data-act="trkopen" data-oid="' + esc(o.id) + '" aria-label="Change tracking number">' + ico("edit") + '</button></p>' + dlvHtml(o);
+      ' <button class="linkbtn icolink" type="button" data-act="trkcopy" data-n="' + esc(o.trk) + '" aria-label="Copy tracking number">' + ico("copy") + '</button> <button class="linkbtn icolink" type="button" data-act="trkopen" data-oid="' + esc(o.id) + '" aria-label="Change tracking number">' + ico("edit") + '</button></p>';
   }
 
   // ---------- the full order (address, notes, costs) and moving it on, read live from Discogs and never saved in the app
@@ -7465,7 +7457,7 @@ html.standalone #splash { display:flex; }
       '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
       '<span class="acc-end"><b class="past-val">' + esc(saleMoney(o.v, o.c)) + "</b></span></button>" + msgBtn(o) + '</div>' +
       '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, when, c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) +
-      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b></p>" + dlvHtml(o) : "") + "</div></li>";
+      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b></p>" : "") + "</div></li>";
   }
   // The old "Past orders" button is gone: the Sales tab has filters instead
   function paintPast() { var el = $("pastWrap"); if (el) el.innerHTML = ""; }
@@ -7497,7 +7489,6 @@ html.standalone #splash { display:flex; }
       var out = check ? await api("/api/sales/check", {}) : await api("/api/sales");
       takeSales(out);
       gmNudge();
-      if (out.delivered) toast(out.delivered + (out.delivered === 1 ? " order" : " orders") + " delivered, says Royal Mail.");
       if (out.despatched) toast(out.despatched + (out.despatched === 1 ? " order" : " orders") + " despatched in Click & Drop, now marked Shipped on Discogs.");
       if (out.autoSold) {
         toast(out.autoSold + (out.autoSold === 1 ? " record" : " records") + " from posted orders marked sold and moved to your Discogs Sold folder.");

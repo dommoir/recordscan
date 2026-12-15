@@ -1,5 +1,5 @@
 {
-  "build": 197,
-  "date": "14 Dec 2026",
-  "notes": "Sold list: refunded or cancelled sales get a red corner, do not count, and point to Return to stock. Where a record lived reads From."
+  "build": 198,
+  "date": "15 Dec 2026",
+  "notes": "Royal Mail delivery tracking removed: their API needs more shipping volume than a small seller has."
 }
