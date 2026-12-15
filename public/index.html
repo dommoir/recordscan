@@ -530,12 +530,13 @@ button.result:hover, a.result:hover { border-color:var(--accent-edge); backgroun
 .result small { font-size:12px; }
 .detail { padding:17px; border-radius:16px; box-shadow:var(--shadow); }
 .stats { gap:9px; }
-.stat { padding:12px 13px; border-radius:11px; background:var(--soft-surface); }
+.stat { padding:8px 12px; border-radius:11px; background:var(--soft-surface); }
+.stat span { display:block; margin-top:1px; }
 .stat b { font-size:19px; letter-spacing:-.02em; }
 .stat span { font-size:12px; }
 #collView .view-intro,#sellView .view-intro { margin-bottom:20px; }
 #collView .vals { gap:9px; margin-bottom:6px; }
-#collView .vals .stat { min-height:83px; }
+#collView .vals .stat { min-height:0; }
 #collView .vals .stat b { font-size:clamp(15px,2.9vw,21px); }
 #collSearch { background:var(--surface); margin:12px 0 0; padding-left:16px; min-height:49px; border-radius:12px; }
 #collListView .active-row { margin:12px 0; }
@@ -714,7 +715,7 @@ h1, .pin-card h2, .view-intro h2 { font-weight:600; letter-spacing:-.03em; }
 .list-bar .sortbtn .pv { flex:1; }
 .list-bar .sort-ic { width:18px; height:18px; flex:none; fill:none; stroke:var(--muted); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .list-bar .density-seg { width:auto; grid-template-columns:40px 40px; height:100%; }
-.list-bar .density-seg .seg-b { min-height:44px; padding:0; }
+.list-bar .density-seg .seg-b { min-height:38px; padding:0; }
 #collSelect.selbtn { display:inline-flex; align-items:center; justify-content:center; width:46px; margin:0; padding:0; min-height:46px; flex:none; }
 #collSelect.selbtn svg { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 #collSelect.selbtn .ic-cancel { display:none; }
@@ -792,7 +793,7 @@ details.flags.digital { background:rgba(var(--dig-rgb), .2); border-color:rgba(v
 .ddtick { width:20px; height:20px; flex:none; stroke:var(--dig); stroke-width:2.2; }
 
 /* Value page */
-.facet-seg .seg-b { font-size:13px; padding:0 2px; white-space:nowrap; }
+.facet-seg .seg-b { font-size:13px; padding:0 2px; white-space:nowrap; min-height:36px; }
 @media (max-width:350px) { .facet-seg .seg-b { font-size:12px; } }
 .vhead { margin:2px 0 10px; }
 .vhead b { display:block; font-size:17px; font-weight:600; }
@@ -899,6 +900,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 #collFilters:not([open]) { display:none; }
 #collListView #collFilters { margin:0 0 10px; }
 .list-bar { grid-template-columns:minmax(0, 1fr) auto auto auto !important; }
+.list-bar select, .list-bar .ib, .list-bar .pick { min-height:40px !important; height:40px; }
+.list-bar .ib { width:44px; }
 .list-bar .filtbtn { width:46px; height:auto; min-height:46px; border-radius:12px; position:relative; }
 .list-bar .filtbtn.on { border-color:var(--accent-edge); background:var(--accent-soft); color:var(--accent); }
 .list-bar .filtbtn b { position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:var(--accent); color:var(--accent-ink); font-size:11px; display:grid; place-items:center; }
@@ -1380,7 +1383,7 @@ html.standalone #splash { display:flex; }
     <div class="vals" id="collVals"></div>
     <p class="coll-note" id="collValNote" hidden>Estimated by Discogs from marketplace data.</p>
     <p class="coll-meta" id="collMeta"></p>
-    <div class="dprog" id="digProg" hidden><span id="digProgText"></span><span class="dbar"><i id="digProgBar"></i></span></div>
+    <div class="dprog" id="digProg" hidden style="display:none"><span id="digProgText"></span><span class="dbar"><i id="digProgBar"></i></span></div>
     <input id="collSearch" type="search" placeholder="Search artist, title, label or style" aria-label="Search records" autocomplete="off">
     <div class="status" id="collStatus" role="status" aria-live="polite"></div>
     <div class="dup info" id="missBox" hidden></div>
@@ -4558,7 +4561,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 225";
+  var PAGE_BUILD = "11 Dec 2026, build 226";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5078,9 +5081,8 @@ html.standalone #splash { display:flex; }
 
   function updateMeta() {
     var soldN = soldEntries().length, owned = coll.items.length - (soldN - (coll.soldItems || []).length), everything = owned + soldN;
-    var meta = (valNote ? valNote + " \u00b7 " : "") + owned.toLocaleString("en-GB") + " records" + (soldN ? ", " + soldN.toLocaleString("en-GB") + " sold" : "");
-    if (coll.mode === "list" && coll.view.length !== everything) meta += ", " + coll.view.length.toLocaleString("en-GB") + " match";
-    if (coll.syncedAt) meta += " \u00b7 refreshed " + new Date(coll.syncedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    // Just the estimate time and the record count: sold, matches and the refresh time were clutter
+    var meta = (valNote ? valNote + " \u00b7 " : "") + owned.toLocaleString("en-GB") + " records";
     $("collMeta").textContent = coll.items.length || coll.syncedAt ? meta : "";
     if (!coll.items.length && !coll.syncing) setCollStatus("Nothing loaded yet. Tap Refresh from Discogs.");
     updateDigProg();
