@@ -2879,6 +2879,7 @@ html.standalone #splash { display:flex; }
       (n ? '<a class="btn primary withic" style="width:100%;margin-top:16px;text-decoration:none" href="https://www.discogs.com/sell/release/' + encodeURIComponent(d.id) + '?sort=price%2Casc" target="_blank" rel="noopener">See all ' + n + " for sale, cheapest first" + ico("ext") + "</a>" : "") +
       '<p class="coll-note">Discogs does not share each seller\'s listing with apps, so the full list opens on Discogs.</p>';
     $("mktBody").innerHTML = html;
+    if (!$("mktSheet").hidden) return;   // already open: just redrawn with the fresh prices
     mktY = window.scrollY || 0;
     var lockedAlready = document.body.classList.contains("modal-open");
     $("mktSheet").setAttribute("data-lock", lockedAlready ? "1" : "");
