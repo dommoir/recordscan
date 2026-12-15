@@ -1,5 +1,5 @@
 {
-  "build": 198,
+  "build": 199,
   "date": "15 Dec 2026",
-  "notes": "Royal Mail delivery tracking removed: their API needs more shipping volume than a small seller has."
+  "notes": "Track opens Royal Mail with the number filled in and copies it as well."
 }

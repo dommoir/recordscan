@@ -4376,7 +4376,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 198";
+  var PAGE_BUILD = "11 Dec 2026, build 199";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6537,6 +6537,13 @@ html.standalone #splash { display:flex; }
   }
   function trackShape(n) { return /^[A-Z]{2}\d{9}[A-Z]{2}$/.test(n); }
   // The labels are Royal Mail (Tracked 48), so a number gets a Royal Mail link, as printed. Royal Mail's own page is what takes it.
+  // Track opens Royal Mail with the number filled in, and copies it too, in case their page asks for it again
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest ? ev.target.closest("a[data-trk]") : null;
+    if (!a) return;
+    try { if (navigator.clipboard) navigator.clipboard.writeText(a.getAttribute("data-trk")); } catch (e) {}
+    toast("Tracking number copied. Opening Royal Mail.");
+  });
   function trackLink(n) { return n ? "https://www.royalmail.com/track-your-item#/tracking-results/" + encodeURIComponent(n) : ""; }
 
   function trackHtml(o) {
@@ -6551,7 +6558,7 @@ html.standalone #splash { display:flex; }
     }
     if (!o.trk) return '<p class="trk-line"><button class="linkbtn" type="button" data-act="trkopen" data-oid="' + esc(o.id) + '">Add tracking number</button></p>';
     var link = trackLink(o.trk), odd = trackShape(o.trk) && !s10Ok(o.trk);
-    return '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b>" + (odd ? ' <span class="muted">(does not check out)</span>' : "") + (link ? ' <a href="' + esc(link) + '" target="_blank" rel="noopener">Track</a>' : "") +
+    return '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b>" + (odd ? ' <span class="muted">(does not check out)</span>' : "") + (link ? ' <a href="' + esc(link) + '" target="_blank" rel="noopener" data-trk="' + esc(o.trk) + '">Track</a>' : "") +
       ' <button class="linkbtn icolink" type="button" data-act="trkcopy" data-n="' + esc(o.trk) + '" aria-label="Copy tracking number">' + ico("copy") + '</button> <button class="linkbtn icolink" type="button" data-act="trkopen" data-oid="' + esc(o.id) + '" aria-label="Change tracking number">' + ico("edit") + '</button></p>';
   }
 
