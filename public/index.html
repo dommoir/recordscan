@@ -4401,7 +4401,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 210";
+  var PAGE_BUILD = "11 Dec 2026, build 211";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -7264,7 +7264,7 @@ html.standalone #splash { display:flex; }
         return '<div class="msg ' + (m.sys ? "sys" : m.me ? "me" : "them") + '">' + (m.sys ? "" : '<b class="from">' + esc(m.me ? "You" : (o.b || "Buyer")) + "</b>") + '<span>' + esc(m.m) + "</span><small>" + esc(saleWhen(m.at)) + "</small></div>";
       }).join("") + "</div>" : '<p class="msg-empty">No messages yet.</p>';
     return '<div>' +
-      '<div class="msg-quick">' + quickReplies(o).map(function (t, i) { return '<button class="chip" type="button" data-act="msgquick" data-i="' + i + '">' + esc(["Posting", "Packed", "Sent"][i] || t) + "</button>"; }).join("") +
+      '<div class="msg-quick">' + quickReplies(o).map(function (t, i) { return '<button class="chip" type="button" data-act="msgquick" data-i="' + i + '">' + esc(["Thanks", "Packed", "Sent"][i] || t) + "</button>"; }).join("") +
       '<button class="chip withic" type="button" data-act="msgpmenu" aria-expanded="' + !!msg.pmenu + '" aria-label="Add a photo" title="Add a photo"' + (msg.busy || msg.up ? " disabled" : "") + '>' + ico("camera") + "</button></div>" +
       // One camera button; it asks which photo, because each gets its own wording and a receipt is kept longer
       (msg.pmenu ? '<div class="msg-pmenu"><button class="btn withic" type="button" data-act="msgphoto" data-k="receipt">' + ico("list") + 'Post Office receipt</button><button class="btn withic" type="button" data-act="msgphoto" data-k="record">' + ico("camera") + "Photo of the record</button></div>" : "") +
