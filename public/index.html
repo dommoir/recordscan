@@ -2860,9 +2860,16 @@ html.standalone #splash { display:flex; }
     };
   }
   var mktY = 0;
-  function mktOpen(id) {
+  function mktOpen(id, again) {
     var d = mktSeen[String(id)];
     if (!d) return;
+    // Details saved before the grade prices were kept have none: fetch them fresh once, then draw again
+    if (!Array.isArray(d.grades) && !again) {
+      api("/api/detail", { id: id }).then(function (f) {
+        if (f && Array.isArray(f.grades)) { d.grades = f.grades; if (f.num_for_sale != null) d.num_for_sale = f.num_for_sale; if (f.lowest_price != null) d.lowest_price = f.lowest_price; }
+        if (!$("mktSheet").hidden) mktOpen(id, true);
+      }).catch(function () {});
+    }
     var n = Number(d.num_for_sale) || 0, rows = "";
     rows += '<div class="mkt-row"><span>For sale on Discogs now</span><b>' + n + "</b></div>";
     if (n) rows += '<div class="mkt-row"><span>Lowest asking price</span><b>' + esc(money(d.lowest_price, d.currency)) + "</b></div>";
@@ -4454,7 +4461,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 217";
+  var PAGE_BUILD = "11 Dec 2026, build 218";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");

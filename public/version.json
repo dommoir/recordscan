@@ -1,5 +1,5 @@
 {
-  "build": 217,
+  "build": 218,
   "date": "15 Dec 2026",
-  "notes": "Listing buttons (Move to draft, Change price) sit on their own row under the price."
+  "notes": "Prices pop-up fetches the grade prices itself when a record was priced before they were kept."
 }
