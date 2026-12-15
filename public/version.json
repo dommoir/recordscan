@@ -1,5 +1,5 @@
 {
-  "build": 219,
+  "build": 220,
   "date": "15 Dec 2026",
-  "notes": "The suggested price tile follows your copy's grade (Suggested at M, NM ...), falling back to VG+."
+  "notes": "Asking price shows the suggested price for the grade you pick, with a one-tap Use it."
 }

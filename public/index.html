@@ -3322,6 +3322,18 @@ html.standalone #splash { display:flex; }
       '<p class="coll-note" id="updHint" style="margin:6px 0 0">' + esc(updateHint(updatePending(r))) + '</p></div>';
   }
 
+  // The asking price box shows Discogs' suggested price for the grade chosen, with a one-tap Use it
+  function askSugg(id, cond) {
+    var d = collDetails[String(id)] || mktSeen[String(id)] || {};
+    var g = gradeSuggest(d, cond);
+    if (g) return g;
+    return d.suggested_vgplus != null ? { k: "VG+", v: d.suggested_vgplus, c: d.suggested_currency } : null;
+  }
+  function askPlaceholder(id, cond) { var s = askSugg(id, cond); return s ? "Suggested at " + s.k + ": " + money(s.v, s.c) : "Set a price"; }
+  function askUseHtml(id, cond) {
+    var s = askSugg(id, cond);
+    return s ? '<button class="linkbtn" type="button" data-act="detuse" data-v="' + esc(s.v) + '">Use ' + esc(money(s.v, s.c)) + " (suggested at " + esc(s.k) + ")</button>" : "";
+  }
   function detEditorHtml(x) {
     var p = splitNotes(x.notes);
     var conds = ["Mint (M)", "Near Mint (NM)", "Very Good Plus (VG+)", "Very Good (VG)", "Good Plus (G+)", "Good (G)", "Fair or Poor"];
@@ -3335,7 +3347,8 @@ html.standalone #splash { display:flex; }
     return '<div class="grid2"><div><label class="field">Media condition</label><select class="det-cond">' + opts(conds, x.condition) + '</select></div>' +
       '<div><label class="field">Sleeve condition</label><select class="det-sleeve">' + opts(sleeves, x.sleeve) + '</select></div></div>' +
       '<label class="field" style="margin-top:8px">Asking price</label>' +
-      '<input class="det-price" inputmode="decimal" autocomplete="off" placeholder="Blank uses the suggested price" value="' + esc(Number(x.ask) ? Number(x.ask).toFixed(2) : "") + '">' +
+      '<input class="det-price" inputmode="decimal" autocomplete="off" placeholder="' + esc(askPlaceholder(x.id, x.condition)) + '" value="' + esc(Number(x.ask) ? Number(x.ask).toFixed(2) : "") + '">' +
+      '<p class="coll-note det-sugg" style="margin:4px 0 0">' + askUseHtml(x.id, x.condition) + "</p>" +
       '<details class="flags" style="margin-top:8px"><summary>Flags' + (p.flags.length ? " - " + p.flags.length : "") + '</summary>' +
       '<div class="flag-group"><h4>Vinyl</h4>' + flagRows(FLAG_GROUPS[1][2].concat(LEGACY_FLAGS.filter(function (f) { return p.flags.indexOf(f) !== -1; }))) + '</div>' +
       '<div class="flag-group"><h4>Sleeve</h4>' + flagRows(FLAG_GROUPS[2][2]) + '</div></details>' +
@@ -4481,7 +4494,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 219";
+  var PAGE_BUILD = "11 Dec 2026, build 220";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
