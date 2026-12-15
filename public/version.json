@@ -1,5 +1,5 @@
 {
-  "build": 200,
+  "build": 201,
   "date": "15 Dec 2026",
-  "notes": "Shipped orders get the Track link and copy button too."
+  "notes": "Sales: each order is its own card with a corner flag; finished orders sit closed as two lines with a smaller order number."
 }

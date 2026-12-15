@@ -988,6 +988,14 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .past-val { font-size:15px; font-weight:600; }
 .past-meta { margin:0 0 6px; font-size:13px; color:var(--muted); }
 .past-list .acc-body { padding-bottom:10px; }
+/* Each order is its own card, flagged in the top-left corner by where it is up to (amber to post, green shipped, red refunded) */
+.sales-list li.sale, .sales-list li.sale:first-child { border:1px solid var(--line); border-radius:14px; padding:12px 14px 12px 18px; margin-top:10px; position:relative; overflow:hidden; }
+.sales-list li.sale::before { content:""; position:absolute; top:0; left:0; width:16px; height:16px; background:linear-gradient(135deg, var(--flag, transparent) 50%, transparent 50%); }
+.sales-list li.sale.st-sold, .sales-list li.sale.st-progress { --flag:#e2b04a; }
+.sales-list li.sale.st-shipped { --flag:#3fae6a; }
+.sales-list li.sale.st-x { --flag:#d9534f; }
+.acc-sub { display:block; margin-top:3px; font-size:13px; font-weight:400; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ord-ref.small { font-size:20px; }
 .sale-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
 .sales-list b.who { font-size:17px; font-weight:700; }
 .sales-list small.sale-sub { display:flex; align-items:center; gap:7px; margin-top:3px; }
@@ -4376,7 +4384,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 200";
+  var PAGE_BUILD = "11 Dec 2026, build 201";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6585,8 +6593,8 @@ html.standalone #splash { display:flex; }
   function ordDiscogs(o) {
     return '<a class="btn withic" style="text-decoration:none" href="https://www.discogs.com/sell/order/' + encodeURIComponent(o.id) + '" target="_blank" rel="noopener">' + ico("ext") + "View on Discogs</a>";
   }
-  function ordRef(o) {
-    return '<p style="margin:0"><button class="ord-ref" type="button" data-act="ordcopy" data-k="ref" data-oid="' + esc(o.id) + '" aria-label="Copy order number">' + esc(o.id) + ico("copy") + "</button></p>";
+  function ordRef(o, small) {
+    return '<p style="margin:0"><button class="ord-ref' + (small ? " small" : "") + '" type="button" data-act="ordcopy" data-k="ref" data-oid="' + esc(o.id) + '" aria-label="Copy order number">' + esc(o.id) + ico("copy") + "</button></p>";
   }
   function ordHtml(o) {
     if (ord.open !== o.id) return '<button class="btn withic ord-open" type="button" data-act="ordopen" data-oid="' + esc(o.id) + '">' + ico("list") + "Order details and status</button>";
@@ -7428,8 +7436,8 @@ html.standalone #splash { display:flex; }
     if (!typing) $("salesList").innerHTML = vis.slice(0, salesUi.page).map(function (o) {
       if (isPastOrder(o) && !o.act) return pastRowHtml(o);
       var isNew = !o.seen && orderLive(o), open = accIsOpen(o);
-      return '<li class="sale' + (isNew ? " new" : "") + (open ? " open" : "") + '"><div class="acc-row">' + pickBox(o) + '<button class="acc-head" type="button" data-acc="' + esc(o.id) + '" aria-expanded="' + open + '">' +
-        '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
+      return '<li class="sale st-' + stageOf(o.st) + (isNew ? " new" : "") + (open ? " open" : "") + '"><div class="acc-row">' + pickBox(o) + '<button class="acc-head" type="button" data-acc="' + esc(o.id) + '" aria-expanded="' + open + '">' +
+        '<span class="acc-who"><b class="who">' + esc(o.b || "A buyer") + '</b></span>' +
         '<span class="acc-end"><span class="sale-count" aria-label="' + saleCount(o) + ' records">' + saleCount(o) + '</span>' +
         '<small class="acc-price">' + esc(saleMoney(o.v, o.c)) + '</small></span></button>' + msgBtn(o) + '</div>' +
         '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, saleWhen(o.n)].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) + saleItemsHtml(o) + ordHtml(o) + trackHtml(o) + saleActionHtml(o) + "</div></li>";
@@ -7460,10 +7468,13 @@ html.standalone #splash { display:flex; }
   function pastRowHtml(o) {
     var open = !!salesOpen[o.id], when = saleWhen(o.n), c = saleCount(o);
     // Closed: who and how much. The status, date and number of records are inside.
-    return '<li class="sale past' + (open ? " open" : "") + '"><div class="acc-row"><button class="acc-head" type="button" data-acc="' + esc(o.id) + '" aria-expanded="' + open + '">' +
-      '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
+    var g = stageOf(o.st), it = orderItems(o), first = it[0] && it[0].d ? String(it[0].d).replace(/\s*\([^)]*\)\s*$/, "") : "";
+    // Finished orders sit closed as two lines: who and how much, then what and when. The corner flag says shipped or refunded.
+    var sub = [first + (c > 1 ? " + " + (c - 1) + " more" : ""), when].filter(Boolean).join(" \u00b7 ");
+    return '<li class="sale past st-' + g + (open ? " open" : "") + '"><div class="acc-row"><button class="acc-head" type="button" data-acc="' + esc(o.id) + '" aria-expanded="' + open + '">' +
+      '<span class="acc-who"><b class="who">' + esc(o.b || "A buyer") + '</b>' + (open ? "" : '<small class="acc-sub">' + esc(sub) + "</small>") + '</span>' +
       '<span class="acc-end"><b class="past-val">' + esc(saleMoney(o.v, o.c)) + "</b></span></button>" + msgBtn(o) + '</div>' +
-      '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, when, c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) +
+      '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([g === "x" ? o.st : "", when, c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o, true) +
       saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + '</b> <a href="' + esc(trackLink(o.trk)) + '" target="_blank" rel="noopener" data-trk="' + esc(o.trk) + '">Track</a> <button class="linkbtn icolink" type="button" data-act="trkcopy" data-n="' + esc(o.trk) + '" aria-label="Copy tracking number">' + ico("copy") + "</button></p>" : "") + "</div></li>";
   }
   // The old "Past orders" button is gone: the Sales tab has filters instead
