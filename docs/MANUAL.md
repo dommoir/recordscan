@@ -593,7 +593,7 @@ Each order in the Sales card is a row (buyer, status dot, record count, price). 
 
 ## Buyer messages (build 47)
 
-Open an order in the Sales card and tap Messages to read the thread with the buyer and reply. The app reads and writes the thread through Discogs (`/marketplace/orders/{id}/messages`). Three one-tap buttons (Posting, Packed, Sent) fill the box with a ready sentence for you to edit. The camera button adds a condition photo as a link (see Condition photos in order messages, below). An order whose Discogs activity time moves gets a dot on its message icon, and counts towards the Sell badge; the scheduled check also sends a phone alert with the buyer's latest message. Opening the thread clears the marker.
+Open an order in the Sales card and tap Messages to read the thread with the buyer and reply. The app reads and writes the thread through Discogs (`/marketplace/orders/{id}/messages`). Three one-tap buttons (Thanks, Packed, Sent) fill the box with a ready sentence for you to edit. The camera button adds a condition photo as a link (see Condition photos in order messages, below). An order whose Discogs activity time moves gets a dot on its message icon, and counts towards the Sell badge; the scheduled check also sends a phone alert with the buyer's latest message. Opening the thread clears the marker.
 
 ## Licence
 
