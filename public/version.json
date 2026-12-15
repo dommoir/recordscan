@@ -1,5 +1,5 @@
 {
-  "build": 223,
+  "build": 224,
   "date": "15 Dec 2026",
-  "notes": "Save and update Discogs in one tap; record sheet in Price, Where it is, Selling, More; tab labels; Listed instead of Live; clearer wording."
+  "notes": "Record sheet: Where it is, Condition, Selling; Update on Discogs only when something is waiting; bold grade; Added to Discogs date; a note when the cheapest copy is far under the suggestion."
 }

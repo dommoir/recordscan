@@ -1000,6 +1000,13 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sales-list li.sale.st-x { --flag:#d9534f; }
 #mktBack { z-index:42; }
 #mktSheet { z-index:43; max-height:80vh; max-height:80dvh; }
+.upd-row { display:flex; gap:8px; margin-top:10px; }
+.upd-row .btn { margin-top:0; }
+.upd-row .btn[data-act="push"] { flex:2; }
+.upd-row .btn[data-act="vinted"] { flex:1; }
+.upd-row .btn[hidden] { display:none; }
+.cond-g { display:block; font-weight:600; color:var(--ink); }
+.cond-rest { display:block; margin-top:2px; font-size:14px; color:var(--muted); }
 .sheet-h { margin:22px 0 8px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-weight:700; }
 .sheet-h:first-child { margin-top:4px; }
 .tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
@@ -2927,13 +2934,15 @@ html.standalone #splash { display:flex; }
     var gp = gradeSuggest(d, (logRowsFor(r.id).filter(function (y) { return y.condition && y.location !== "Wants"; })[0] || {}).condition);
     if (gp) stats.push(["Suggested at " + gp.k, money(gp.v, gp.c)]);
     else if (d.suggested_vgplus != null) stats.push(["Suggested at VG+", money(d.suggested_vgplus, d.suggested_currency)]);
+    var sv = gp ? gp.v : Number(d.suggested_vgplus) || 0, lo = Number(d.lowest_price) || 0;
+    var gap = sv && lo && lo < sv / 2 ? '<p class="coll-note gapnote">The cheapest copy for sale (' + esc(money(lo, d.currency)) + ") is well under the suggested " + esc(money(sv, gp ? gp.c : d.suggested_currency)) + ". Worth a look at what it is before you price.</p>" : "";
     if (!Array.isArray(d.grades) && !d._gFetch) {
       d._gFetch = true;
       api("/api/detail", { id: r.id }).then(function (f) { if (f && Array.isArray(f.grades)) { d.grades = f.grades; renderSheet(); } }).catch(function () {});
     }
     mktKeep(d);
     // Three small sections: Price, Where it is and Selling. Genres and the digital copy finder sit at the end.
-    return '<h4 class="sheet-h">Price</h4><div class="stats">' + stats.map(statHtml(d)).join("") + '</div>' + detailAgeNote(r) +
+    return '<h4 class="sheet-h">Price</h4><div class="stats">' + stats.map(statHtml(d)).join("") + '</div>' + gap + detailAgeNote(r) +
       (r.sold ? soldSheetHtml(r) : '<h4 class="sheet-h">Where it is</h4>' + locationsHtml(r) + listingHtml(r) + copiesHtml(r) + earlierSalesHtml(r)) +
       '<h4 class="sheet-h">More</h4>' + tagsHtml(r) + digitalHtml(r, d) + (viewInTiles(r) ? "" : viewLink(r));
   }
@@ -3301,6 +3310,13 @@ html.standalone #splash { display:flex; }
       (v.graded ? "" : " Condition is not graded yet."));
   }
 
+  function detailSummaryHtml(x) {
+    var p = splitNotes(x.notes), rest = [];
+    if (Number(x.ask)) rest.push("Asking " + money(Number(x.ask), x.currency || state.currency));
+    if (p.flags.length) rest.push(p.flags.join(", "));
+    if (p.text) rest.push(p.text);
+    return '<strong class="cond-g">' + esc(gradeLine(x) || "No condition set") + "</strong>" + (rest.length ? '<span class="cond-rest">' + esc(rest.join(" - ")) + "</span>" : "");
+  }
   function detailSummary(x) {
     var p = splitNotes(x.notes), bits = [gradeLine(x) || "No condition set"];
     if (Number(x.ask)) bits.push("Asking " + money(Number(x.ask), x.currency || state.currency));
@@ -3315,6 +3331,7 @@ html.standalone #splash { display:flex; }
       return '<div class="copies"><div class="line"><p class="coll-note" style="margin:0">Not on a shelf yet.</p>' +
         '<button class="btn mini" type="button" data-act="adopt">Add location</button></div></div>';
     }
+    var one = rows.filter(function (y) { return y.location !== "Wants"; }).length === 1;
     return '<div class="copies">' + rows.map(function (x) {
       var t = new Date(String(x.at).replace(" ", "T"));
       var when = isNaN(t.getTime()) ? x.at : t.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -3326,13 +3343,17 @@ html.standalone #splash { display:flex; }
       return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(x.location || "No location") + '</strong> <span class="coll-note">logged ' + esc(when) + '</span></p>' +
         '<button class="ib" type="button" data-act="locedit" data-at="' + esc(x.at) + '" aria-label="Change location" title="Change location">' + ico("pin") + '</button></div>' +
         '<div class="locedit" hidden></div>' +
-        '<div class="planbox" id="' + planBoxId(x) + '">' + planBoxInner(r, x) + '</div>' +
-        '<div class="line" style="margin-top:8px"><p class="copy-t coll-note" style="margin:0">' + esc(detailSummary(x)) + '</p>' +
+        (one ? '<h4 class="sheet-h">Condition</h4>' : "") +
+        '<div class="line" style="margin-top:8px"><p class="copy-t cond-line" style="margin:0">' + detailSummaryHtml(x) + '</p>' +
         '<button class="ib" type="button" data-act="detedit" data-at="' + esc(x.at) + '" aria-label="Edit condition and notes" title="Edit condition and notes">' + ico("eyecheck") + '</button></div>' +
-        '<div class="detedit" hidden></div></div>';
-    }).join("") + '<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px"><button class="' + (updatePending(r).any ? "btn primary" : "btn") + '" type="button" data-act="push" data-sig="" style="margin-top:0">Update on Discogs</button>' +
-      '<button class="btn withic" type="button" data-act="vinted" style="margin-top:0" aria-label="Copy a Vinted listing" title="Copy a Vinted listing">' + ico("copy") + 'Vinted</button></div>' +
-      '<p class="coll-note" id="updHint" style="margin:6px 0 0">' + esc(updateHint(updatePending(r))) + '</p></div>';
+        '<div class="detedit" hidden></div>' +
+        (one ? '<h4 class="sheet-h">Selling</h4>' : "") +
+        '<div class="planbox" id="' + planBoxId(x) + '">' + planBoxInner(r, x) + '</div></div>';
+    }).join("") +
+      // Update on Discogs only shows when something is waiting to go; saving usually sends it
+      '<div class="upd-row"><button class="btn primary" type="button" data-act="push" data-sig=""' + (updatePending(r).any ? "" : " hidden") + '>Update on Discogs</button>' +
+      '<button class="btn withic" type="button" data-act="vinted" aria-label="Copy a Vinted listing" title="Copy a Vinted listing">' + ico("copy") + 'Vinted</button></div>' +
+      '<p class="coll-note" id="updHint" style="margin:6px 0 0">' + esc(updatePending(r).any ? updateHint(updatePending(r)) : "") + '</p></div>';
   }
 
   // Changing the media grade changes which suggested price the asking price box offers
@@ -3501,8 +3522,9 @@ html.standalone #splash { display:flex; }
     var r = coll.sheet.r, body = $("sheetBody"), b = r && body && body.querySelector ? body.querySelector('button[data-act="push"]') : null;
     if (!b) return;
     var u = updatePending(r), h = $("updHint");
-    b.className = "btn" + (u.any ? " primary" : "");
-    if (h) h.textContent = updateHint(u);
+    b.className = "btn primary";
+    b.hidden = !u.any && !upd.busy && !b.getAttribute("data-sig");
+    if (h) h.textContent = u.any ? updateHint(u) : "";
   }
 
   // ---------- send condition and notes to the Discogs copies
@@ -3860,7 +3882,7 @@ html.standalone #splash { display:flex; }
     var n = copies.length;
     return '<div class="copies">' + (n > 1 ? '<h4 class="coll-h">Your ' + n + ' copies</h4>' : "") + copies.map(function (c, i) {
       var when = c.d ? new Date(c.d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
-      var label = n > 1 ? "Copy " + (i + 1) + (when ? ", added " + when : "") : (when ? "Added " + when : "");
+      var label = n > 1 ? "Copy " + (i + 1) + (when ? ", added to Discogs " + when : "") : (when ? "Added to Discogs " + when : "");
       return '<div class="copy">' + (label ? '<p class="copy-t coll-note" style="margin:14px 0 8px">' + esc(label) + '</p>' : "") +
         '<div class="tiles"><button class="tile" type="button" data-act="sell" data-step="0" data-iid="' + esc(c.iid || 0) + '">' + ico("tag") + "Mark sold</button>" +
         (n === 1 ? viewTile(r) : "") +
@@ -4532,7 +4554,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 223";
+  var PAGE_BUILD = "11 Dec 2026, build 224";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -8008,7 +8030,7 @@ html.standalone #splash { display:flex; }
   function onDiscogsInner(r) {
     if (!r || !lst.checked) return "";
     if (!lst.loaded) {
-      return '<h4 class="sheet-h">Selling</h4><p class="coll-note">' +
+      return '<h4 class="coll-h">Your listing</h4><p class="coll-note">' +
         esc(lst.syncing ? lst.progress || "Checking" : lst.note || "Find out if this record is for sale, so you can change its price or list it here.") + "</p>" +
         '<button class="btn mini" type="button" data-act="lstsync"' + (lst.syncing ? " disabled" : "") + ">Find my listings</button>";
     }
@@ -8020,10 +8042,10 @@ html.standalone #splash { display:flex; }
       var when = al.at && saleWhen(al.at) ? "Listed " + saleWhen(al.at) : "";
       var tail = lp ? (upd.armed ? "<strong>Tap again to confirm.</strong> " : "") + "Update on Discogs will change: " + esc(planText(lp.l, lp.plan)) + "."
         : hasAsk ? "Matches your asking price and grades." : "Set an asking price above to change this price from here.";
-      return '<h4 class="sheet-h">Selling</h4><div class="copy"><p class="copy-t" style="margin:0"><strong>' + esc(saleMoney(al.v, al.c)) + '</strong> <span class="coll-note">' +
+      return '<h4 class="coll-h">Your listing</h4><div class="copy"><p class="copy-t" style="margin:0"><strong>' + esc(saleMoney(al.v, al.c)) + '</strong> <span class="coll-note">' +
         esc(lstCond(al) + lstTag(al)) + '</span></p><p class="coll-note" style="margin:4px 0 0">' + (when ? esc(when) + ". " : "") + tail + "</p></div>";
     }
-    return '<h4 class="sheet-h">Selling</h4>' + mine.map(function (l) {
+    return '<h4 class="coll-h">Your listing</h4>' + mine.map(function (l) {
       var editing = lst.edit === l.id, hint = lstHint(r, l);
       return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(saleMoney(l.v, l.c)) + '</strong> <span class="coll-note">' +
         esc(lstCond(l) + lstTag(l) + (l.at && saleWhen(l.at) ? " \u00b7 listed " + saleWhen(l.at) : "")) + "</span></p></div>" +
