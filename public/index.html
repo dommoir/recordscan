@@ -1002,13 +1002,17 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 #mktSheet { z-index:43; max-height:80vh; max-height:80dvh; }
 .upd-row { display:flex; gap:8px; margin-top:10px; }
 .upd-row .btn { margin-top:0; }
-.upd-row .btn[data-act="push"] { flex:2; }
+.upd-row .btn[data-act="push"] { flex:1; }
+.upd-row:has(.btn[hidden]:only-child) { display:none; }
+.vinted-line { margin:8px 0 0; text-align:right; font-size:14px; }
 .upd-row .btn[data-act="vinted"] { flex:1; }
 .upd-row .btn[hidden] { display:none; }
 .cond-g { display:block; font-weight:600; color:var(--ink); }
 .cond-rest { display:block; margin-top:2px; font-size:14px; color:var(--muted); }
 .sheet-h { margin:22px 0 8px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-weight:700; }
 .sheet-h:first-child { margin-top:4px; }
+.sheet-h.sheet-sec { border-top:1px solid var(--line); padding-top:18px; }
+.sheet-sec + .copies > .copy:first-child { border-top:0; padding-top:0; }
 .tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
 .tablbl { font-size:11px; font-weight:600; line-height:1; }
 .ask-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:stretch; }
@@ -2935,16 +2939,16 @@ html.standalone #splash { display:flex; }
     if (gp) stats.push(["Suggested at " + gp.k, money(gp.v, gp.c)]);
     else if (d.suggested_vgplus != null) stats.push(["Suggested at VG+", money(d.suggested_vgplus, d.suggested_currency)]);
     var sv = gp ? gp.v : Number(d.suggested_vgplus) || 0, lo = Number(d.lowest_price) || 0;
-    var gap = sv && lo && lo < sv / 2 ? '<p class="coll-note gapnote">The cheapest copy for sale (' + esc(money(lo, d.currency)) + ") is well under the suggested " + esc(money(sv, gp ? gp.c : d.suggested_currency)) + ". Worth a look at what it is before you price.</p>" : "";
+    var gap = false ? '<p class="coll-note gapnote">The cheapest copy for sale (' + esc(money(lo, d.currency)) + ") is well under the suggested " + esc(money(sv, gp ? gp.c : d.suggested_currency)) + ". Worth a look at what it is before you price.</p>" : "";
     if (!Array.isArray(d.grades) && !d._gFetch) {
       d._gFetch = true;
       api("/api/detail", { id: r.id }).then(function (f) { if (f && Array.isArray(f.grades)) { d.grades = f.grades; renderSheet(); } }).catch(function () {});
     }
     mktKeep(d);
     // Three small sections: Price, Where it is and Selling. Genres and the digital copy finder sit at the end.
-    return '<h4 class="sheet-h">Price</h4><div class="stats">' + stats.map(statHtml(d)).join("") + '</div>' + gap + detailAgeNote(r) +
-      (r.sold ? soldSheetHtml(r) : '<h4 class="sheet-h">Where it is</h4>' + locationsHtml(r) + listingHtml(r) + copiesHtml(r) + earlierSalesHtml(r)) +
-      '<h4 class="sheet-h">More</h4>' + tagsHtml(r) + digitalHtml(r, d) + (viewInTiles(r) ? "" : viewLink(r));
+    return '<h4 class="sheet-h">Price</h4><div class="stats">' + stats.map(statHtml(d)).join("") + '</div>' + detailAgeNote(r) + digitalHtml(r, d) +
+      (r.sold ? soldSheetHtml(r) : '<h4 class="sheet-h sheet-sec">Location</h4>' + locationsHtml(r) + listingHtml(r) + copiesHtml(r) + earlierSalesHtml(r)) +
+      tagsHtml(r) + (viewInTiles(r) ? "" : viewLink(r));
   }
 
   // Sales of a record that has since come back, kept on it as history
@@ -3351,8 +3355,8 @@ html.standalone #splash { display:flex; }
         '<div class="planbox" id="' + planBoxId(x) + '">' + planBoxInner(r, x) + '</div></div>';
     }).join("") +
       // Update on Discogs only shows when something is waiting to go; saving usually sends it
-      '<div class="upd-row"><button class="btn primary" type="button" data-act="push" data-sig=""' + (updatePending(r).any ? "" : " hidden") + '>Update on Discogs</button>' +
-      '<button class="btn withic" type="button" data-act="vinted" aria-label="Copy a Vinted listing" title="Copy a Vinted listing">' + ico("copy") + 'Vinted</button></div>' +
+      '<div class="upd-row"><button class="btn primary" type="button" data-act="push" data-sig=""' + (updatePending(r).any ? "" : " hidden") + '>Update on Discogs</button></div>' +
+      '<p class="vinted-line"><button class="linkbtn" type="button" data-act="vinted">Copy a listing for Vinted</button></p>' +
       '<p class="coll-note" id="updHint" style="margin:6px 0 0">' + esc(updatePending(r).any ? updateHint(updatePending(r)) : "") + '</p></div>';
   }
 
@@ -4554,7 +4558,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 224";
+  var PAGE_BUILD = "11 Dec 2026, build 225";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
