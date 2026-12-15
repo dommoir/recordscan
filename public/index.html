@@ -4376,7 +4376,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 199";
+  var PAGE_BUILD = "11 Dec 2026, build 200";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -7464,7 +7464,7 @@ html.standalone #splash { display:flex; }
       '<span class="acc-who"><b class="who"><i class="sdot ' + stageOf(o.st) + '"></i>' + esc(o.b || "A buyer") + '</b></span>' +
       '<span class="acc-end"><b class="past-val">' + esc(saleMoney(o.v, o.c)) + "</b></span></button>" + msgBtn(o) + '</div>' +
       '<div class="acc-body"' + (open ? "" : " hidden") + '><p class="past-meta">' + esc([o.st, when, c + (c === 1 ? " record" : " records")].filter(Boolean).join(" \u00b7 ")) + "</p>" + ordRef(o) +
-      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + "</b></p>" : "") + "</div></li>";
+      saleItemsHtml(o) + ordHtml(o) + (o.trk ? '<p class="trk-line">Tracking <b>' + esc(o.trk) + '</b> <a href="' + esc(trackLink(o.trk)) + '" target="_blank" rel="noopener" data-trk="' + esc(o.trk) + '">Track</a> <button class="linkbtn icolink" type="button" data-act="trkcopy" data-n="' + esc(o.trk) + '" aria-label="Copy tracking number">' + ico("copy") + "</button></p>" : "") + "</div></li>";
   }
   // The old "Past orders" button is gone: the Sales tab has filters instead
   function paintPast() { var el = $("pastWrap"); if (el) el.innerHTML = ""; }
