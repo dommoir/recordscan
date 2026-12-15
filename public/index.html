@@ -4397,7 +4397,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 204";
+  var PAGE_BUILD = "11 Dec 2026, build 205";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -6532,7 +6532,7 @@ html.standalone #splash { display:flex; }
       trackLinkHtml(o) + saleItemsHtml(o) + ordMsgBtn(o) + ordHtml(o);
   }
   function ordMsgBtn(o) {
-    return '<button class="btn withic ord-msg' + (o.act ? " primary" : "") + '" type="button" data-act="msgopen" data-oid="' + esc(o.id) + '">' + ico("chat") + (o.act ? "New message from " : "Message ") + esc(o.b || "the buyer") + "</button>";
+    return '<button class="btn withic ord-msg' + (o.act ? " primary" : "") + '" type="button" data-act="msgopen" data-oid="' + esc(o.id) + '">' + (o.act ? "New message from " : "Message ") + esc(o.b || "the buyer") + ico("chat") + "</button>";
   }
   function openOrdSheet(id) { ordSh.id = id; if (ord.open !== id || !ord.data) ordOpen(id); else paintOrdSheet(); }
   function closeOrdSheet() { ordSh.id = ""; paintOrdSheet(); }
@@ -6606,7 +6606,7 @@ html.standalone #splash { display:flex; }
   // Tracking as one link, under the order number: "Track: MZ686786044GB". Tapping it opens Royal Mail and copies the number.
   function trackLinkHtml(o) {
     if (!o.trk || trk.open === o.id) return "";
-    return '<p class="trk-link"><a href="' + esc(trackLink(o.trk)) + '" target="_blank" rel="noopener" data-trk="' + esc(o.trk) + '">' + ico("truck") + "Track: " + esc(o.trk) + "</a></p>";
+    return '<p class="trk-link"><a href="' + esc(trackLink(o.trk)) + '" target="_blank" rel="noopener" data-trk="' + esc(o.trk) + '">Track: ' + esc(o.trk) + ico("truck") + "</a></p>";
   }
   function trackHtml(o) {
     if (!orderLive(o)) return "";
