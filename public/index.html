@@ -998,6 +998,14 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sales-list li.sale.st-sold, .sales-list li.sale.st-progress { --flag:#e2b04a; }
 .sales-list li.sale.st-shipped { --flag:#3fae6a; }
 .sales-list li.sale.st-x { --flag:#d9534f; }
+#mktBack { z-index:42; }
+#mktSheet { z-index:43; max-height:80vh; max-height:80dvh; }
+.mkt-row { display:flex; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid var(--line); font-size:15px; }
+.mkt-row:first-of-type { border-top:0; }
+.mkt-row b { font-weight:600; }
+.mkt-h { margin:18px 0 4px; font-size:13px; font-weight:600; color:var(--muted); }
+button.stat { font:inherit; color:inherit; text-align:left; cursor:pointer; width:100%; }
+button.stat span::after { content:" \203A"; }
 .trk-link { margin:4px 0 8px; font-size:15px; }
 .trk-link a { display:inline-flex; align-items:center; gap:7px; font-weight:600; color:var(--accent); text-decoration:none; }
 .trk-link a .ico { width:20px; height:20px; }
@@ -1498,6 +1506,14 @@ html.standalone #splash { display:flex; }
     <button class="sheet-done" id="sheetDone" type="button" aria-label="Done" title="Done"></button>
   </div>
   <div class="sheet-body" id="sheetBody"></div>
+</div>
+<div class="sheet-back" id="mktBack" hidden></div>
+<div class="sheet mkt-sheet" id="mktSheet" role="dialog" aria-modal="true" aria-labelledby="mktTitle" hidden>
+  <div class="sheet-head">
+    <div class="sheet-title" id="mktTitle">Prices</div>
+    <button class="sheet-done" id="mktDone" type="button" aria-label="Close prices" title="Close"></button>
+  </div>
+  <div class="sheet-body" id="mktBody"></div>
 </div>
 <div class="sheet-back" id="ordBack" hidden></div>
 <div class="sheet msg-sheet" id="ordSheet" role="dialog" aria-modal="true" aria-labelledby="ordTitle" hidden>
@@ -2366,7 +2382,7 @@ html.standalone #splash { display:flex; }
       ((d.styles && d.styles.length) || (d.genres && d.genres.length) ? '<p>' + esc((d.styles && d.styles.length ? d.styles : d.genres).join(", ")) + '</p>' : "") + '</div>';
     var stats = [
       ["Lowest listed", money(d.lowest_price, d.currency)],
-      ["For sale now", d.num_for_sale == null ? "0" : String(d.num_for_sale)],
+      ["For sale now", d.num_for_sale == null ? "0" : String(d.num_for_sale), "mkt"],
       ["Have / want", (d.have == null ? "-" : d.have) + " / " + (d.want == null ? "-" : d.want)]
     ];
     if (d.suggested_vgplus != null) stats.push(["Suggested at VG+", money(d.suggested_vgplus, d.suggested_currency)]);
@@ -2375,9 +2391,8 @@ html.standalone #splash { display:flex; }
       stats.push(["In your Discogs", haveDiscogs ? haveDiscogs + (haveDiscogs === 1 ? " copy" : " copies") : "Not yet"]);
     }
     stats.push(["In your RecordScan log", d.logged ? d.logged + (d.logged === 1 ? " copy" : " copies") : "Not yet"]);
-    $("stats").innerHTML = stats.map(function (s) {
-      return '<div class="stat"><b>' + esc(s[1]) + '</b><span>' + esc(s[0]) + '</span></div>';
-    }).join("");
+    mktKeep(d);
+    $("stats").innerHTML = stats.map(statHtml(d)).join("");
     $("notes").value = "";
     $("condition").value = "";
     $("sleeveCondition").value = "";
@@ -2833,16 +2848,52 @@ html.standalone #splash { display:flex; }
   function viewInTiles(r) { return !r.sold && coll.items.filter(function (x) { return String(x.id) === String(r.id) && !isSoldCopy(x); }).length === 1; }
   function viewLink(r) { return '<a class="btn" href="' + discogsUrl(r) + '" target="_blank" rel="noopener">View on Discogs</a>'; }
 
+  // ---------- prices pop-up: tap "For sale now" for the lowest price, Discogs' suggested price at each grade, and a link to every copy for sale
+  var mktSeen = {};
+  function mktKeep(d) { if (d && d.id) mktSeen[String(d.id)] = d; }
+  function statHtml(d) {
+    return function (s) {
+      if (s[2] === "mkt") return '<button class="stat" type="button" data-mkt="' + esc(d.id) + '"><b>' + esc(s[1]) + "</b><span>" + esc(s[0]) + "</span></button>";
+      return '<div class="stat"><b>' + esc(s[1]) + "</b><span>" + esc(s[0]) + "</span></div>";
+    };
+  }
+  var mktY = 0;
+  function mktOpen(id) {
+    var d = mktSeen[String(id)];
+    if (!d) return;
+    var n = Number(d.num_for_sale) || 0, rows = "";
+    rows += '<div class="mkt-row"><span>For sale on Discogs now</span><b>' + n + "</b></div>";
+    if (n) rows += '<div class="mkt-row"><span>Lowest asking price</span><b>' + esc(money(d.lowest_price, d.currency)) + "</b></div>";
+    var g = Array.isArray(d.grades) ? d.grades : [];
+    var html = '<p class="coll-note" style="margin-top:0">' + esc((d.artist ? d.artist + " - " : "") + (d.title || "")) + "</p>" + rows +
+      (g.length ? '<p class="mkt-h">Discogs suggested price by grade</p>' + g.map(function (x) { return '<div class="mkt-row"><span>' + esc(x.g) + "</span><b>" + esc(money(x.v, x.c)) + "</b></div>"; }).join("") : "") +
+      (n ? '<a class="btn primary withic" style="width:100%;margin-top:16px;text-decoration:none" href="https://www.discogs.com/sell/release/' + encodeURIComponent(d.id) + '?sort=price%2Casc" target="_blank" rel="noopener">See all ' + n + " for sale, cheapest first" + ico("ext") + "</a>" : "") +
+      '<p class="coll-note">Discogs does not share each seller\'s listing with apps, so the full list opens on Discogs.</p>';
+    $("mktBody").innerHTML = html;
+    mktY = window.scrollY || 0;
+    var lockedAlready = document.body.classList.contains("modal-open");
+    $("mktSheet").setAttribute("data-lock", lockedAlready ? "1" : "");
+    if (!lockedAlready) { document.body.style.top = "-" + mktY + "px"; document.body.classList.add("modal-open"); }
+    $("mktSheet").hidden = false; $("mktBack").hidden = false;
+  }
+  function mktClose() {
+    $("mktSheet").hidden = true; $("mktBack").hidden = true;
+    if (!$("mktSheet").getAttribute("data-lock")) { document.body.classList.remove("modal-open"); document.body.style.top = ""; window.scrollTo(0, mktY); }
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("[data-mkt]") : null;
+    if (b) { ev.preventDefault(); mktOpen(b.getAttribute("data-mkt")); }
+  });
+
   function collDetailHtml(r, d) {
     var stats = [
       ["Lowest listed", money(d.lowest_price, d.currency)],
-      ["For sale now", d.num_for_sale == null ? "0" : String(d.num_for_sale)],
+      ["For sale now", d.num_for_sale == null ? "0" : String(d.num_for_sale), "mkt"],
       ["Have / want", (d.have == null ? "-" : d.have) + " / " + (d.want == null ? "-" : d.want)]
     ];
     if (d.suggested_vgplus != null) stats.push(["Suggested at VG+", money(d.suggested_vgplus, d.suggested_currency)]);
-    return '<div class="stats">' + stats.map(function (x) {
-      return '<div class="stat"><b>' + esc(x[1]) + '</b><span>' + esc(x[0]) + '</span></div>';
-    }).join("") + '</div>' + detailAgeNote(r) + tagsHtml(r) + digitalHtml(r, d) + (r.sold ? soldSheetHtml(r) : locationsHtml(r) + listingHtml(r) + copiesHtml(r) + earlierSalesHtml(r)) + (viewInTiles(r) ? "" : viewLink(r));
+    mktKeep(d);
+    return '<div class="stats">' + stats.map(statHtml(d)).join("") + '</div>' + detailAgeNote(r) + tagsHtml(r) + digitalHtml(r, d) + (r.sold ? soldSheetHtml(r) : locationsHtml(r) + listingHtml(r) + copiesHtml(r) + earlierSalesHtml(r)) + (viewInTiles(r) ? "" : viewLink(r));
   }
 
   // Sales of a record that has since come back, kept on it as history
@@ -4401,7 +4452,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 215";
+  var PAGE_BUILD = "11 Dec 2026, build 216";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -8600,6 +8651,9 @@ html.standalone #splash { display:flex; }
   $("salesList").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "trkInput") trkTyped(ev.target.value); if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   $("pastWrap").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   document.addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msgGrow(); });
+  $("mktDone").innerHTML = ico("x");
+  $("mktDone").addEventListener("click", mktClose);
+  $("mktBack").addEventListener("click", mktClose);
   $("ordDone").innerHTML = ico("x");
   $("ordDone").addEventListener("click", closeOrdSheet);
   $("ordBack").addEventListener("click", closeOrdSheet);

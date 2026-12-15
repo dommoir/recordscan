@@ -398,6 +398,12 @@ async function discogsDetail(rid) {
   };
 
   if (psRes.status === 200 && psRes.data && typeof psRes.data === "object") {
+    // Every grade Discogs suggests a price for, best first, for the prices pop-up
+    const order = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
+    out.grades = Object.entries(psRes.data)
+      .filter(([, v]) => v && typeof v.value === "number")
+      .map(([g, v]) => ({ g, v: Math.round(v.value * 100) / 100, c: v.currency || cur }))
+      .sort((a, b) => order.findIndex((k) => a.g.includes(k)) - order.findIndex((k) => b.g.includes(k)));
     for (const [key, val] of Object.entries(psRes.data)) {
       if (key.includes("(VG+)") && val && typeof val.value === "number") {
         out.suggested_vgplus = Math.round(val.value * 100) / 100;
@@ -1096,7 +1102,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 215";
+const SERVER_BUILD = "11 Dec 2026, build 216";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
