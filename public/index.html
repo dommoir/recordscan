@@ -3322,6 +3322,16 @@ html.standalone #splash { display:flex; }
       '<p class="coll-note" id="updHint" style="margin:6px 0 0">' + esc(updateHint(updatePending(r))) + '</p></div>';
   }
 
+  // Changing the media grade changes which suggested price the asking price box offers
+  document.addEventListener("change", function (ev) {
+    var s = ev.target;
+    if (!s || !s.classList || !s.classList.contains("det-cond")) return;
+    var ed = s.closest(".detedit");
+    if (!ed) return;
+    var id = s.getAttribute("data-id"), pi = ed.querySelector(".det-price"), sg = ed.querySelector(".det-sugg");
+    if (pi) pi.placeholder = askPlaceholder(id, s.value);
+    if (sg) sg.innerHTML = askUseHtml(id, s.value);
+  });
   // The asking price box shows Discogs' suggested price for the grade chosen, with a one-tap Use it
   function askSugg(id, cond) {
     var d = collDetails[String(id)] || mktSeen[String(id)] || {};
@@ -3344,7 +3354,7 @@ html.standalone #splash { display:flex; }
     }
     var sleeves = conds.concat(["Generic", "No cover"]);
     function opts(list, cur) { return '<option value="">Not graded</option>' + list.map(function (c) { return '<option' + (cur === c ? " selected" : "") + '>' + esc(c) + '</option>'; }).join(""); }
-    return '<div class="grid2"><div><label class="field">Media condition</label><select class="det-cond">' + opts(conds, x.condition) + '</select></div>' +
+    return '<div class="grid2"><div><label class="field">Media condition</label><select class="det-cond" data-id="' + esc(x.id) + '">' + opts(conds, x.condition) + '</select></div>' +
       '<div><label class="field">Sleeve condition</label><select class="det-sleeve">' + opts(sleeves, x.sleeve) + '</select></div></div>' +
       '<label class="field" style="margin-top:8px">Asking price</label>' +
       '<input class="det-price" inputmode="decimal" autocomplete="off" placeholder="' + esc(askPlaceholder(x.id, x.condition)) + '" value="' + esc(Number(x.ask) ? Number(x.ask).toFixed(2) : "") + '">' +
@@ -3364,6 +3374,11 @@ html.standalone #splash { display:flex; }
     var copy = el.closest(".copy");
     var ed = copy ? copy.querySelector(".detedit") : null;
     if (!r || !ed) return;
+    if (act === "detuse") {
+      var pi = ed.querySelector(".det-price");
+      if (pi) { pi.value = Number(el.getAttribute("data-v")).toFixed(2); pi.dispatchEvent(new Event("input", { bubbles: true })); }
+      return;
+    }
     var at = el.getAttribute("data-at");
     var row = coll.log.filter(function (x) { return String(x.id) === String(r.id) && x.at === at; })[0];
     if (act === "detcancel") { ed.hidden = true; ed.innerHTML = ""; return; }
