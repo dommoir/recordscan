@@ -4564,7 +4564,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 230";
+  var PAGE_BUILD = "11 Dec 2026, build 231";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -8054,7 +8054,7 @@ html.standalone #splash { display:flex; }
       var tail = lp ? (upd.armed ? "<strong>Tap again to confirm.</strong> " : "") + "Update on Discogs will change: " + esc(planText(lp.l, lp.plan)) + "."
         : hasAsk ? "Matches your asking price and grades." : "Set an asking price above to change this price from here.";
       // In step with the copy above: one quiet line, nothing repeated. Only a difference gets the full block.
-      if (!lp && hasAsk) return '<p class="coll-note lst-ok">On Discogs at ' + esc(saleMoney(al.v, al.c)) + (when ? ", " + esc(when.toLowerCase()) : "") + ". In step with the above.</p>";
+      if (!lp && hasAsk) return '<p class="coll-note lst-ok">On Discogs at ' + esc(saleMoney(al.v, al.c)) + (when ? ", " + esc(when.toLowerCase()) : "") + ".</p>";
       return '<h4 class="coll-h">Your listing</h4><div class="copy"><p class="copy-t" style="margin:0"><strong>' + esc(saleMoney(al.v, al.c)) + '</strong> <span class="coll-note">' +
         esc(lstCond(al) + lstTag(al)) + '</span></p><p class="coll-note" style="margin:4px 0 0">' + (when ? esc(when) + ". " : "") + tail + "</p></div>";
     }
