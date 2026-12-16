@@ -2443,10 +2443,13 @@ html.standalone #splash { display:flex; }
   // Everything chosen is written to the start of the notes.)
   var FLAG_GROUPS = [
     ["Plan", "radio", ["Keep", "Bulk lot"]],
-    ["Vinyl", "check", ["Visual marks to vinyl", "Warped", "Light surface noise", "Label damaged", "Writing on label"]],
+    ["Vinyl", "check", ["Visual marks to vinyl", "Light hairlines to surface, playback unaffected", "Warped", "Light surface noise", "Label damaged", "Writing on label"]],
     ["Sleeve", "check", ["Sticker to sleeve", "Generic or no sleeve", "Ringwear to sleeve", "Seam split", "Writing on sleeve", "Cut-out or punched corner", "Stain or water damage"]]
   ];
 
+  // A flag can show a short name in the checklist while saving its full sentence to the notes
+  var FLAG_SHORT = { "Light hairlines to surface, playback unaffected": "Hairlines" };
+  function flagName(f) { return FLAG_SHORT[f] || f; }
   function renderFlags() {
     var box = $("flagsList");
     box.innerHTML = FLAG_GROUPS.map(function (g) {
@@ -2454,7 +2457,7 @@ html.standalone #splash { display:flex; }
         var radio = g[1] === "radio";
         return '<label class="flag-row"><input type="' + (radio ? "radio" : "checkbox") + '"' +
           (radio ? ' name="plan"' : '') + (radio && i === 0 ? ' checked' : '') +
-          ' value="' + esc(f) + '"> ' + esc(f) + '</label>';
+          ' value="' + esc(f) + '"> ' + esc(flagName(f)) + '</label>';
       }).join("") + '</div>';
     }).join("");
     box.addEventListener("change", updateFlagsSummary);
@@ -3266,7 +3269,7 @@ html.standalone #splash { display:flex; }
 
   // ---------- Copy for Vinted: the title and description for one copy, ready to paste. Nothing is posted for you.
   var VINTED_FLAGS = {
-    "Visual marks to vinyl": "Some visual marks on the vinyl", "Warped": "Warped", "Light surface noise": "Light surface noise when played",
+    "Visual marks to vinyl": "Some visual marks on the vinyl", "Light hairlines to surface, playback unaffected": "Light hairlines on the surface, playback unaffected", "Warped": "Warped", "Light surface noise": "Light surface noise when played",
     "Label damaged": "Label is damaged", "Writing on label": "Writing on the label", "Label damaged or written on": "Label is damaged or written on",
     "Sticker to sleeve": "Sticker on the sleeve", "Generic or no sleeve": "Generic or no sleeve", "Ringwear to sleeve": "Ringwear on the sleeve",
     "Seam split": "Split seam on the sleeve", "Writing on sleeve": "Writing on the sleeve", "Cut-out or punched corner": "Cut-out or punched corner",
@@ -3396,7 +3399,7 @@ html.standalone #splash { display:flex; }
     var conds = ["Mint (M)", "Near Mint (NM)", "Very Good Plus (VG+)", "Very Good (VG)", "Good Plus (G+)", "Good (G)", "Fair or Poor"];
     function flagRows(list) {
       return list.map(function (f) {
-        return '<label class="flag-row"><input type="checkbox" class="det-flag" value="' + esc(f) + '"' + (p.flags.indexOf(f) !== -1 ? " checked" : "") + '> ' + esc(f) + '</label>';
+        return '<label class="flag-row"><input type="checkbox" class="det-flag" value="' + esc(f) + '"' + (p.flags.indexOf(f) !== -1 ? " checked" : "") + '> ' + esc(flagName(f)) + '</label>';
       }).join("");
     }
     var sleeves = conds.concat(["Generic", "No cover"]);
@@ -4564,7 +4567,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 231";
+  var PAGE_BUILD = "11 Dec 2026, build 232";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
