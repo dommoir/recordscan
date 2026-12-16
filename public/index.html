@@ -1011,6 +1011,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .upd-row .btn[data-act="push"] { flex:1; }
 .upd-row:has(.btn[hidden]:only-child) { display:none; }
 .lst-ok { margin:10px 0 0; }
+.offers-row { display:flex; align-items:center; gap:10px; margin:8px 0 0; font-size:15px; min-height:36px; }
+.offers-row input { width:20px; height:20px; }
 .vinted-line { margin:8px 0 0; text-align:right; font-size:14px; }
 .upd-row .btn[data-act="vinted"] { flex:1; }
 .upd-row .btn[hidden] { display:none; }
@@ -2542,7 +2544,7 @@ html.standalone #splash { display:flex; }
   async function listNowRun(release, out) {
     var status = ln.mode;
     try {
-      var lo = await api("/api/listings/create", { id: String(release.id), at: out.at, status: status });
+      var lo = await api("/api/listings/create", { id: String(release.id), at: out.at, status: status , offers: offersDefault() });
       setLDirty({ id: release.id, at: out.at }, 3, false);
       lst.items.push(lo.item);
       paintListings();
@@ -4567,7 +4569,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 232";
+  var PAGE_BUILD = "11 Dec 2026, build 233";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -8034,6 +8036,25 @@ html.standalone #splash { display:flex; }
   // What goes inside the On Discogs block of the record sheet. Nothing at all for a record that is not for sale.
   // Publish a draft, or take a live listing back to draft. Both change what buyers can see, so both ask twice.
   function flipLabel(l) { return l.st === "Draft" ? "Publish" : "Move to draft"; }
+  // Offers: on or off for each listing, and a default for new ones in Settings
+  function offersDefault() { try { return localStorage.getItem("rs_offers") !== "0"; } catch (e) { return true; } }
+  function offersHtml(l) {
+    return '<label class="offers-row"><input type="checkbox" data-offers="' + esc(l.id) + '"' + (l.ao ? " checked" : "") + (lst.busy ? " disabled" : "") + "> Accept offers on Discogs</label>";
+  }
+  document.addEventListener("change", async function (ev) {
+    var c = ev.target;
+    if (!c || !c.getAttribute || !c.getAttribute("data-offers")) return;
+    var id = c.getAttribute("data-offers"), want = c.checked, r = coll.sheet.r;
+    var l = lst.items.filter(function (x) { return x.id === id; })[0];
+    if (!l || lst.busy) return;
+    lst.busy = true; c.disabled = true;
+    try {
+      await api("/api/listings/update", { id: id, rel: r ? String(r.id) : "", allow_offers: want });
+      l.ao = want;
+      toast(want ? "Offers allowed on this listing." : "Offers turned off for this listing.");
+    } catch (e) { c.checked = !want; toast(e.message || "Discogs did not change it."); }
+    lst.busy = false; c.disabled = false;
+  });
   function flipBtn(l) { return '<button class="btn mini" type="button" data-act="lstflip" data-id="' + esc(l.id) + '" data-sig="">' + flipLabel(l) + "</button>"; }
 
   function lstTag(l) { return l.st === "Draft" ? " \u00b7 Draft, not public" : ""; }
@@ -8057,15 +8078,16 @@ html.standalone #splash { display:flex; }
       var tail = lp ? (upd.armed ? "<strong>Tap again to confirm.</strong> " : "") + "Update on Discogs will change: " + esc(planText(lp.l, lp.plan)) + "."
         : hasAsk ? "Matches your asking price and grades." : "Set an asking price above to change this price from here.";
       // In step with the copy above: one quiet line, nothing repeated. Only a difference gets the full block.
-      if (!lp && hasAsk) return '<p class="coll-note lst-ok">On Discogs at ' + esc(saleMoney(al.v, al.c)) + (when ? ", " + esc(when.toLowerCase()) : "") + ".</p>";
+      if (!lp && hasAsk) return '<p class="coll-note lst-ok">On Discogs at ' + esc(saleMoney(al.v, al.c)) + (when ? ", " + esc(when.toLowerCase()) : "") + ".</p>" + offersHtml(al);
       return '<h4 class="coll-h">Your listing</h4><div class="copy"><p class="copy-t" style="margin:0"><strong>' + esc(saleMoney(al.v, al.c)) + '</strong> <span class="coll-note">' +
-        esc(lstCond(al) + lstTag(al)) + '</span></p><p class="coll-note" style="margin:4px 0 0">' + (when ? esc(when) + ". " : "") + tail + "</p></div>";
+        esc(lstCond(al) + lstTag(al)) + '</span></p><p class="coll-note" style="margin:4px 0 0">' + (when ? esc(when) + ". " : "") + tail + "</p>" + offersHtml(al) + "</div>";
     }
     return '<h4 class="coll-h">Your listing</h4>' + mine.map(function (l) {
       var editing = lst.edit === l.id, hint = lstHint(r, l);
       return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(saleMoney(l.v, l.c)) + '</strong> <span class="coll-note">' +
         esc(lstCond(l) + lstTag(l) + (l.at && saleWhen(l.at) ? " \u00b7 listed " + saleWhen(l.at) : "")) + "</span></p></div>" +
         // The two buttons sit on their own row under the price, half each, so they never run off the side
+        (editing ? "" : offersHtml(l)) +
         (editing ? "" : '<div class="lst-btns">' + flipBtn(l) + '<button class="btn mini" type="button" data-act="lstedit" data-id="' + esc(l.id) + '">Change price</button></div>') +
         (!editing && askHint(r, l, mine.length)
           ? '<p class="coll-note" style="margin:0 0 6px">Your asking price is ' + esc(saleMoney(askHint(r, l, mine.length), l.c)) + ". This listing has not changed. " +
@@ -8089,8 +8111,14 @@ html.standalone #splash { display:flex; }
       : lst.loaded && lst.at ? (lst.items.length - lst.items.filter(function (l) { return l.st === "Draft"; }).length) + " for sale" + (lst.items.some(function (l) { return l.st === "Draft"; }) ? ", " + lst.items.filter(function (l) { return l.st === "Draft"; }).length + (lst.items.filter(function (l) { return l.st === "Draft"; }).length === 1 ? " draft" : " drafts") : "") + ", synced " + agoText(Date.now() - lst.at) + ". Used to change prices and list records from here."
       : "Not synced yet. Sync to change the price of your listings from a record.";
     return '<h4 class="coll-h" style="margin-top:14px">Discogs listings</h4><p class="coll-note">' + esc(note) + "</p>" +
-      '<button class="btn" type="button" data-act="lstsync"' + (lst.syncing ? " disabled" : "") + ">Sync listings</button>";
+      '<button class="btn" type="button" data-act="lstsync"' + (lst.syncing ? " disabled" : "") + ">Sync listings</button>" +
+      '<label class="offers-row"><input type="checkbox" id="offersDefault"' + (offersDefault() ? " checked" : "") + "> Accept offers on new listings</label>";
   }
+  document.addEventListener("change", function (ev) {
+    if (!ev.target || ev.target.id !== "offersDefault") return;
+    try { localStorage.setItem("rs_offers", ev.target.checked ? "1" : "0"); } catch (e) {}
+    toast(ev.target.checked ? "New listings will accept offers." : "New listings will not accept offers.");
+  });
 
   function paintListings() {
     var a = $("lstBlock"), b = $("listingsBlock");
@@ -8414,7 +8442,7 @@ html.standalone #splash { display:flex; }
     el.disabled = true;
     el.textContent = status === "Draft" ? "Saving draft" : "Listing";
     try {
-      var out = await api("/api/listings/create", { id: String(r.id), at: row.at, status: status });
+      var out = await api("/api/listings/create", { id: String(r.id), at: row.at, status: status , offers: offersDefault() });
       setLDirty(row, 3, false);
       lst.items.push(out.item);
       lst.sellOpen[row.at] = false;
@@ -8503,7 +8531,7 @@ html.standalone #splash { display:flex; }
       renderListPanel();
       while (!finished) {
         try {
-          var out = await api("/api/listings/create", { id: String(row.id), at: row.at, status: status });
+          var out = await api("/api/listings/create", { id: String(row.id), at: row.at, status: status , offers: offersDefault() });
           lst.items.push(out.item);
           bl.ok++;
           bl.note = "";

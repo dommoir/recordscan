@@ -1102,7 +1102,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 232";
+const SERVER_BUILD = "11 Dec 2026, build 233";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2658,6 +2658,7 @@ async function cronSales(req, url) {
 
 const normaliseListing = (l) => ({
   id: str(l.id),
+  ao: !!l.allow_offers,
   rel: str(l.release && l.release.id),
   v: Number(l.price && l.price.value) || 0,
   c: str(l.price && l.price.currency) || "GBP",
@@ -2751,6 +2752,7 @@ async function updateListing(idIn, change, relIn) {
     if (change.status !== "Draft" && change.status !== "For Sale") throw new ApiError("Choose Draft or For Sale.", 400);
     want.status = change.status;
   }
+  if (typeof change.allow_offers === "boolean") want.allow_offers = change.allow_offers;
   // Comments (your flags and notes, as buyers read them) and the private location come from your own log row, never from the page
   const fl = change.from_log && typeof change.from_log === "object" ? change.from_log : null;
   const logFields = fl && Array.isArray(fl.fields) ? fl.fields.filter((f) => f === "comments" || f === "location") : [];
@@ -2771,6 +2773,7 @@ async function updateListing(idIn, change, relIn) {
   if (want.sleeve_condition) body.sleeve_condition = want.sleeve_condition;
   if (want.comments !== undefined) body.comments = want.comments;
   if (want.location !== undefined) body.location = want.location;
+  if (want.allow_offers !== undefined) body.allow_offers = want.allow_offers;
   for (const k of ["sleeve_condition", "comments", "allow_offers", "external_id", "location", "weight", "format_quantity"]) {
     if (body[k] === undefined && cur[k] !== undefined && cur[k] !== null) body[k] = cur[k];
   }
@@ -2787,6 +2790,7 @@ async function updateListing(idIn, change, relIn) {
   if (want.sleeve_condition && after.sleeve_condition !== want.sleeve_condition) throw new ApiError("Discogs did not apply the new sleeve grade. It still shows " + str(after.sleeve_condition) + ".", 502);
   if (want.status && after.status !== want.status) throw new ApiError("Discogs did not change the status. It still shows " + str(after.status) + ".", 502);
   if (want.comments !== undefined && str(after.comments).trim() !== want.comments.trim()) throw new ApiError("Discogs did not apply the new comments.", 502);
+  if (want.allow_offers !== undefined && !!after.allow_offers !== want.allow_offers) throw new ApiError("Discogs did not change whether offers are allowed.", 502);
   if (want.location !== undefined && str(after.location).trim() !== want.location.trim()) throw new ApiError("Discogs did not apply the new private location.", 502);
 
   const doc = await readListings();
@@ -2795,6 +2799,7 @@ async function updateListing(idIn, change, relIn) {
     doc.items[id].cond = str(after.condition);
     doc.items[id].sl = str(after.sleeve_condition);
     doc.items[id].st = str(after.status);
+    doc.items[id].ao = !!after.allow_offers;
     await store().setJSON("listings", doc);
   }
   return {
@@ -2816,7 +2821,7 @@ const externalIdFor = (row) => "RS-" + str(row.discogs_id) + "-" + str(row.logge
 
 // Creates one listing from one log row, with the same fields the CSV would have carried: the price you set, else the suggested price,
 // else the lowest listing; the grades; your notes as comments; and the location. Draft stays private until you publish it on Discogs.
-async function createListingFromLog(idIn, atIn, statusIn) {
+async function createListingFromLog(idIn, atIn, statusIn, offersIn) {
   const status = statusIn === "For Sale" || statusIn === "Draft" ? statusIn : "";
   if (!status) throw new ApiError("Choose Draft or For Sale.", 400);
   const id = str(idIn);
@@ -2835,6 +2840,7 @@ async function createListingFromLog(idIn, atIn, statusIn) {
   if (Object.values(cache.items).some((l) => l.ext === external_id)) throw new ApiError("That copy is already listed on Discogs.", 409);
 
   const body = { release_id: Number(id), condition, price, status, external_id };
+  if (typeof offersIn === "boolean") body.allow_offers = offersIn;
   const sleeve = DISCOGS_SLEEVE[row.sleeve_condition];
   if (sleeve) body.sleeve_condition = sleeve;
   const comments = commentsOf(row.notes).slice(0, 1000);
@@ -3467,8 +3473,8 @@ const handle = async (req) => {
       if (route === "/prices/collect") return reply(await collectPrices(body.ids));
       if (route === "/listings/sync") return reply(await syncListingsPage(body.page, body.status, body.first, body.last));
       if (route === "/listings/price") return reply(await setListingPrice(body.id, body.price, body.rel));
-      if (route === "/listings/create") return reply(await createListingFromLog(body.id, body.at, body.status));
-      if (route === "/listings/update") return reply(await updateListing(body.id, { price: body.price, condition: body.condition, sleeve_condition: body.sleeve_condition, status: body.status, from_log: body.from_log }, body.rel));
+      if (route === "/listings/create") return reply(await createListingFromLog(body.id, body.at, body.status, body.offers));
+      if (route === "/listings/update") return reply(await updateListing(body.id, { price: body.price, condition: body.condition, sleeve_condition: body.sleeve_condition, status: body.status, allow_offers: body.allow_offers, from_log: body.from_log }, body.rel));
       if (route === "/sales/check") return reply(await runSalesCheck({ push: false }));
       if (route === "/sales/messages") return reply(await orderMessages(body.order));
       if (route === "/sales/messages/send") return reply(await orderMessages(body.order, body.message));
