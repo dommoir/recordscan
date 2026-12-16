@@ -398,6 +398,12 @@ async function discogsDetail(rid) {
   };
 
   if (psRes.status === 200 && psRes.data && typeof psRes.data === "object") {
+    // Every grade Discogs suggests a price for, best first, for the prices pop-up
+    const order = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
+    out.grades = Object.entries(psRes.data)
+      .filter(([, v]) => v && typeof v.value === "number")
+      .map(([g, v]) => ({ g, v: Math.round(v.value * 100) / 100, c: v.currency || cur }))
+      .sort((a, b) => order.findIndex((k) => a.g.includes(k)) - order.findIndex((k) => b.g.includes(k)));
     for (const [key, val] of Object.entries(psRes.data)) {
       if (key.includes("(VG+)") && val && typeof val.value === "number") {
         out.suggested_vgplus = Math.round(val.value * 100) / 100;
@@ -1096,7 +1102,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 215";
+const SERVER_BUILD = "11 Dec 2026, build 232";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1499,7 +1505,7 @@ async function editSold(body) {
 
 const PLANS = ["Keep", "List singly", "Bulk lot"];
 // "Label damaged or written on" was split in two. The old wording stays allowed so records that already carry it can still be saved.
-const VINYL_FLAGS = ["Visual marks to vinyl", "Warped", "Light surface noise", "Label damaged", "Writing on label", "Label damaged or written on"];
+const VINYL_FLAGS = ["Visual marks to vinyl", "Light hairlines to surface, playback unaffected", "Warped", "Light surface noise", "Label damaged", "Writing on label", "Label damaged or written on"];
 const SLEEVE_FLAGS = ["Sticker to sleeve", "Generic or no sleeve", "Ringwear to sleeve", "Seam split", "Writing on sleeve", "Cut-out or punched corner", "Stain or water damage"];
 const CONDITIONS = ["Mint (M)", "Near Mint (NM)", "Very Good Plus (VG+)", "Very Good (VG)", "Good Plus (G+)", "Good (G)", "Fair or Poor"];
 const SLEEVE_CONDITIONS = [...CONDITIONS, "Generic", "No cover"];

@@ -530,12 +530,13 @@ button.result:hover, a.result:hover { border-color:var(--accent-edge); backgroun
 .result small { font-size:12px; }
 .detail { padding:17px; border-radius:16px; box-shadow:var(--shadow); }
 .stats { gap:9px; }
-.stat { padding:12px 13px; border-radius:11px; background:var(--soft-surface); }
+.stat { padding:8px 12px; border-radius:11px; background:var(--soft-surface); }
+.stat span { display:block; margin-top:1px; }
 .stat b { font-size:19px; letter-spacing:-.02em; }
 .stat span { font-size:12px; }
 #collView .view-intro,#sellView .view-intro { margin-bottom:20px; }
 #collView .vals { gap:9px; margin-bottom:6px; }
-#collView .vals .stat { min-height:83px; }
+#collView .vals .stat { min-height:0; }
 #collView .vals .stat b { font-size:clamp(15px,2.9vw,21px); }
 #collSearch { background:var(--surface); margin:12px 0 0; padding-left:16px; min-height:49px; border-radius:12px; }
 #collListView .active-row { margin:12px 0; }
@@ -550,7 +551,7 @@ details.flags summary { min-height:46px; font-size:14px; font-weight:600; }
 .seg { border-radius:11px; }
 .seg-b { min-height:43px; font-size:13px; }
 .seg-b.on { background:var(--accent-soft); color:var(--accent); }
-#sellSummary { padding:12px 15px; background:var(--surface); border:1px solid var(--line); border-radius:11px; }
+#sellSummary { flex:1; display:flex; align-items:center; min-height:44px; box-sizing:border-box; padding:0 15px; background:var(--surface); border:1px solid var(--line); border-radius:11px; }
 #sellNote:not(:empty) { padding:10px 12px; border-left:3px solid var(--accent); background:var(--accent-soft); border-radius:0 10px 10px 0; }
 .sheet { max-width:650px; border-radius:20px 20px 0 0; box-shadow:0 -10px 50px rgba(0,0,0,.18); }
 .sheet-head { padding:17px 20px; }
@@ -714,7 +715,7 @@ h1, .pin-card h2, .view-intro h2 { font-weight:600; letter-spacing:-.03em; }
 .list-bar .sortbtn .pv { flex:1; }
 .list-bar .sort-ic { width:18px; height:18px; flex:none; fill:none; stroke:var(--muted); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .list-bar .density-seg { width:auto; grid-template-columns:40px 40px; height:100%; }
-.list-bar .density-seg .seg-b { min-height:44px; padding:0; }
+.list-bar .density-seg .seg-b { min-height:38px; padding:0; }
 #collSelect.selbtn { display:inline-flex; align-items:center; justify-content:center; width:46px; margin:0; padding:0; min-height:46px; flex:none; }
 #collSelect.selbtn svg { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 #collSelect.selbtn .ic-cancel { display:none; }
@@ -792,7 +793,7 @@ details.flags.digital { background:rgba(var(--dig-rgb), .2); border-color:rgba(v
 .ddtick { width:20px; height:20px; flex:none; stroke:var(--dig); stroke-width:2.2; }
 
 /* Value page */
-.facet-seg .seg-b { font-size:13px; padding:0 2px; white-space:nowrap; }
+.facet-seg .seg-b { font-size:13px; padding:0 2px; white-space:nowrap; min-height:36px; }
 @media (max-width:350px) { .facet-seg .seg-b { font-size:12px; } }
 .vhead { margin:2px 0 10px; }
 .vhead b { display:block; font-size:17px; font-weight:600; }
@@ -899,6 +900,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 #collFilters:not([open]) { display:none; }
 #collListView #collFilters { margin:0 0 10px; }
 .list-bar { grid-template-columns:minmax(0, 1fr) auto auto auto !important; }
+.list-bar select, .list-bar .ib, .list-bar .pick { min-height:40px !important; height:40px; }
+.list-bar .ib { width:44px; }
 .list-bar .filtbtn { width:46px; height:auto; min-height:46px; border-radius:12px; position:relative; }
 .list-bar .filtbtn.on { border-color:var(--accent-edge); background:var(--accent-soft); color:var(--accent); }
 .list-bar .filtbtn b { position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:var(--accent); color:var(--accent-ink); font-size:11px; display:grid; place-items:center; }
@@ -998,6 +1001,41 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sales-list li.sale.st-sold, .sales-list li.sale.st-progress { --flag:#e2b04a; }
 .sales-list li.sale.st-shipped { --flag:#3fae6a; }
 .sales-list li.sale.st-x { --flag:#d9534f; }
+#mktBack { z-index:42; }
+#mktSheet { z-index:43; max-height:80vh; max-height:80dvh; }
+.sell-top { align-items:stretch; gap:8px; }
+.sell-top #sellSync { min-height:44px; height:auto; }
+#sellNote:empty { display:none; }
+.upd-row { display:flex; gap:8px; margin-top:10px; }
+.upd-row .btn { margin-top:0; }
+.upd-row .btn[data-act="push"] { flex:1; }
+.upd-row:has(.btn[hidden]:only-child) { display:none; }
+.lst-ok { margin:10px 0 0; }
+.vinted-line { margin:8px 0 0; text-align:right; font-size:14px; }
+.upd-row .btn[data-act="vinted"] { flex:1; }
+.upd-row .btn[hidden] { display:none; }
+.cond-g { display:block; font-weight:600; color:var(--ink); }
+.cond-rest { display:block; margin-top:2px; font-size:14px; color:var(--muted); }
+.sheet-h { margin:22px 0 8px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-weight:700; }
+.sheet-h:first-child { margin-top:4px; }
+.sheet-h.sheet-sec { border-top:1px solid var(--line); padding-top:18px; }
+.sheet-sec + .copies > .copy:first-child { border-top:0; padding-top:0; }
+.tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+.tablbl { font-size:11px; font-weight:600; line-height:1; }
+.ask-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:stretch; }
+.ask-row .det-price { margin:0; height:100%; box-sizing:border-box; }
+.ask-row .det-sugg .btn { height:100%; margin:0; }
+.ask-row .det-sugg { display:flex; }
+.ask-row .det-sugg .btn { width:100%; min-height:44px; padding:2px 6px; display:flex; flex-direction:column; justify-content:center; line-height:1.15; }
+.ask-row .det-sugg .btn small { font-size:11px; font-weight:400; opacity:.75; }
+.lst-btns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0 10px; }
+.lst-btns .btn { width:100%; min-height:44px; }
+.mkt-row { display:flex; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid var(--line); font-size:15px; }
+.mkt-row:first-of-type { border-top:0; }
+.mkt-row b { font-weight:600; }
+.mkt-h { margin:18px 0 4px; font-size:13px; font-weight:600; color:var(--muted); }
+button.stat { font:inherit; color:inherit; text-align:left; cursor:pointer; width:100%; }
+button.stat span::after { content:" \203A"; }
 .trk-link { margin:4px 0 8px; font-size:15px; }
 .trk-link a { display:inline-flex; align-items:center; gap:7px; font-weight:600; color:var(--accent); text-decoration:none; }
 .trk-link a .ico { width:20px; height:20px; }
@@ -1349,7 +1387,7 @@ html.standalone #splash { display:flex; }
     <div class="vals" id="collVals"></div>
     <p class="coll-note" id="collValNote" hidden>Estimated by Discogs from marketplace data.</p>
     <p class="coll-meta" id="collMeta"></p>
-    <div class="dprog" id="digProg" hidden><span id="digProgText"></span><span class="dbar"><i id="digProgBar"></i></span></div>
+    <div class="dprog" id="digProg" hidden style="display:none"><span id="digProgText"></span><span class="dbar"><i id="digProgBar"></i></span></div>
     <input id="collSearch" type="search" placeholder="Search artist, title, label or style" aria-label="Search records" autocomplete="off">
     <div class="status" id="collStatus" role="status" aria-live="polite"></div>
     <div class="dup info" id="missBox" hidden></div>
@@ -1440,12 +1478,12 @@ html.standalone #splash { display:flex; }
 
   <div id="sellView" hidden>
     <div class="seg" id="sellSeg" role="group" aria-label="Inventory">
-      <button class="seg-b on" type="button" data-plan="Live">Live</button>
+      <button class="seg-b on" type="button" data-plan="Live">Listed</button>
       <button class="seg-b" type="button" data-plan="Drafts">Drafts</button>
       <button class="seg-b" type="button" data-plan="Bulk lot">Bulk lot</button>
       <button class="seg-b" type="button" data-plan="Sold">Sold</button>
     </div>
-    <div class="line" style="margin-top:8px"><p class="coll-meta" id="sellSummary" style="margin:0"></p><button class="btn mini withic" id="sellSync" type="button" hidden aria-label="Sync"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span class="lbl"></span></button></div>
+    <div class="line sell-top" style="margin-top:8px"><p class="coll-meta" id="sellSummary" style="margin:0"></p><button class="btn mini withic" id="sellSync" type="button" hidden aria-label="Sync"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span class="lbl"></span></button></div>
     <div class="btn-row" id="sellBtns">
       <button class="btn primary withic" id="sellRefresh" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span class="lbl">Refresh prices</span></button>
       <button class="ib" id="sellCsv" type="button" aria-label="Download CSV" title="Download CSV"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
@@ -1499,6 +1537,14 @@ html.standalone #splash { display:flex; }
   </div>
   <div class="sheet-body" id="sheetBody"></div>
 </div>
+<div class="sheet-back" id="mktBack" hidden></div>
+<div class="sheet mkt-sheet" id="mktSheet" role="dialog" aria-modal="true" aria-labelledby="mktTitle" hidden>
+  <div class="sheet-head">
+    <div class="sheet-title" id="mktTitle">Prices</div>
+    <button class="sheet-done" id="mktDone" type="button" aria-label="Close prices" title="Close"></button>
+  </div>
+  <div class="sheet-body" id="mktBody"></div>
+</div>
 <div class="sheet-back" id="ordBack" hidden></div>
 <div class="sheet msg-sheet" id="ordSheet" role="dialog" aria-modal="true" aria-labelledby="ordTitle" hidden>
   <div class="sheet-head">
@@ -1547,10 +1593,10 @@ html.standalone #splash { display:flex; }
   ICO.disc = '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6"/><path d="M12 4a8 8 0 0 1 8 8"/>';
   ICO.list = '<path d="M7 4h10a1 1 0 0 1 1 1v15l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3L6 20V5a1 1 0 0 1 1-1z"/><path d="M9 9h6M9 13h6"/>';
   (function () {
-    $("tabScan").innerHTML = ico("scan");
-    $("tabColl").innerHTML = ico("disc");
-    $("tabSell").innerHTML = ico("tag");
-    $("tabSales").innerHTML = ico("list") + '<span class="tabbadge" id="sellBadge" hidden></span>';
+    $("tabScan").innerHTML = ico("scan") + '<span class="tablbl">Scan</span>';
+    $("tabColl").innerHTML = ico("disc") + '<span class="tablbl">Collection</span>';
+    $("tabSell").innerHTML = ico("tag") + '<span class="tablbl">Sell</span>';
+    $("tabSales").innerHTML = ico("list") + '<span class="tablbl">Sales</span><span class="tabbadge" id="sellBadge" hidden></span>';
   })();
   function setLbl(id, text) { var b = $(id), l = b && b.querySelector(".lbl"); if (l) l.textContent = text; }
 
@@ -2366,7 +2412,7 @@ html.standalone #splash { display:flex; }
       ((d.styles && d.styles.length) || (d.genres && d.genres.length) ? '<p>' + esc((d.styles && d.styles.length ? d.styles : d.genres).join(", ")) + '</p>' : "") + '</div>';
     var stats = [
       ["Lowest listed", money(d.lowest_price, d.currency)],
-      ["For sale now", d.num_for_sale == null ? "0" : String(d.num_for_sale)],
+      ["For sale now", d.num_for_sale == null ? "0" : String(d.num_for_sale), "mkt"],
       ["Have / want", (d.have == null ? "-" : d.have) + " / " + (d.want == null ? "-" : d.want)]
     ];
     if (d.suggested_vgplus != null) stats.push(["Suggested at VG+", money(d.suggested_vgplus, d.suggested_currency)]);
@@ -2374,10 +2420,9 @@ html.standalone #splash { display:flex; }
     if (haveDiscogs != null) {
       stats.push(["In your Discogs", haveDiscogs ? haveDiscogs + (haveDiscogs === 1 ? " copy" : " copies") : "Not yet"]);
     }
-    stats.push(["In your RecordScan log", d.logged ? d.logged + (d.logged === 1 ? " copy" : " copies") : "Not yet"]);
-    $("stats").innerHTML = stats.map(function (s) {
-      return '<div class="stat"><b>' + esc(s[1]) + '</b><span>' + esc(s[0]) + '</span></div>';
-    }).join("");
+    stats.push(["On your shelves", d.logged ? d.logged + (d.logged === 1 ? " copy" : " copies") : "Not yet"]);
+    mktKeep(d);
+    $("stats").innerHTML = stats.map(statHtml(d)).join("");
     $("notes").value = "";
     $("condition").value = "";
     $("sleeveCondition").value = "";
@@ -2398,10 +2443,13 @@ html.standalone #splash { display:flex; }
   // Everything chosen is written to the start of the notes.)
   var FLAG_GROUPS = [
     ["Plan", "radio", ["Keep", "Bulk lot"]],
-    ["Vinyl", "check", ["Visual marks to vinyl", "Warped", "Light surface noise", "Label damaged", "Writing on label"]],
+    ["Vinyl", "check", ["Visual marks to vinyl", "Light hairlines to surface, playback unaffected", "Warped", "Light surface noise", "Label damaged", "Writing on label"]],
     ["Sleeve", "check", ["Sticker to sleeve", "Generic or no sleeve", "Ringwear to sleeve", "Seam split", "Writing on sleeve", "Cut-out or punched corner", "Stain or water damage"]]
   ];
 
+  // A flag can show a short name in the checklist while saving its full sentence to the notes
+  var FLAG_SHORT = { "Light hairlines to surface, playback unaffected": "Hairlines" };
+  function flagName(f) { return FLAG_SHORT[f] || f; }
   function renderFlags() {
     var box = $("flagsList");
     box.innerHTML = FLAG_GROUPS.map(function (g) {
@@ -2409,7 +2457,7 @@ html.standalone #splash { display:flex; }
         var radio = g[1] === "radio";
         return '<label class="flag-row"><input type="' + (radio ? "radio" : "checkbox") + '"' +
           (radio ? ' name="plan"' : '') + (radio && i === 0 ? ' checked' : '') +
-          ' value="' + esc(f) + '"> ' + esc(f) + '</label>';
+          ' value="' + esc(f) + '"> ' + esc(flagName(f)) + '</label>';
       }).join("") + '</div>';
     }).join("");
     box.addEventListener("change", updateFlagsSummary);
@@ -2833,16 +2881,84 @@ html.standalone #splash { display:flex; }
   function viewInTiles(r) { return !r.sold && coll.items.filter(function (x) { return String(x.id) === String(r.id) && !isSoldCopy(x); }).length === 1; }
   function viewLink(r) { return '<a class="btn" href="' + discogsUrl(r) + '" target="_blank" rel="noopener">View on Discogs</a>'; }
 
+  // The suggested price at your copy's media grade (M, NM, VG+ ...), when Discogs gave a price for it
+  function gradeSuggest(d, cond) {
+    var c = String(cond || "").toUpperCase().replace(/\s+/g, "");
+    if (!c || !Array.isArray(d.grades)) return null;
+    var keys = { "M": "(M)", "NM": "(NM", "M-": "(NM", "VG+": "(VG+)", "VG": "(VG)", "G+": "(G+)", "G": "(G)", "F": "(F)", "P": "(P)" };
+    var want = keys[c] || "";
+    if (!want) { var m = /\(([A-Z+\-]+)/.exec(c); want = m && keys[m[1]] ? keys[m[1]] : ""; }
+    var hit = want ? d.grades.filter(function (g) { return g.g.indexOf(want) >= 0; })[0] : null;
+    if (!hit) return null;
+    var short = /\(([^) ]+)/.exec(hit.g);
+    return { k: short ? short[1] : c, v: hit.v, c: hit.c };
+  }
+  // ---------- prices pop-up: tap "For sale now" for the lowest price, Discogs' suggested price at each grade, and a link to every copy for sale
+  var mktSeen = {};
+  function mktKeep(d) { if (d && d.id) mktSeen[String(d.id)] = d; }
+  function statHtml(d) {
+    return function (s) {
+      if (s[2] === "mkt") return '<button class="stat" type="button" data-mkt="' + esc(d.id) + '"><b>' + esc(s[1]) + "</b><span>" + esc(s[0]) + "</span></button>";
+      return '<div class="stat"><b>' + esc(s[1]) + "</b><span>" + esc(s[0]) + "</span></div>";
+    };
+  }
+  var mktY = 0;
+  function mktOpen(id, again) {
+    var d = mktSeen[String(id)];
+    if (!d) return;
+    // Details saved before the grade prices were kept have none: fetch them fresh once, then draw again
+    if (!Array.isArray(d.grades) && !again) {
+      api("/api/detail", { id: id }).then(function (f) {
+        if (f && Array.isArray(f.grades)) { d.grades = f.grades; if (f.num_for_sale != null) d.num_for_sale = f.num_for_sale; if (f.lowest_price != null) d.lowest_price = f.lowest_price; }
+        if (!$("mktSheet").hidden) mktOpen(id, true);
+      }).catch(function () {});
+    }
+    var n = Number(d.num_for_sale) || 0, rows = "";
+    rows += '<div class="mkt-row"><span>For sale on Discogs now</span><b>' + n + "</b></div>";
+    if (n) rows += '<div class="mkt-row"><span>Lowest listed</span><b>' + esc(money(d.lowest_price, d.currency)) + "</b></div>";
+    var g = Array.isArray(d.grades) ? d.grades : [];
+    var html = '<p class="coll-note" style="margin-top:0">' + esc((d.artist ? d.artist + " - " : "") + (d.title || "")) + "</p>" + rows +
+      (g.length ? '<p class="mkt-h">Discogs suggested price by grade</p>' + g.map(function (x) { return '<div class="mkt-row"><span>' + esc(x.g) + "</span><b>" + esc(money(x.v, x.c)) + "</b></div>"; }).join("") : "") +
+      (n ? '<a class="btn primary withic" style="width:100%;margin-top:16px;text-decoration:none" href="https://www.discogs.com/sell/release/' + encodeURIComponent(d.id) + '?sort=price%2Casc" target="_blank" rel="noopener">See all ' + n + " for sale, cheapest first" + ico("ext") + "</a>" : "") +
+      '<p class="coll-note">Discogs does not share each seller\'s listing with apps, so the full list opens on Discogs.</p>';
+    $("mktBody").innerHTML = html;
+    if (!$("mktSheet").hidden) return;   // already open: just redrawn with the fresh prices
+    mktY = window.scrollY || 0;
+    var lockedAlready = document.body.classList.contains("modal-open");
+    $("mktSheet").setAttribute("data-lock", lockedAlready ? "1" : "");
+    if (!lockedAlready) { document.body.style.top = "-" + mktY + "px"; document.body.classList.add("modal-open"); }
+    $("mktSheet").hidden = false; $("mktBack").hidden = false;
+  }
+  function mktClose() {
+    $("mktSheet").hidden = true; $("mktBack").hidden = true;
+    if (!$("mktSheet").getAttribute("data-lock")) { document.body.classList.remove("modal-open"); document.body.style.top = ""; window.scrollTo(0, mktY); }
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("[data-mkt]") : null;
+    if (b) { ev.preventDefault(); mktOpen(b.getAttribute("data-mkt")); }
+  });
+
   function collDetailHtml(r, d) {
     var stats = [
       ["Lowest listed", money(d.lowest_price, d.currency)],
-      ["For sale now", d.num_for_sale == null ? "0" : String(d.num_for_sale)],
+      ["For sale now", d.num_for_sale == null ? "0" : String(d.num_for_sale), "mkt"],
       ["Have / want", (d.have == null ? "-" : d.have) + " / " + (d.want == null ? "-" : d.want)]
     ];
-    if (d.suggested_vgplus != null) stats.push(["Suggested at VG+", money(d.suggested_vgplus, d.suggested_currency)]);
-    return '<div class="stats">' + stats.map(function (x) {
-      return '<div class="stat"><b>' + esc(x[1]) + '</b><span>' + esc(x[0]) + '</span></div>';
-    }).join("") + '</div>' + detailAgeNote(r) + tagsHtml(r) + digitalHtml(r, d) + (r.sold ? soldSheetHtml(r) : locationsHtml(r) + listingHtml(r) + copiesHtml(r) + earlierSalesHtml(r)) + (viewInTiles(r) ? "" : viewLink(r));
+    // Suggested price at your copy's grade; details saved before grade prices were kept fetch them once, then redraw
+    var gp = gradeSuggest(d, (logRowsFor(r.id).filter(function (y) { return y.condition && y.location !== "Wants"; })[0] || {}).condition);
+    if (gp) stats.push(["Suggested at " + gp.k, money(gp.v, gp.c)]);
+    else if (d.suggested_vgplus != null) stats.push(["Suggested at VG+", money(d.suggested_vgplus, d.suggested_currency)]);
+    var sv = gp ? gp.v : Number(d.suggested_vgplus) || 0, lo = Number(d.lowest_price) || 0;
+    var gap = false ? '<p class="coll-note gapnote">The cheapest copy for sale (' + esc(money(lo, d.currency)) + ") is well under the suggested " + esc(money(sv, gp ? gp.c : d.suggested_currency)) + ". Worth a look at what it is before you price.</p>" : "";
+    if (!Array.isArray(d.grades) && !d._gFetch) {
+      d._gFetch = true;
+      api("/api/detail", { id: r.id }).then(function (f) { if (f && Array.isArray(f.grades)) { d.grades = f.grades; renderSheet(); } }).catch(function () {});
+    }
+    mktKeep(d);
+    // Three small sections: Price, Where it is and Selling. Genres and the digital copy finder sit at the end.
+    return '<h4 class="sheet-h">Price</h4><div class="stats">' + stats.map(statHtml(d)).join("") + '</div>' + detailAgeNote(r) + digitalHtml(r, d) +
+      (r.sold ? soldSheetHtml(r) : '<h4 class="sheet-h sheet-sec">Location &amp; condition</h4>' + locationsHtml(r) + listingHtml(r) + copiesHtml(r) + earlierSalesHtml(r)) +
+      tagsHtml(r) + (viewInTiles(r) ? "" : viewLink(r));
   }
 
   // Sales of a record that has since come back, kept on it as history
@@ -3153,7 +3269,7 @@ html.standalone #splash { display:flex; }
 
   // ---------- Copy for Vinted: the title and description for one copy, ready to paste. Nothing is posted for you.
   var VINTED_FLAGS = {
-    "Visual marks to vinyl": "Some visual marks on the vinyl", "Warped": "Warped", "Light surface noise": "Light surface noise when played",
+    "Visual marks to vinyl": "Some visual marks on the vinyl", "Light hairlines to surface, playback unaffected": "Light hairlines on the surface, playback unaffected", "Warped": "Warped", "Light surface noise": "Light surface noise when played",
     "Label damaged": "Label is damaged", "Writing on label": "Writing on the label", "Label damaged or written on": "Label is damaged or written on",
     "Sticker to sleeve": "Sticker on the sleeve", "Generic or no sleeve": "Generic or no sleeve", "Ringwear to sleeve": "Ringwear on the sleeve",
     "Seam split": "Split seam on the sleeve", "Writing on sleeve": "Writing on the sleeve", "Cut-out or punched corner": "Cut-out or punched corner",
@@ -3208,6 +3324,13 @@ html.standalone #splash { display:flex; }
       (v.graded ? "" : " Condition is not graded yet."));
   }
 
+  function detailSummaryHtml(x) {
+    var p = splitNotes(x.notes), rest = [];
+    if (Number(x.ask)) rest.push("Asking " + money(Number(x.ask), x.currency || state.currency));
+    if (p.flags.length) rest.push(p.flags.join(", "));
+    if (p.text) rest.push(p.text);
+    return '<strong class="cond-g">' + esc(gradeLine(x) || "No condition set") + "</strong>" + (rest.length ? '<span class="cond-rest">' + esc(rest.join(" - ")) + "</span>" : "");
+  }
   function detailSummary(x) {
     var p = splitNotes(x.notes), bits = [gradeLine(x) || "No condition set"];
     if (Number(x.ask)) bits.push("Asking " + money(Number(x.ask), x.currency || state.currency));
@@ -3219,9 +3342,10 @@ html.standalone #splash { display:flex; }
   function locationsHtml(r) {
     var rows = coll.log.filter(function (x) { return String(x.id) === String(r.id); });
     if (!rows.length) {
-      return '<div class="copies"><div class="line"><p class="coll-note" style="margin:0">Not in your RecordScan log yet.</p>' +
+      return '<div class="copies"><div class="line"><p class="coll-note" style="margin:0">Not on a shelf yet.</p>' +
         '<button class="btn mini" type="button" data-act="adopt">Add location</button></div></div>';
     }
+    var one = rows.filter(function (y) { return y.location !== "Wants"; }).length === 1;
     return '<div class="copies">' + rows.map(function (x) {
       var t = new Date(String(x.at).replace(" ", "T"));
       var when = isNaN(t.getTime()) ? x.at : t.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -3233,35 +3357,64 @@ html.standalone #splash { display:flex; }
       return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(x.location || "No location") + '</strong> <span class="coll-note">logged ' + esc(when) + '</span></p>' +
         '<button class="ib" type="button" data-act="locedit" data-at="' + esc(x.at) + '" aria-label="Change location" title="Change location">' + ico("pin") + '</button></div>' +
         '<div class="locedit" hidden></div>' +
-        '<div class="planbox" id="' + planBoxId(x) + '">' + planBoxInner(r, x) + '</div>' +
-        '<div class="line" style="margin-top:8px"><p class="copy-t coll-note" style="margin:0">' + esc(detailSummary(x)) + '</p>' +
+        '<div class="line" style="margin-top:8px"><p class="copy-t cond-line" style="margin:0">' + detailSummaryHtml(x) + '</p>' +
         '<button class="ib" type="button" data-act="detedit" data-at="' + esc(x.at) + '" aria-label="Edit condition and notes" title="Edit condition and notes">' + ico("eyecheck") + '</button></div>' +
-        '<div class="detedit" hidden></div></div>';
-    }).join("") + '<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px"><button class="' + (updatePending(r).any ? "btn primary" : "btn") + '" type="button" data-act="push" data-sig="" style="margin-top:0">Update on Discogs</button>' +
-      '<button class="btn withic" type="button" data-act="vinted" style="margin-top:0" aria-label="Copy a Vinted listing" title="Copy a Vinted listing">' + ico("copy") + 'Vinted</button></div>' +
-      '<p class="coll-note" id="updHint" style="margin:6px 0 0">' + esc(updateHint(updatePending(r))) + '</p></div>';
+        '<div class="detedit" hidden></div>' +
+        (one ? '<h4 class="sheet-h">Selling</h4>' : "") +
+        '<div class="planbox" id="' + planBoxId(x) + '">' + planBoxInner(r, x) + '</div></div>';
+    }).join("") +
+      // Update on Discogs only shows when something is waiting to go; saving usually sends it
+      '<div class="upd-row"><button class="btn primary" type="button" data-act="push" data-sig=""' + (updatePending(r).any ? "" : " hidden") + '>Update on Discogs</button></div>' +
+      '<p class="vinted-line"><button class="linkbtn" type="button" data-act="vinted">Copy a listing for Vinted</button></p>' +
+      '<p class="coll-note" id="updHint" style="margin:6px 0 0">' + esc(updatePending(r).any ? updateHint(updatePending(r)) : "") + '</p></div>';
   }
 
+  // Changing the media grade changes which suggested price the asking price box offers
+  document.addEventListener("change", function (ev) {
+    var s = ev.target;
+    if (!s || !s.classList || !s.classList.contains("det-cond")) return;
+    var ed = s.closest(".detedit");
+    if (!ed) return;
+    var id = s.getAttribute("data-id"), pi = ed.querySelector(".det-price"), sg = ed.querySelector(".det-sugg");
+    if (pi) pi.placeholder = askPlaceholder(id, s.value);
+    if (sg) sg.innerHTML = askUseHtml(id, s.value);
+  });
+  // The asking price box shows Discogs' suggested price for the grade chosen, with a one-tap Use it
+  function askSugg(id, cond) {
+    var d = collDetails[String(id)] || mktSeen[String(id)] || {};
+    var g = gradeSuggest(d, cond);
+    if (g) return g;
+    return d.suggested_vgplus != null ? { k: "VG+", v: d.suggested_vgplus, c: d.suggested_currency } : null;
+  }
+  function askPlaceholder(id, cond) { var s = askSugg(id, cond); return s ? "Suggested at " + s.k + ": " + money(s.v, s.c) : "Set a price"; }
+  function askUseHtml(id, cond) {
+    var s = askSugg(id, cond);
+    return s ? '<button class="btn" type="button" data-act="detuse" data-v="' + esc(s.v) + '" title="Use the price Discogs suggests at ' + esc(s.k) + '">' + esc(money(s.v, s.c)) + "<small>at " + esc(s.k) + "</small></button>" : "";
+  }
+  // Saving also sends to Discogs when this record has a Discogs copy or listing to update
+  var detSaveOnly = false;
+  function detGoesToDiscogs() { var r = coll.sheet.r; return !!(r && (autoListing(r) || pairCopies(r).length)); }
   function detEditorHtml(x) {
     var p = splitNotes(x.notes);
     var conds = ["Mint (M)", "Near Mint (NM)", "Very Good Plus (VG+)", "Very Good (VG)", "Good Plus (G+)", "Good (G)", "Fair or Poor"];
     function flagRows(list) {
       return list.map(function (f) {
-        return '<label class="flag-row"><input type="checkbox" class="det-flag" value="' + esc(f) + '"' + (p.flags.indexOf(f) !== -1 ? " checked" : "") + '> ' + esc(f) + '</label>';
+        return '<label class="flag-row"><input type="checkbox" class="det-flag" value="' + esc(f) + '"' + (p.flags.indexOf(f) !== -1 ? " checked" : "") + '> ' + esc(flagName(f)) + '</label>';
       }).join("");
     }
     var sleeves = conds.concat(["Generic", "No cover"]);
     function opts(list, cur) { return '<option value="">Not graded</option>' + list.map(function (c) { return '<option' + (cur === c ? " selected" : "") + '>' + esc(c) + '</option>'; }).join(""); }
-    return '<div class="grid2"><div><label class="field">Media condition</label><select class="det-cond">' + opts(conds, x.condition) + '</select></div>' +
+    return '<div class="grid2"><div><label class="field">Media condition</label><select class="det-cond" data-id="' + esc(x.id) + '">' + opts(conds, x.condition) + '</select></div>' +
       '<div><label class="field">Sleeve condition</label><select class="det-sleeve">' + opts(sleeves, x.sleeve) + '</select></div></div>' +
       '<label class="field" style="margin-top:8px">Asking price</label>' +
-      '<input class="det-price" inputmode="decimal" autocomplete="off" placeholder="Blank uses the suggested price" value="' + esc(Number(x.ask) ? Number(x.ask).toFixed(2) : "") + '">' +
+      '<div class="ask-row"><input class="det-price" inputmode="decimal" autocomplete="off" placeholder="' + esc(askPlaceholder(x.id, x.condition)) + '" value="' + esc(Number(x.ask) ? Number(x.ask).toFixed(2) : "") + '">' +
+      '<span class="det-sugg">' + askUseHtml(x.id, x.condition) + "</span></div>" +
       '<details class="flags" style="margin-top:8px"><summary>Flags' + (p.flags.length ? " - " + p.flags.length : "") + '</summary>' +
       '<div class="flag-group"><h4>Vinyl</h4>' + flagRows(FLAG_GROUPS[1][2].concat(LEGACY_FLAGS.filter(function (f) { return p.flags.indexOf(f) !== -1; }))) + '</div>' +
       '<div class="flag-group"><h4>Sleeve</h4>' + flagRows(FLAG_GROUPS[2][2]) + '</div></details>' +
       '<label class="field" style="margin-top:8px">Notes</label><textarea class="det-notes" rows="2">' + esc(p.text) + '</textarea>' +
       '<div class="det-msg status error" hidden></div>' +
-      '<div class="btn-row" style="margin-top:8px"><button class="btn primary" type="button" data-act="detsave" data-at="' + esc(x.at) + '">Save details</button>' +
+      '<div class="btn-row" style="margin-top:8px"><button class="btn primary" type="button" data-act="detsave" data-at="' + esc(x.at) + '">' + (detGoesToDiscogs() ? "Save and update Discogs" : "Save details") + '</button>' +
       '<button class="btn" type="button" data-act="detcancel">Cancel</button></div>';
   }
 
@@ -3271,6 +3424,11 @@ html.standalone #splash { display:flex; }
     var copy = el.closest(".copy");
     var ed = copy ? copy.querySelector(".detedit") : null;
     if (!r || !ed) return;
+    if (act === "detuse") {
+      var pi = ed.querySelector(".det-price");
+      if (pi) { pi.value = Number(el.getAttribute("data-v")).toFixed(2); pi.dispatchEvent(new Event("input", { bubbles: true })); }
+      return;
+    }
     var at = el.getAttribute("data-at");
     var row = coll.log.filter(function (x) { return String(x.id) === String(r.id) && x.at === at; })[0];
     if (act === "detcancel") { ed.hidden = true; ed.innerHTML = ""; return; }
@@ -3312,7 +3470,13 @@ html.standalone #splash { display:flex; }
       renderColl();
       renderSell();
       renderSheet();
-      toast("Details saved. Tap Update on Discogs to send them.");
+      var pb = $("sheetBody").querySelector('button[data-act="push"]');
+      if (pb && !detSaveOnly && detGoesToDiscogs() && updatePending(r).any) {
+        // The button already said "and update Discogs", so it goes now; the toast says what changed
+        var lp0 = listingPlan(r);
+        if (lp0) pb.setAttribute("data-sig", lp0.l.id + JSON.stringify(lp0.plan));
+        updateAction(pb);
+      } else toast("Details saved.");
     }
   }
 
@@ -3371,8 +3535,9 @@ html.standalone #splash { display:flex; }
     var r = coll.sheet.r, body = $("sheetBody"), b = r && body && body.querySelector ? body.querySelector('button[data-act="push"]') : null;
     if (!b) return;
     var u = updatePending(r), h = $("updHint");
-    b.className = "btn" + (u.any ? " primary" : "");
-    if (h) h.textContent = updateHint(u);
+    b.className = "btn primary";
+    b.hidden = !u.any && !upd.busy && !b.getAttribute("data-sig");
+    if (h) h.textContent = u.any ? updateHint(u) : "";
   }
 
   // ---------- send condition and notes to the Discogs copies
@@ -3507,7 +3672,8 @@ html.standalone #splash { display:flex; }
   async function saveOpenEditor() {
     var body = $("sheetBody"), sv = body && body.querySelector ? body.querySelector('.detedit:not([hidden]) button[data-act="detsave"]') : null;
     if (!sv) return true;
-    await detAction(sv);
+    detSaveOnly = true;   // Update on Discogs is already on its way: saving must not start a second update
+    try { await detAction(sv); } finally { detSaveOnly = false; }
     return !body.querySelector('.detedit:not([hidden])');
   }
 
@@ -3729,7 +3895,7 @@ html.standalone #splash { display:flex; }
     var n = copies.length;
     return '<div class="copies">' + (n > 1 ? '<h4 class="coll-h">Your ' + n + ' copies</h4>' : "") + copies.map(function (c, i) {
       var when = c.d ? new Date(c.d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
-      var label = n > 1 ? "Copy " + (i + 1) + (when ? ", added " + when : "") : (when ? "Added " + when : "");
+      var label = n > 1 ? "Copy " + (i + 1) + (when ? ", added to Discogs " + when : "") : (when ? "Added to Discogs " + when : "");
       return '<div class="copy">' + (label ? '<p class="copy-t coll-note" style="margin:14px 0 8px">' + esc(label) + '</p>' : "") +
         '<div class="tiles"><button class="tile" type="button" data-act="sell" data-step="0" data-iid="' + esc(c.iid || 0) + '">' + ico("tag") + "Mark sold</button>" +
         (n === 1 ? viewTile(r) : "") +
@@ -4401,7 +4567,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 215";
+  var PAGE_BUILD = "11 Dec 2026, build 232";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4921,9 +5087,8 @@ html.standalone #splash { display:flex; }
 
   function updateMeta() {
     var soldN = soldEntries().length, owned = coll.items.length - (soldN - (coll.soldItems || []).length), everything = owned + soldN;
-    var meta = (valNote ? valNote + " \u00b7 " : "") + owned.toLocaleString("en-GB") + " records" + (soldN ? ", " + soldN.toLocaleString("en-GB") + " sold" : "");
-    if (coll.mode === "list" && coll.view.length !== everything) meta += ", " + coll.view.length.toLocaleString("en-GB") + " match";
-    if (coll.syncedAt) meta += " \u00b7 refreshed " + new Date(coll.syncedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    // Just the estimate time and the record count: sold, matches and the refresh time were clutter
+    var meta = (valNote ? valNote + " \u00b7 " : "") + owned.toLocaleString("en-GB") + " records";
     $("collMeta").textContent = coll.items.length || coll.syncedAt ? meta : "";
     if (!coll.items.length && !coll.syncing) setCollStatus("Nothing loaded yet. Tap Refresh from Discogs.");
     updateDigProg();
@@ -6266,7 +6431,7 @@ html.standalone #splash { display:flex; }
     if (!isSold) $("soldFill").hidden = true;
     if (inv) renderInventory(); else if (isSold) renderSold(); else renderPile();
     var live = lst.items.filter(function (l) { return l.st !== "Draft"; }).length, drafts = lst.items.length - live;
-    var bulk = coll.log.filter(function (x) { return parseNotes(x.notes).plan === "Bulk lot"; }).length, labels = { Live: "Live", Drafts: "Drafts", "Bulk lot": "Bulk lot", Sold: "Sold" };
+    var bulk = coll.log.filter(function (x) { return parseNotes(x.notes).plan === "Bulk lot"; }).length, labels = { Live: "Listed", Drafts: "Drafts", "Bulk lot": "Bulk lot", Sold: "Sold" };
     var counts = { Live: lst.loaded ? live : "", Drafts: lst.loaded ? drafts : "", "Bulk lot": bulk || "", Sold: soldState.loaded ? soldState.rows.length || "" : "" };
     Array.prototype.forEach.call($("sellSeg").querySelectorAll("button"), function (b) {
       var k = b.getAttribute("data-plan");
@@ -6292,7 +6457,9 @@ html.standalone #splash { display:flex; }
     $("sellReady").textContent = ready ? plural(ready, "record is", "records are") + " marked List singly and not on Discogs yet." : "";
     $("sellListBtn").hidden = !ready || !!bl.stage;
     $("sellListBtn").disabled = bl.busy;
-    $("sellNote").textContent = lst.note || (lst.loaded && lst.at ? "Synced " + agoText(Date.now() - lst.at) + "." : "");
+    var sn = lst.note || (lst.loaded && lst.at && Date.now() - (lst.shownAt || 0) < 10000 ? "Synced " + agoText(Date.now() - lst.at) + "." : "");
+    if (!lst.note && lst.loaded && lst.at && !lst.shownAt) { lst.shownAt = Date.now(); sn = "Synced " + agoText(Date.now() - lst.at) + "."; setTimeout(function () { if (!lst.note && $("sellNote").textContent.indexOf("Synced") === 0) $("sellNote").textContent = ""; }, 10000); }
+    $("sellNote").textContent = sn;
     var th = {}, names = {};
     coll.items.forEach(function (r) { if (r.th) th[String(r.id)] = r.th; names[String(r.id)] = r.a + " - " + r.t; });
     var gone = soldListingIds();
@@ -7877,7 +8044,7 @@ html.standalone #splash { display:flex; }
   function onDiscogsInner(r) {
     if (!r || !lst.checked) return "";
     if (!lst.loaded) {
-      return '<h4 class="coll-h">On Discogs</h4><p class="coll-note">' +
+      return '<h4 class="coll-h">Your listing</h4><p class="coll-note">' +
         esc(lst.syncing ? lst.progress || "Checking" : lst.note || "Find out if this record is for sale, so you can change its price or list it here.") + "</p>" +
         '<button class="btn mini" type="button" data-act="lstsync"' + (lst.syncing ? " disabled" : "") + ">Find my listings</button>";
     }
@@ -7889,14 +8056,17 @@ html.standalone #splash { display:flex; }
       var when = al.at && saleWhen(al.at) ? "Listed " + saleWhen(al.at) : "";
       var tail = lp ? (upd.armed ? "<strong>Tap again to confirm.</strong> " : "") + "Update on Discogs will change: " + esc(planText(lp.l, lp.plan)) + "."
         : hasAsk ? "Matches your asking price and grades." : "Set an asking price above to change this price from here.";
-      return '<h4 class="coll-h">On Discogs</h4><div class="copy"><p class="copy-t" style="margin:0"><strong>' + esc(saleMoney(al.v, al.c)) + '</strong> <span class="coll-note">' +
+      // In step with the copy above: one quiet line, nothing repeated. Only a difference gets the full block.
+      if (!lp && hasAsk) return '<p class="coll-note lst-ok">On Discogs at ' + esc(saleMoney(al.v, al.c)) + (when ? ", " + esc(when.toLowerCase()) : "") + ".</p>";
+      return '<h4 class="coll-h">Your listing</h4><div class="copy"><p class="copy-t" style="margin:0"><strong>' + esc(saleMoney(al.v, al.c)) + '</strong> <span class="coll-note">' +
         esc(lstCond(al) + lstTag(al)) + '</span></p><p class="coll-note" style="margin:4px 0 0">' + (when ? esc(when) + ". " : "") + tail + "</p></div>";
     }
-    return '<h4 class="coll-h">On Discogs</h4>' + mine.map(function (l) {
+    return '<h4 class="coll-h">Your listing</h4>' + mine.map(function (l) {
       var editing = lst.edit === l.id, hint = lstHint(r, l);
       return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(saleMoney(l.v, l.c)) + '</strong> <span class="coll-note">' +
-        esc(lstCond(l) + lstTag(l) + (l.at && saleWhen(l.at) ? " \u00b7 listed " + saleWhen(l.at) : "")) + "</span></p>" +
-        (editing ? "" : '<span style="display:flex;gap:6px">' + flipBtn(l) + '<button class="btn mini" type="button" data-act="lstedit" data-id="' + esc(l.id) + '">Change price</button></span>') + "</div>" +
+        esc(lstCond(l) + lstTag(l) + (l.at && saleWhen(l.at) ? " \u00b7 listed " + saleWhen(l.at) : "")) + "</span></p></div>" +
+        // The two buttons sit on their own row under the price, half each, so they never run off the side
+        (editing ? "" : '<div class="lst-btns">' + flipBtn(l) + '<button class="btn mini" type="button" data-act="lstedit" data-id="' + esc(l.id) + '">Change price</button></div>') +
         (!editing && askHint(r, l, mine.length)
           ? '<p class="coll-note" style="margin:0 0 6px">Your asking price is ' + esc(saleMoney(askHint(r, l, mine.length), l.c)) + ". This listing has not changed. " +
             '<button class="linkbtn" type="button" data-act="lstedit" data-id="' + esc(l.id) + '" data-ask="' + esc(askHint(r, l, mine.length)) + '">Use it</button></p>'
@@ -7965,9 +8135,8 @@ html.standalone #splash { display:flex; }
   function soldStage(rel) { var i = sales.soldInfo && sales.soldInfo[String(rel)]; return (i && i.stage) || "sold"; }
   function soldLine(rel) {
     var i = sales.soldInfo && sales.soldInfo[String(rel)], stage = soldStage(rel);
-    return "Sold on Discogs" + (i && i.b ? " to " + i.b : "") + (i && i.n && saleWhen(i.n) ? ", " + saleWhen(i.n) : "") + "." +
-      (stage === "progress" ? " The order is in progress." : stage === "shipped" ? " The order has shipped." : "") +
-      (stage === "shipped" ? " It should move to Sold on the next check, or mark it now." : " It moves to Sold by itself once it ships, or mark it now.");
+    var who = "Sold" + (i && i.b ? " to " + i.b : "") + (i && i.n && saleWhen(i.n) ? ", " + saleWhen(i.n) : "") + ".";
+    return who + (stage === "shipped" ? " Posted. Moves to Sold on the next check." : " Moves to Sold when posted.");
   }
   function markText(k) { return k === "sd" ? "Sold on Discogs" : k === "lv" ? "For sale on Discogs" : k === "dr" ? "Draft on Discogs" : ""; }
   function markListed() {
@@ -8020,6 +8189,7 @@ html.standalone #splash { display:flex; }
       lst.items = res.items || [];
       lst.at = res.at || 0;
       lst.loaded = true;
+      lst.shownAt = 0;
       var n = lst.items.length;
       toast(n + (n === 1 ? " listing" : " listings") + " found.");
     } catch (e) {
@@ -8198,7 +8368,7 @@ html.standalone #splash { display:flex; }
       return '<button type="button" class="seg-b' + (!held && plan === pl ? " on" : "") + '"' + (held ? " disabled" : "") + ' data-act="plan" data-plan="' + esc(pl) + '" data-at="' + at + '">' + esc(pl) + "</button>";
     }).join("");
     var stage = soldStage(row.id);
-    var label = l ? (l.st === "Draft" ? "Draft" : "Live") : sold ? STAGE_LABEL[stage] : "Sell";
+    var label = l ? (l.st === "Draft" ? "Draft" : "Listed") : sold ? STAGE_LABEL[stage] : "Sell";
     chips += '<button type="button" class="seg-b' + (sold ? " sold st-" + stage : "") + (l || sold || open || plan === "List singly" ? " on" : "") + '" data-act="sellchip" data-at="' + at + '" aria-expanded="' + (open ? "true" : "false") + '">' + label + "</button>";
     if (sold) return '<div class="seg" role="group" aria-label="Plan">' + chips + '</div><p class="coll-note soldnote st-' + stage + '">' + esc(soldLine(row.id)) + "</p>" +
       '<button class="btn withic" type="button" data-act="soldjump" data-step="0" style="width:100%;margin-top:8px">' + ico("tag") + "Mark as sold</button>";
@@ -8600,6 +8770,9 @@ html.standalone #splash { display:flex; }
   $("salesList").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "trkInput") trkTyped(ev.target.value); if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   $("pastWrap").addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msg.text = ev.target.value; });
   document.addEventListener("input", function (ev) { if (ev.target && ev.target.id === "msgInput") msgGrow(); });
+  $("mktDone").innerHTML = ico("x");
+  $("mktDone").addEventListener("click", mktClose);
+  $("mktBack").addEventListener("click", mktClose);
   $("ordDone").innerHTML = ico("x");
   $("ordDone").addEventListener("click", closeOrdSheet);
   $("ordBack").addEventListener("click", closeOrdSheet);
