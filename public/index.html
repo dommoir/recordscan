@@ -1013,10 +1013,11 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .lst-ok { margin:10px 0 0; }
 .offers-row { display:flex; align-items:center; gap:10px; margin:8px 0 0; font-size:15px; min-height:36px; }
 .offers-row input { width:20px; height:20px; }
-.ask-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; }
-.ask-head .field { margin:0; }
-.offers-mini { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--muted); min-height:32px; }
-.offers-mini input { width:18px; height:18px; margin:0; }
+.ask-row.ask3 { grid-template-columns:1fr 1fr 1fr; }
+.ask-row .offers-btn { width:100%; min-height:44px; margin:0; padding:2px 6px; display:flex; flex-direction:column; justify-content:center; line-height:1.15; }
+.ask-row .offers-btn small { font-size:11px; font-weight:400; opacity:.75; }
+.ask-row .offers-btn.on { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, transparent); }
+.ask-row .offers-btn.on small { opacity:1; }
 .vinted-line { margin:8px 0 0; text-align:right; font-size:14px; }
 .upd-row .btn[data-act="vinted"] { flex:1; }
 .upd-row .btn[hidden] { display:none; }
@@ -3412,9 +3413,9 @@ html.standalone #splash { display:flex; }
     function opts(list, cur) { return '<option value="">Not graded</option>' + list.map(function (c) { return '<option' + (cur === c ? " selected" : "") + '>' + esc(c) + '</option>'; }).join(""); }
     return '<div class="grid2"><div><label class="field">Media condition</label><select class="det-cond" data-id="' + esc(x.id) + '">' + opts(conds, x.condition) + '</select></div>' +
       '<div><label class="field">Sleeve condition</label><select class="det-sleeve">' + opts(sleeves, x.sleeve) + '</select></div></div>' +
-      askHeadHtml() +
-      '<div class="ask-row"><input class="det-price" inputmode="decimal" autocomplete="off" placeholder="' + esc(askPlaceholder(x.id, x.condition)) + '" value="' + esc(Number(x.ask) ? Number(x.ask).toFixed(2) : "") + '">' +
-      '<span class="det-sugg">' + askUseHtml(x.id, x.condition) + "</span></div>" +
+      '<label class="field" style="margin-top:8px">Asking price</label>' +
+      '<div class="ask-row' + (askOffersBtn() ? " ask3" : "") + '"><input class="det-price" inputmode="decimal" autocomplete="off" placeholder="' + esc(askPlaceholder(x.id, x.condition)) + '" value="' + esc(Number(x.ask) ? Number(x.ask).toFixed(2) : "") + '">' +
+      '<span class="det-sugg">' + askUseHtml(x.id, x.condition) + "</span>" + askOffersBtn() + "</div>" +
       '<details class="flags" style="margin-top:8px"><summary>Flags' + (p.flags.length ? " - " + p.flags.length : "") + '</summary>' +
       '<div class="flag-group"><h4>Vinyl</h4>' + flagRows(FLAG_GROUPS[1][2].concat(LEGACY_FLAGS.filter(function (f) { return p.flags.indexOf(f) !== -1; }))) + '</div>' +
       '<div class="flag-group"><h4>Sleeve</h4>' + flagRows(FLAG_GROUPS[2][2]) + '</div></details>' +
@@ -4573,7 +4574,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 234";
+  var PAGE_BUILD = "11 Dec 2026, build 235";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -8042,28 +8043,48 @@ html.standalone #splash { display:flex; }
   function flipLabel(l) { return l.st === "Draft" ? "Publish" : "Move to draft"; }
   // Offers: on or off for each listing, and a default for new ones in Settings
   function offersDefault() { try { return localStorage.getItem("rs_offers") !== "0"; } catch (e) { return true; } }
-  // In the editor, offers sits on the Asking price line, for the copy's own listing
-  function askHeadHtml() {
+  // In the editor, offers is the third button on the Asking price row, lit when on
+  function askOffersBtn() {
     var r = coll.sheet.r, auto = r && lst.loaded ? autoListing(r) : null;
-    return '<div class="ask-head"><label class="field">Asking price</label>' +
-      (auto ? '<label class="offers-mini"><input type="checkbox" data-offers="' + esc(auto.l.id) + '"' + (auto.l.ao ? " checked" : "") + (lst.busy ? " disabled" : "") + "> Accept offers</label>" : "") + "</div>";
+    if (!auto) return "";
+    var on = !!auto.l.ao;
+    return '<button class="btn offers-btn' + (on ? " on" : "") + '" type="button" data-offbtn="' + esc(auto.l.id) + '" aria-pressed="' + on + '"' + (lst.busy ? " disabled" : "") + ">Offers<small>" + (on ? "Accepted" : "Off") + "</small></button>";
   }
+  async function setOffers(id, want) {
+    var r = coll.sheet.r, l = lst.items.filter(function (x) { return x.id === id; })[0];
+    if (!l || lst.busy) return false;
+    lst.busy = true;
+    try {
+      await api("/api/listings/update", { id: id, rel: r ? String(r.id) : "", allow_offers: want });
+      l.ao = want;
+      toast(want ? "Offers allowed on this listing." : "Offers turned off for this listing.");
+      return true;
+    } catch (e) { toast(e.message || "Discogs did not change it."); return false; }
+    finally { lst.busy = false; }
+  }
+  document.addEventListener("click", async function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("[data-offbtn]") : null;
+    if (!b || b.disabled) return;
+    ev.preventDefault();
+    var want = !b.classList.contains("on");
+    b.disabled = true;
+    if (await setOffers(b.getAttribute("data-offbtn"), want)) {
+      b.classList.toggle("on", want); b.setAttribute("aria-pressed", String(want));
+      b.querySelector("small").textContent = want ? "Accepted" : "Off";
+    }
+    b.disabled = false;
+  });
   function offersHtml(l) {
     return '<label class="offers-row"><input type="checkbox" data-offers="' + esc(l.id) + '"' + (l.ao ? " checked" : "") + (lst.busy ? " disabled" : "") + "> Accept offers on Discogs</label>";
   }
   document.addEventListener("change", async function (ev) {
     var c = ev.target;
     if (!c || !c.getAttribute || !c.getAttribute("data-offers")) return;
-    var id = c.getAttribute("data-offers"), want = c.checked, r = coll.sheet.r;
-    var l = lst.items.filter(function (x) { return x.id === id; })[0];
-    if (!l || lst.busy) return;
-    lst.busy = true; c.disabled = true;
-    try {
-      await api("/api/listings/update", { id: id, rel: r ? String(r.id) : "", allow_offers: want });
-      l.ao = want;
-      toast(want ? "Offers allowed on this listing." : "Offers turned off for this listing.");
-    } catch (e) { c.checked = !want; toast(e.message || "Discogs did not change it."); }
-    lst.busy = false; c.disabled = false;
+    var want = c.checked;
+    if (lst.busy) { c.checked = !want; return; }
+    c.disabled = true;
+    if (!(await setOffers(c.getAttribute("data-offers"), want))) c.checked = !want;
+    c.disabled = false;
   });
   function flipBtn(l) { return '<button class="btn mini" type="button" data-act="lstflip" data-id="' + esc(l.id) + '" data-sig="">' + flipLabel(l) + "</button>"; }
 

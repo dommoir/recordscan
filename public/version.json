@@ -1,5 +1,5 @@
 {
-  "build": 234,
+  "build": 235,
   "date": "17 Dec 2026",
-  "notes": "Accept offers now sits on the Asking price line in the record editor."
+  "notes": "Asking price row is three buttons: price, suggested, and Offers, lit when offers are accepted."
 }
