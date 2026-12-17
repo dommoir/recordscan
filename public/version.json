@@ -1,5 +1,5 @@
 {
-  "build": 232,
-  "date": "16 Dec 2026",
-  "notes": "New vinyl flag: Hairlines, saved as Light hairlines to surface, playback unaffected."
+  "build": 235,
+  "date": "17 Dec 2026",
+  "notes": "Asking price row is three buttons: price, suggested, and Offers, lit when offers are accepted."
 }
