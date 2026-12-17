@@ -1,5 +1,5 @@
 {
-  "build": 235,
+  "build": 236,
   "date": "17 Dec 2026",
-  "notes": "Asking price row is three buttons: price, suggested, and Offers, lit when offers are accepted."
+  "notes": "Sell list shows Offers next to the price when a listing accepts offers."
 }
