@@ -1013,6 +1013,10 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .lst-ok { margin:10px 0 0; }
 .offers-row { display:flex; align-items:center; gap:10px; margin:8px 0 0; font-size:15px; min-height:36px; }
 .offers-row input { width:20px; height:20px; }
+.ask-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; }
+.ask-head .field { margin:0; }
+.offers-mini { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--muted); min-height:32px; }
+.offers-mini input { width:18px; height:18px; margin:0; }
 .vinted-line { margin:8px 0 0; text-align:right; font-size:14px; }
 .upd-row .btn[data-act="vinted"] { flex:1; }
 .upd-row .btn[hidden] { display:none; }
@@ -3408,7 +3412,7 @@ html.standalone #splash { display:flex; }
     function opts(list, cur) { return '<option value="">Not graded</option>' + list.map(function (c) { return '<option' + (cur === c ? " selected" : "") + '>' + esc(c) + '</option>'; }).join(""); }
     return '<div class="grid2"><div><label class="field">Media condition</label><select class="det-cond" data-id="' + esc(x.id) + '">' + opts(conds, x.condition) + '</select></div>' +
       '<div><label class="field">Sleeve condition</label><select class="det-sleeve">' + opts(sleeves, x.sleeve) + '</select></div></div>' +
-      '<label class="field" style="margin-top:8px">Asking price</label>' +
+      askHeadHtml() +
       '<div class="ask-row"><input class="det-price" inputmode="decimal" autocomplete="off" placeholder="' + esc(askPlaceholder(x.id, x.condition)) + '" value="' + esc(Number(x.ask) ? Number(x.ask).toFixed(2) : "") + '">' +
       '<span class="det-sugg">' + askUseHtml(x.id, x.condition) + "</span></div>" +
       '<details class="flags" style="margin-top:8px"><summary>Flags' + (p.flags.length ? " - " + p.flags.length : "") + '</summary>' +
@@ -4569,7 +4573,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 233";
+  var PAGE_BUILD = "11 Dec 2026, build 234";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -8038,6 +8042,12 @@ html.standalone #splash { display:flex; }
   function flipLabel(l) { return l.st === "Draft" ? "Publish" : "Move to draft"; }
   // Offers: on or off for each listing, and a default for new ones in Settings
   function offersDefault() { try { return localStorage.getItem("rs_offers") !== "0"; } catch (e) { return true; } }
+  // In the editor, offers sits on the Asking price line, for the copy's own listing
+  function askHeadHtml() {
+    var r = coll.sheet.r, auto = r && lst.loaded ? autoListing(r) : null;
+    return '<div class="ask-head"><label class="field">Asking price</label>' +
+      (auto ? '<label class="offers-mini"><input type="checkbox" data-offers="' + esc(auto.l.id) + '"' + (auto.l.ao ? " checked" : "") + (lst.busy ? " disabled" : "") + "> Accept offers</label>" : "") + "</div>";
+  }
   function offersHtml(l) {
     return '<label class="offers-row"><input type="checkbox" data-offers="' + esc(l.id) + '"' + (l.ao ? " checked" : "") + (lst.busy ? " disabled" : "") + "> Accept offers on Discogs</label>";
   }
@@ -8078,9 +8088,9 @@ html.standalone #splash { display:flex; }
       var tail = lp ? (upd.armed ? "<strong>Tap again to confirm.</strong> " : "") + "Update on Discogs will change: " + esc(planText(lp.l, lp.plan)) + "."
         : hasAsk ? "Matches your asking price and grades." : "Set an asking price above to change this price from here.";
       // In step with the copy above: one quiet line, nothing repeated. Only a difference gets the full block.
-      if (!lp && hasAsk) return '<p class="coll-note lst-ok">On Discogs at ' + esc(saleMoney(al.v, al.c)) + (when ? ", " + esc(when.toLowerCase()) : "") + ".</p>" + offersHtml(al);
+      if (!lp && hasAsk) return '<p class="coll-note lst-ok">On Discogs at ' + esc(saleMoney(al.v, al.c)) + (when ? ", " + esc(when.toLowerCase()) : "") + ".</p>";
       return '<h4 class="coll-h">Your listing</h4><div class="copy"><p class="copy-t" style="margin:0"><strong>' + esc(saleMoney(al.v, al.c)) + '</strong> <span class="coll-note">' +
-        esc(lstCond(al) + lstTag(al)) + '</span></p><p class="coll-note" style="margin:4px 0 0">' + (when ? esc(when) + ". " : "") + tail + "</p>" + offersHtml(al) + "</div>";
+        esc(lstCond(al) + lstTag(al)) + '</span></p><p class="coll-note" style="margin:4px 0 0">' + (when ? esc(when) + ". " : "") + tail + "</p></div>";
     }
     return '<h4 class="coll-h">Your listing</h4>' + mine.map(function (l) {
       var editing = lst.edit === l.id, hint = lstHint(r, l);

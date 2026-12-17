@@ -1,5 +1,5 @@
 {
-  "build": 233,
-  "date": "16 Dec 2026",
-  "notes": "Accept offers on Discogs: a switch on each listing, and a Settings default for new listings."
+  "build": 234,
+  "date": "17 Dec 2026",
+  "notes": "Accept offers now sits on the Asking price line in the record editor."
 }
