@@ -4575,7 +4575,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 236";
+  var PAGE_BUILD = "11 Dec 2026, build 237";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -8047,9 +8047,16 @@ html.standalone #splash { display:flex; }
   // In the editor, offers is the third button on the Asking price row, lit when on
   function askOffersBtn() {
     var r = coll.sheet.r, auto = r && lst.loaded ? autoListing(r) : null;
-    if (!auto) return "";
-    var on = !!auto.l.ao;
-    return '<button class="btn offers-btn' + (on ? " on" : "") + '" type="button" data-offbtn="' + esc(auto.l.id) + '" aria-pressed="' + on + '"' + (lst.busy ? " disabled" : "") + ">Offers<small>" + (on ? "Accepted" : "Off") + "</small></button>";
+    return auto ? offersBtn(auto.l) : "";
+  }
+  function offersBtn(l) {
+    var on = !!l.ao;
+    return '<button class="btn offers-btn' + (on ? " on" : "") + '" type="button" data-offbtn="' + esc(l.id) + '" aria-pressed="' + on + '"' + (lst.busy ? " disabled" : "") + ">Offers<small>" + (on ? "Accepted" : "Off") + "</small></button>";
+  }
+  // The suggested price for a listing's own grade, as a button that fills the new price
+  function lstUseHtml(r, l) {
+    var sg = r ? askSugg(r.id, l.cond) : null;
+    return sg ? '<button class="btn" type="button" data-act="lstuse" data-v="' + esc(sg.v) + '">' + esc(money(sg.v, sg.c)) + "<small>at " + esc(sg.k) + "</small></button>" : "";
   }
   async function setOffers(id, want) {
     var r = coll.sheet.r, l = lst.items.filter(function (x) { return x.id === id; })[0];
@@ -8116,19 +8123,18 @@ html.standalone #splash { display:flex; }
     }
     return '<h4 class="coll-h">Your listing</h4>' + mine.map(function (l) {
       var editing = lst.edit === l.id, hint = lstHint(r, l);
-      return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(saleMoney(l.v, l.c)) + '</strong> <span class="coll-note">' +
+      return '<div class="copy"><div class="line"><p class="copy-t"><strong>' + esc(saleMoney(l.v, l.c)) + '</strong>' + (l.ao ? ' <span class="offtag">\u00b7 Offers</span>' : "") + ' <span class="coll-note">' +
         esc(lstCond(l) + lstTag(l) + (l.at && saleWhen(l.at) ? " \u00b7 listed " + saleWhen(l.at) : "")) + "</span></p></div>" +
         // The two buttons sit on their own row under the price, half each, so they never run off the side
-        (editing ? "" : offersHtml(l)) +
         (editing ? "" : '<div class="lst-btns">' + flipBtn(l) + '<button class="btn mini" type="button" data-act="lstedit" data-id="' + esc(l.id) + '">Change price</button></div>') +
         (!editing && askHint(r, l, mine.length)
           ? '<p class="coll-note" style="margin:0 0 6px">Your asking price is ' + esc(saleMoney(askHint(r, l, mine.length), l.c)) + ". This listing has not changed. " +
             '<button class="linkbtn" type="button" data-act="lstedit" data-id="' + esc(l.id) + '" data-ask="' + esc(askHint(r, l, mine.length)) + '">Use it</button></p>'
           : "") +
         (editing
-          ? '<label class="field" style="margin-top:6px">New price</label><input id="lstPrice" inputmode="decimal" autocomplete="off" value="' +
+          ? '<label class="field" style="margin-top:6px">New price</label><div class="ask-row ask3"><input id="lstPrice" class="det-price" inputmode="decimal" autocomplete="off" value="' +
             esc(lst.typed !== undefined ? lst.typed : Number(l.v).toFixed(2)) + '">' +
-            (hint ? '<p class="coll-note">' + esc(hint) + "</p>" : "") +
+            '<span class="det-sugg">' + lstUseHtml(r, l) + "</span>" + offersBtn(l) + "</div>" +
             '<div class="btn-row"><button class="btn primary" type="button" data-act="lstsave" data-id="' + esc(l.id) + '" data-step="0">Update listing price</button>' +
             '<button class="btn" type="button" data-act="lstcancel">Cancel</button></div>'
           : "") + "</div>";
@@ -8335,6 +8341,11 @@ html.standalone #splash { display:flex; }
       paintListings();
       var f = $("lstPrice");
       if (f && f.focus) f.focus();
+      return;
+    }
+    if (act === "lstuse") {
+      var pf = $("lstPrice");
+      if (pf) { pf.value = Number(el.getAttribute("data-v")).toFixed(2); lst.typed = pf.value; pf.dispatchEvent(new Event("input", { bubbles: true })); }
       return;
     }
     if (act === "lstcancel") { lst.edit = ""; lst.typed = undefined; lst.note = ""; paintListings(); return; }
