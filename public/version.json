@@ -1,5 +1,5 @@
 {
-  "build": 243,
+  "build": 244,
   "date": "28 Dec 2026",
-  "notes": "Search fields: room is added below while typing, so Location can always reach the top of the screen."
+  "notes": "Typing in the search fields scrolls just past the camera button, then stays still."
 }
