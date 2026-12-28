@@ -1,5 +1,5 @@
 {
-  "build": 242,
+  "build": 243,
   "date": "28 Dec 2026",
-  "notes": "Typing in the search fields puts Location at the top of the screen once, then stays still."
+  "notes": "Search fields: room is added below while typing, so Location can always reach the top of the screen."
 }

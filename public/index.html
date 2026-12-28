@@ -747,6 +747,7 @@ input[type="checkbox"], input[type="radio"] { accent-color:var(--accent); }
 .vid svg { width:18px; height:18px; flex:none; fill:var(--accent); }
 .vid span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vid small { flex:none; color:var(--muted); font-size:13px; }
+html.typing body { padding-bottom: 75vh; }
 .inset-field:has(#location) { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 14px); }
 .vid.playing span { color:var(--accent); }
 .vid-player { position:relative; width:100%; aspect-ratio:16/9; margin:6px 0 8px; border-radius:10px; overflow:hidden; background:#000; }
@@ -4601,7 +4602,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 242";
+  var PAGE_BUILD = "11 Dec 2026, build 243";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -9299,9 +9300,17 @@ html.standalone #splash { display:flex; }
     window.scrollBy(0, Math.round(top - want));
   }
   var fieldWait = 0;
+  document.addEventListener("focusout", function () {
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (!(a && a.closest && a.closest("#fieldsSec"))) document.documentElement.classList.remove("typing");
+    }, 150);
+  });
   document.addEventListener("focusin", function (ev) {
     var el = ev.target;
     if (!el || !el.closest || !el.closest("#fieldsSec")) return;
+    // With no results below, the page is too short to scroll Location to the top, so add room under it while typing
+    document.documentElement.classList.add("typing");
     var vv = window.visualViewport, done = false;
     function settle() {
       clearTimeout(fieldWait);
