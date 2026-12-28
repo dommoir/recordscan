@@ -1,5 +1,5 @@
 {
-  "build": 237,
-  "date": "19 Dec 2026",
-  "notes": "Change price on a listing uses the same three-button row: new price, suggested at its grade, and Offers. The checkbox is gone; the price line shows Offers when on."
+  "build": 238,
+  "date": "28 Dec 2026",
+  "notes": "Posted orders show their postage QR while it is kept, with Reload QR to fetch an older one from Gmail (now looks back 60 days)."
 }

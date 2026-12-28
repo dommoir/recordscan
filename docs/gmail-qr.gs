@@ -42,7 +42,7 @@ function checkMail(opts) {
   opts = opts || {};
   var again = !!(opts.cd || opts.all), added = 0;
   var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
-  var threads = GmailApp.search('from:no-reply@royalmail.com subject:"Payment confirmation" ' + (again ? "" : '-label:"' + LABEL + '" ') + 'newer_than:7d');
+  var threads = GmailApp.search('from:no-reply@royalmail.com subject:"Payment confirmation" ' + (again ? "" : '-label:"' + LABEL + '" ') + (again ? 'newer_than:60d' : 'newer_than:7d'));   // Reload looks back 60 days
   Logger.log("Emails to look at: " + threads.length + " (site " + SITE + ")");
   threads.forEach(function (th) {
     var ok = true;
