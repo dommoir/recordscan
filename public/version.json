@@ -1,5 +1,5 @@
 {
-  "build": 241,
+  "build": 242,
   "date": "28 Dec 2026",
-  "notes": "Search fields: one steady move once the keyboard is up, clear of Safari's arrows-and-tick bar."
+  "notes": "Typing in the search fields puts Location at the top of the screen once, then stays still."
 }

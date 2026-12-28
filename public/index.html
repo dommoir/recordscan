@@ -747,6 +747,7 @@ input[type="checkbox"], input[type="radio"] { accent-color:var(--accent); }
 .vid svg { width:18px; height:18px; flex:none; fill:var(--accent); }
 .vid span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vid small { flex:none; color:var(--muted); font-size:13px; }
+.inset-field:has(#location) { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 14px); }
 .vid.playing span { color:var(--accent); }
 .vid-player { position:relative; width:100%; aspect-ratio:16/9; margin:6px 0 8px; border-radius:10px; overflow:hidden; background:#000; }
 .vid-player iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
@@ -4600,7 +4601,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 241";
+  var PAGE_BUILD = "11 Dec 2026, build 242";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -9286,15 +9287,16 @@ html.standalone #splash { display:flex; }
   $("manualBtn").addEventListener("click", logAnyway);
   $("clearBtn").addEventListener("click", clearAction);
   ["artist", "title", "label", "catno", "barcode"].forEach(function (k) { $(k).addEventListener("input", paintClear); });
-  // iPhone scrolls a field only just into view when the keyboard opens, which can leave it (and its label) under the top edge
-  // or behind Safari's arrows-and-tick bar. Wait until the keyboard has finished opening, then, only if the field is not
-  // comfortably clear, move it once, without animation, so the label sits near the top of what is left of the screen.
-  function keepFieldInView(el) {
-    var box = el.parentNode || el, vv = window.visualViewport;
-    var h = vv ? vv.height : window.innerHeight, off = vv ? vv.offsetTop : 0;
-    var r = box.getBoundingClientRect(), top = r.top - off;
-    if (top >= 56 && top + r.height <= h - 64) return;   // 64 leaves room for the arrows-and-tick bar
-    window.scrollBy(0, Math.round(top - 72));
+  // Typing in the search fields: once the keyboard is up, the Location box goes to the top of the screen, which leaves
+  // every field and Search Discogs in view above the keyboard. Moving between fields after that changes nothing.
+  function keepFieldInView() {
+    var loc = $("location"), box = loc && loc.parentNode;
+    if (!box) return;
+    var want = parseFloat(window.getComputedStyle(box).scrollMarginTop) || 0;
+    var vv = window.visualViewport, off = vv ? vv.offsetTop : 0;
+    var top = box.getBoundingClientRect().top - off;
+    if (Math.abs(top - want) <= 8) return;
+    window.scrollBy(0, Math.round(top - want));
   }
   var fieldWait = 0;
   document.addEventListener("focusin", function (ev) {
@@ -9307,7 +9309,7 @@ html.standalone #splash { display:flex; }
         if (done) return;
         done = true;
         if (vv) vv.removeEventListener("resize", settle);
-        if (document.activeElement === el) keepFieldInView(el);
+        if (document.activeElement === el) keepFieldInView();
       }, 220);
     }
     if (vv) vv.addEventListener("resize", settle);
