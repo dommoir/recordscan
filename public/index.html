@@ -747,7 +747,10 @@ input[type="checkbox"], input[type="radio"] { accent-color:var(--accent); }
 .vid svg { width:18px; height:18px; flex:none; fill:var(--accent); }
 .vid span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vid small { flex:none; color:var(--muted); font-size:13px; }
-html.typing body { padding-bottom: 75vh; }
+  .sheet.top-sheet { top: 0; bottom: auto; border-radius: 0 0 16px 16px; padding-top: env(safe-area-inset-top, 0px); padding-bottom: 0; max-height: 75vh; max-height: 75dvh; animation: sheetDown 0.2s ease; }
+  @keyframes sheetDown { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .sheet.top-sheet { animation: none; } }
+  #hsBody #fieldsSec { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .vid.playing span { color:var(--accent); }
 .vid-player { position:relative; width:100%; aspect-ratio:16/9; margin:6px 0 8px; border-radius:10px; overflow:hidden; background:#000; }
 .vid-player iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
@@ -1297,11 +1300,11 @@ html.standalone #splash { display:flex; }
 
   <section id="fieldsSec" class="identify-panel">
     <div class="grid2">
-      <div class="full"><label class="field" for="artist">Artist</label><input id="artist" autocomplete="off" autocorrect="off" spellcheck="false"></div>
-      <div class="full"><label class="field" for="title">Title</label><input id="title" autocomplete="off" autocorrect="off" spellcheck="false"></div>
-      <div><label class="field" for="label">Label</label><input id="label" autocomplete="off" autocorrect="off" spellcheck="false"></div>
-      <div><label class="field" for="catno">Catalogue number</label><input id="catno" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters"></div>
-      <div class="full"><label class="field" for="barcode">Barcode</label><input id="barcode" inputmode="numeric" autocomplete="off" placeholder="Optional: the number under the bars"></div>
+      <div class="full"><label class="field" for="artist">Artist</label><input id="artist" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
+      <div class="full"><label class="field" for="title">Title</label><input id="title" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
+      <div><label class="field" for="label">Label</label><input id="label" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
+      <div><label class="field" for="catno">Catalogue number</label><input id="catno" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" enterkeyhint="search"></div>
+      <div class="full"><label class="field" for="barcode">Barcode</label><input id="barcode" inputmode="numeric" autocomplete="off" enterkeyhint="search" placeholder="Optional: the number under the bars"></div>
     </div>
     <div class="row-ib">
       <button class="btn primary withic" id="searchBtn" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><span class="lbl">Search Discogs</span></button>
@@ -1572,6 +1575,14 @@ html.standalone #splash { display:flex; }
     <button class="sheet-done" id="msgDone" type="button" aria-label="Close messages" title="Close"></button>
   </div>
   <div class="sheet-body" id="msgBody"></div>
+</div>
+<div class="sheet-back" id="hsBack" hidden></div>
+<div class="sheet top-sheet" id="hsSheet" role="dialog" aria-modal="true" aria-labelledby="hsTitle" hidden>
+  <div class="sheet-head">
+    <div class="sheet-title" id="hsTitle">Search Discogs</div>
+    <button class="sheet-done" id="hsDone" type="button" aria-label="Done" title="Done"></button>
+  </div>
+  <div class="sheet-body" id="hsBody"></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -4601,7 +4612,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 244";
+  var PAGE_BUILD = "11 Dec 2026, build 245";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -9287,41 +9298,60 @@ html.standalone #splash { display:flex; }
   $("manualBtn").addEventListener("click", logAnyway);
   $("clearBtn").addEventListener("click", clearAction);
   ["artist", "title", "label", "catno", "barcode"].forEach(function (k) { $(k).addEventListener("input", paintClear); });
-  // Typing in the search fields: once the keyboard is up, scroll just far enough to hide the camera button, which leaves
-  // Location, every field and Search Discogs in view above the keyboard. Moving between fields after that changes nothing.
-  function keepFieldInView() {
-    var cam = document.querySelector(".snap-wrap");
-    if (!cam) return;
-    var vv = window.visualViewport, off = vv ? vv.offsetTop : 0;
-    var gap = cam.getBoundingClientRect().bottom - off;   // where the camera's bottom edge sits on screen
-    if (Math.abs(gap) <= 8) return;
-    window.scrollBy(0, Math.round(gap));
+  // Typing in the search fields happens in a panel pinned to the top of the screen. The page underneath is held still,
+  // so Safari has nothing to scroll when the keyboard opens. The fields themselves move into the panel and back, so
+  // whatever a scan filled in, and every button, keeps working as before.
+  var hs = { on: false, y: 0, mark: null };
+  function hsOpen(focusEl) {
+    if (hs.on) { if (focusEl) focusEl.focus(); return; }
+    var f = $("fieldsSec");
+    hs.mark = document.createComment("fields");
+    f.parentNode.insertBefore(hs.mark, f);
+    $("hsBody").appendChild(f);
+    hs.y = window.scrollY || 0;
+    document.body.style.top = "-" + hs.y + "px";
+    document.body.classList.add("modal-open");
+    $("hsSheet").hidden = false; $("hsBack").hidden = false;
+    hs.on = true;
+    if (focusEl) focusEl.focus();
   }
-  var fieldWait = 0;
-  document.addEventListener("focusout", function () {
-    setTimeout(function () {
-      var a = document.activeElement;
-      if (!(a && a.closest && a.closest("#fieldsSec"))) document.documentElement.classList.remove("typing");
-    }, 150);
-  });
+  function hsClose() {
+    if (!hs.on) return;
+    hs.on = false;
+    var a = document.activeElement;
+    if (a && a.blur && a.closest && a.closest("#fieldsSec")) a.blur();
+    var f = $("fieldsSec");
+    if (hs.mark && hs.mark.parentNode) { hs.mark.parentNode.insertBefore(f, hs.mark); hs.mark.remove(); }
+    hs.mark = null;
+    $("hsSheet").hidden = true; $("hsBack").hidden = true;
+    document.body.classList.remove("modal-open"); document.body.style.top = "";
+    window.scrollTo(0, hs.y);
+  }
+  // A tap on a field in the page opens the panel and puts the cursor in that field, in the same tap, so the keyboard comes up
+  var hsTouch = null;
+  document.addEventListener("touchstart", function (ev) { var t = ev.touches && ev.touches[0]; hsTouch = t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+  document.addEventListener("touchend", function (ev) {
+    var el = ev.target, t = ev.changedTouches && ev.changedTouches[0];
+    if (hs.on || !el || !el.closest || el.tagName !== "INPUT" || !el.closest("#fieldsSec")) return;
+    if (!hsTouch || !t || Math.abs(t.clientX - hsTouch.x) > 10 || Math.abs(t.clientY - hsTouch.y) > 10) return;   // a scroll, not a tap
+    ev.preventDefault();
+    hsOpen(el);
+  }, { passive: false });
+  // Anything else that lands in a field (a keyboard, a mouse) opens it too
   document.addEventListener("focusin", function (ev) {
     var el = ev.target;
-    if (!el || !el.closest || !el.closest("#fieldsSec")) return;
-    // With no results below, the page is too short to scroll Location to the top, so add room under it while typing
-    document.documentElement.classList.add("typing");
-    var vv = window.visualViewport, done = false;
-    function settle() {
-      clearTimeout(fieldWait);
-      fieldWait = setTimeout(function () {
-        if (done) return;
-        done = true;
-        if (vv) vv.removeEventListener("resize", settle);
-        if (document.activeElement === el) keepFieldInView();
-      }, 220);
-    }
-    if (vv) vv.addEventListener("resize", settle);
-    settle();
-    setTimeout(function () { if (!done) settle(); }, 700);
+    if (hs.on || !el || !el.closest || el.tagName !== "INPUT" || !el.closest("#fieldsSec")) return;
+    hsOpen(el);
+  });
+  $("hsDone").innerHTML = ico("check");
+  $("hsDone").addEventListener("click", hsClose);
+  $("hsBack").addEventListener("click", hsClose);
+  // Search and Clear close the panel first, so the results show on the page
+  $("searchBtn").addEventListener("click", hsClose, true);
+  document.addEventListener("keydown", function (ev) {
+    if (!hs.on) return;
+    if (ev.key === "Escape") hsClose();
+    if (ev.key === "Enter" && ev.target && ev.target.closest && ev.target.closest("#fieldsSec")) { ev.preventDefault(); $("searchBtn").click(); }
   });
 
   $("csvlink").addEventListener("click", function (ev) {
