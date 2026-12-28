@@ -4624,7 +4624,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 248";
+  var PAGE_BUILD = "11 Dec 2026, build 250";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -7030,7 +7030,7 @@ html.standalone #splash { display:flex; }
         (ord.qrErr ? '<p class="ord-err">' + esc(ord.qrErr) + "</p>" : "");
     }
     return (sales.cd ? "<h5>Click &amp; Drop</h5>" + (ord.cdMsg ? '<p style="margin:0 0 6px">' + ord.cdMsg + "</p>" : '<p class="muted" style="margin:0 0 6px">See if the postage is bought and the tracking number is in.</p>') +
-        '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordcdcheck" data-oid="' + esc(oid) + '"' + (ord.cdBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.cdBusy ? "Checking..." : "Check Click &amp; Drop") + "</button></div>" : "") +
+        '<div class="ord-btns"><button class="btn withic" type="button" data-act="ordcdcheck" data-oid="' + esc(oid) + '"' + (ord.cdBusy ? " disabled" : "") + ">" + ico("refresh") + (ord.cdBusy ? "Checking..." : "Check Click &amp; Drop") + "</button>" + cdOpenHtml(oid) + "</div>" : "") +
       "<h5>Postage QR code</h5>" +
       (has ? (ord.qrMeta && ord.qrMeta.stamp ? '<div class="qr-card"><b>Order ' + esc(oid) + "</b>" + (ord.qrCd ? "<span>Click &amp; Drop " + esc(ord.qrCd) + "</span>" : "") + '<img alt="Royal Mail QR code for this order" src="' + ord.qr + '">' +
           (ord.qrMeta.service || ord.qrMeta.cost ? "<small>" + esc([ord.qrMeta.service, ord.qrMeta.cost ? "\u00a3" + ord.qrMeta.cost : ""].filter(Boolean).join(" - ")) + "</small>" : "") + (ord.qrMeta.postBy ? "<small><b>Post by " + esc(ord.qrMeta.postBy) + "</b></small>" : "") + "</div>"
@@ -7315,6 +7315,18 @@ html.standalone #splash { display:flex; }
   }
   function cndIds() { return sales.orders.filter(function (o) { var g = stageOf(o.st); return g === "progress" || g === "sold"; }).map(function (o) { return o.id; }); }
   // Orders already on Click & Drop (sent from any device, or exported from this one) are past this step: the next one is dispatch
+  // Open Click & Drop's orders page in Safari. It copies the order number on the way, ready to paste into their search,
+  // as Click & Drop has no link that opens one order.
+  var CD_ORDERS = "https://business.parcel.royalmail.com/orders/";
+  function cdOpenHtml(oid) {
+    return '<a class="btn withic" style="text-decoration:none" href="' + CD_ORDERS + '" target="_blank" rel="noopener" data-cdopen="' + esc(oid) + '">' + ico("ext") + "Open Click &amp; Drop</a>";
+  }
+  document.addEventListener("click", function (ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest("a[data-cdopen]") : null;
+    if (!a) return;
+    var id = a.getAttribute("data-cdopen");
+    copyToClipboard(id).then(function (ok) { if (ok) toast("Order " + id + " copied. Paste it into Click & Drop's search."); });
+  });
   function onCd(id) { return !!((sales.cdSent && sales.cdSent[id]) || exportedMap()[id]); }
   function cndNewIds() { return cndIds().filter(function (id) { return !onCd(id); }); }
   function cndPicked() { return cndNewIds().filter(function (id) { return cnd.sel[id]; }); }
