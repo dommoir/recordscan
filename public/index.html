@@ -3243,6 +3243,13 @@ html.standalone #splash { display:flex; }
     var m = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(String(u || ""));
     return m ? m[1] : "";
   }
+  // Settings: start videos on the first tap. A phone only lets a video inside a page start by itself when it is silent.
+  function vidQuick() { try { return localStorage.getItem("rs_vidquick") === "1"; } catch (e) { return false; } }
+  document.addEventListener("change", function (ev) {
+    if (!ev.target || ev.target.id !== "vidQuick") return;
+    try { localStorage.setItem("rs_vidquick", ev.target.checked ? "1" : "0"); } catch (e) {}
+    toast(ev.target.checked ? "Videos start on the first tap, silent. Tap again for sound." : "Videos start the usual way.");
+  });
   // Tap a video: it plays under its row, in the app. Tap it again to close. Only one plays at a time.
   document.addEventListener("click", function (ev) {
     var a = ev.target && ev.target.closest ? ev.target.closest("a.vid[data-yt]") : null;
@@ -3255,7 +3262,7 @@ html.standalone #splash { display:flex; }
     var box = document.createElement("div");
     box.className = "vid-player";
     box.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(a.getAttribute("data-yt")) +
-      '?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+      '?autoplay=1&playsinline=1&rel=0&modestbranding=1' + (vidQuick() ? "&mute=1" : "") + '" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
     a.after(box);
     a.classList.add("playing");
   });
@@ -4624,7 +4631,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 248";
+  var PAGE_BUILD = "11 Dec 2026, build 249";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5697,6 +5704,8 @@ html.standalone #splash { display:flex; }
       '<div id="alertsBlock">' + alertsHtml() + '</div>' +
       '<div id="listingsBlock">' + listingsSettingsHtml() + '</div>' +
       '<h4 class="coll-h" style="margin-top:14px">Appearance</h4>' + themeHtml() +
+      '<label class="offers-row"><input type="checkbox" id="vidQuick"' + (vidQuick() ? " checked" : "") + "> Play videos on the first tap</label>" +
+      '<p class="coll-note" style="margin-top:2px">Videos start straight away but silent, as your phone only allows that. Tap the video once for sound.</p>' +
       postHtml() +
       '<h4 class="coll-h" style="margin-top:14px">Face ID unlock</h4>' +
       (keys.length ? keys.map(function (k) {
