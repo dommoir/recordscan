@@ -1102,7 +1102,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 236";
+const SERVER_BUILD = "11 Dec 2026, build 238";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -3211,7 +3211,7 @@ async function gmailReload(order) {
   const res = await httpJson(base + (base.includes("?") ? "&" : "?") + q, { timeoutMs: 25000 });
   if (res.status !== 200) throw new ApiError("The Gmail script did not answer: " + why(res.status) + ".", 502);
   const added = Number(res.data && res.data.added) || 0;
-  if (!added) throw new ApiError("No Royal Mail email for that order in the last 7 days.", 404);
+  if (!added) throw new ApiError("No Royal Mail email for that order in the last 60 days.", 404);
   return { ok: true, added };
 }
 
