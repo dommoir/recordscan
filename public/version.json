@@ -1,5 +1,5 @@
 {
-  "build": 246,
+  "build": 247,
   "date": "28 Dec 2026",
-  "notes": "Every drop-down uses the app's own picker, even inside a record. Collection rows show Listed and the listing price for a listed copy instead of its plan."
+  "notes": "Picker no longer opens the phone's menu after closing. Adding missing records checks Discogs first, and Collection offers to remove copies that were added twice."
 }
