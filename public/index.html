@@ -747,6 +747,9 @@ input[type="checkbox"], input[type="radio"] { accent-color:var(--accent); }
 .vid svg { width:18px; height:18px; flex:none; fill:var(--accent); }
 .vid span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vid small { flex:none; color:var(--muted); font-size:13px; }
+.vid.playing span { color:var(--accent); }
+.vid-player { position:relative; width:100%; aspect-ratio:16/9; margin:6px 0 8px; border-radius:10px; overflow:hidden; background:#000; }
+.vid-player iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
 
 /* Digital copy tracker */
 .dprog { display:flex; align-items:center; gap:10px; margin:0 0 10px; font-size:13px; color:var(--muted); }
@@ -3211,6 +3214,27 @@ html.standalone #splash { display:flex; }
   }
 
   var VIDS_SHOWN = 4;
+  // A YouTube link's video id, so it can play here instead of opening YouTube
+  function ytId(u) {
+    var m = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(String(u || ""));
+    return m ? m[1] : "";
+  }
+  // Tap a video: it plays under its row, in the app. Tap it again to close. Only one plays at a time.
+  document.addEventListener("click", function (ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest("a.vid[data-yt]") : null;
+    if (!a) return;
+    ev.preventDefault();
+    var next = a.nextElementSibling, mine = next && next.classList.contains("vid-player");
+    document.querySelectorAll(".vid-player").forEach(function (p) { p.remove(); });
+    document.querySelectorAll("a.vid.playing").forEach(function (x) { x.classList.remove("playing"); });
+    if (mine) return;
+    var box = document.createElement("div");
+    box.className = "vid-player";
+    box.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(a.getAttribute("data-yt")) +
+      '?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+    a.after(box);
+    a.classList.add("playing");
+  });
 
   function digitalHtml(r, d, open) {
     var q = encodeURIComponent(digitalQuery(r));
@@ -3224,7 +3248,8 @@ html.standalone #splash { display:flex; }
     };
     var play = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5L8 5.5Z"/></svg>';
     var vidRow = function (v) {
-      return '<a class="vid" href="' + esc(v.uri) + '" target="_blank" rel="noopener noreferrer">' + play +
+      var yt = ytId(v.uri);
+      return '<a class="vid" href="' + esc(v.uri) + '"' + (yt ? ' data-yt="' + esc(yt) + '"' : "") + ' target="_blank" rel="noopener noreferrer">' + play +
         '<span>' + esc(v.title || "Video") + '</span><small>' + esc(mmss(v.duration)) + '</small></a>';
     };
     var extra = vids.length - VIDS_SHOWN;
@@ -4575,7 +4600,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 238";
+  var PAGE_BUILD = "11 Dec 2026, build 239";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");

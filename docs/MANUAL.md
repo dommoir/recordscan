@@ -90,13 +90,38 @@ Paste each value with no spaces before or after, and no quote marks.
 
 **Optional settings**
 
+You only need these for the features you use. Leave any of them out and the app works without that feature. Add or change one, then deploy again so Netlify picks it up.
+
+*Selling and posting* - only if you sell on Discogs and post with Royal Mail
+
 | Name | What it does |
 | --- | --- |
+| `CLICKDROP_API_KEY` | Your Royal Mail Click & Drop key. Sends orders to Click & Drop and spots when they are despatched. Skip it if you do not post with Click & Drop. See [Click & Drop direct](#click--drop-direct-optional) |
 | `CURRENCY` | Currency for prices, for example `GBP`, `USD` or `EUR`. Defaults to GBP |
 | `ADD_TO_DISCOGS_DEFAULT` | Set to `true` to tick "Add to Discogs" automatically |
+
+*Timer, alerts and email* - only if you want sale alerts and automatic checks
+
+| Name | What it does |
+| --- | --- |
+| `CRON_KEY` | A long random string of your own. Lets the timer (cron-job.org) and the Gmail script talk to your copy. Needed for sale alerts, auto-despatch and QR emails. See [Set up the ten-minute timer](#set-up-the-ten-minute-timer) |
+| `GMAIL_SCRIPT_URL` | The web app address of your Gmail script, so the app can ask for new Royal Mail QR emails when it opens. Needs `CRON_KEY`. See [Royal Mail QR codes by email](#royal-mail-qr-codes-by-email-optional) |
+| `VAPID_SUBJECT` | Your email for phone alerts, written as `mailto:you@example.com`. Apple uses it to reach you if alerts go wrong. Defaults to your site address, which works for most people |
+
+*Fine tuning* - most people never touch these
+
+| Name | What it does |
+| --- | --- |
 | `CLAUDE_MODEL` | The model that reads photos. Defaults to `claude-haiku-5-5`, which is fast and cheap. Set it to `claude-sonnet-5-5` for a more careful read of hard labels |
-| `HELLO_COLLECT` | Set to `on` on the maker's own site only. It then stores the hellos that other copies send. Leave it unset on your own copy |
+| `PHOTO_SHORTEN` | Set to `off` to send full photo links in buyer messages instead of short is.gd ones |
+| `UPDATE_REPO` | Where the app looks for newer versions, for example `yourname/yourrepo`. Defaults to the original |
 | `HELLO_URL` | Where this copy sends its hello. Defaults to the maker's site |
+
+*Maker only* - leave this out of your own copy
+
+| Name | What it does |
+| --- | --- |
+| `HELLO_COLLECT` | Set to `on` on the maker's own site only. It then stores the hellos that other copies send |
 
 To hide the "Powered by Netlify" badge: **Project configuration** > **General** > **Powered by Netlify badge**.
 
