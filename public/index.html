@@ -4600,7 +4600,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 240";
+  var PAGE_BUILD = "11 Dec 2026, build 241";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -9286,19 +9286,33 @@ html.standalone #splash { display:flex; }
   $("manualBtn").addEventListener("click", logAnyway);
   $("clearBtn").addEventListener("click", clearAction);
   ["artist", "title", "label", "catno", "barcode"].forEach(function (k) { $(k).addEventListener("input", paintClear); });
-  // iPhone scrolls a field only just into view when the keyboard opens, which can leave it (and its label) hidden at the top.
-  // Once the keyboard is up, bring the field and its label to the upper third of what is left of the screen.
+  // iPhone scrolls a field only just into view when the keyboard opens, which can leave it (and its label) under the top edge
+  // or behind Safari's arrows-and-tick bar. Wait until the keyboard has finished opening, then, only if the field is not
+  // comfortably clear, move it once, without animation, so the label sits near the top of what is left of the screen.
   function keepFieldInView(el) {
     var box = el.parentNode || el, vv = window.visualViewport;
     var h = vv ? vv.height : window.innerHeight, off = vv ? vv.offsetTop : 0;
     var r = box.getBoundingClientRect(), top = r.top - off;
-    if (top >= 60 && top + r.height <= h - 8) return;
-    window.scrollBy({ top: top - Math.max(60, Math.round(h * 0.22)), behavior: calmMotion() ? "auto" : "smooth" });
+    if (top >= 56 && top + r.height <= h - 64) return;   // 64 leaves room for the arrows-and-tick bar
+    window.scrollBy(0, Math.round(top - 72));
   }
+  var fieldWait = 0;
   document.addEventListener("focusin", function (ev) {
     var el = ev.target;
     if (!el || !el.closest || !el.closest("#fieldsSec")) return;
-    setTimeout(function () { if (document.activeElement === el) keepFieldInView(el); }, 350);
+    var vv = window.visualViewport, done = false;
+    function settle() {
+      clearTimeout(fieldWait);
+      fieldWait = setTimeout(function () {
+        if (done) return;
+        done = true;
+        if (vv) vv.removeEventListener("resize", settle);
+        if (document.activeElement === el) keepFieldInView(el);
+      }, 220);
+    }
+    if (vv) vv.addEventListener("resize", settle);
+    settle();
+    setTimeout(function () { if (!done) settle(); }, 700);
   });
 
   $("csvlink").addEventListener("click", function (ev) {

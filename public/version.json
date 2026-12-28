@@ -1,5 +1,5 @@
 {
-  "build": 240,
+  "build": 241,
   "date": "28 Dec 2026",
-  "notes": "Search fields stay in view with their label when the keyboard opens, and no longer get word suggestions or autocorrect."
+  "notes": "Search fields: one steady move once the keyboard is up, clear of Safari's arrows-and-tick bar."
 }
