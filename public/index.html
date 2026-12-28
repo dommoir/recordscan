@@ -695,6 +695,7 @@ h1, .pin-card h2, .view-intro h2 { font-weight:600; letter-spacing:-.03em; }
 .inset-field > .pickbtn { padding:24px 13px 6px; min-height:52px; align-items:flex-end; }
 .inset-field > .pickbtn .pick-chev { align-self:center; }
 .pick-list { display:grid; gap:6px; }
+.pk-sheet .pick-list { padding-bottom:4px; }
 .pick-opt {
   display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; padding:10px 14px;
   border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink);
@@ -1009,6 +1010,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sales-list li.sale.st-shipped { --flag:#3fae6a; }
 .sales-list li.sale.st-x { --flag:#d9534f; }
 #mktBack { z-index:42; }
+#pkBack { z-index:52; }
+#pkSheet { z-index:53; max-height:80vh; max-height:80dvh; }
 #mktSheet { z-index:43; max-height:80vh; max-height:80dvh; }
 .sell-top { align-items:stretch; gap:8px; }
 .sell-top #sellSync { min-height:44px; height:auto; }
@@ -1575,6 +1578,14 @@ html.standalone #splash { display:flex; }
     <button class="sheet-done" id="msgDone" type="button" aria-label="Close messages" title="Close"></button>
   </div>
   <div class="sheet-body" id="msgBody"></div>
+</div>
+<div class="sheet-back" id="pkBack" hidden></div>
+<div class="sheet pk-sheet" id="pkSheet" role="dialog" aria-modal="true" aria-labelledby="pkTitle" hidden>
+  <div class="sheet-head">
+    <div class="sheet-title" id="pkTitle">Choose</div>
+    <button class="sheet-done" id="pkDone" type="button" aria-label="Close" title="Close"></button>
+  </div>
+  <div class="sheet-body" id="pkBody"></div>
 </div>
 <div class="sheet-back" id="hsBack" hidden></div>
 <div class="sheet top-sheet" id="hsSheet" role="dialog" aria-modal="true" aria-labelledby="hsTitle" hidden>
@@ -4612,7 +4623,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 245";
+  var PAGE_BUILD = "11 Dec 2026, build 246";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5007,7 +5018,12 @@ html.standalone #splash { display:flex; }
     var lab = [r.l, r.c].filter(Boolean).join(", ");
     var L = coll.logIdx[String(r.id)];
     var nCopies = coll.counts[String(r.id)] || 0;
-    var logLine = [nCopies > 1 ? nCopies + " copies" : "", L ? L.locs.join(", ") : "", L ? L.plans.join(", ") : "", rowValue(r) ? money0(rowValue(r)) : ""].filter(Boolean).join(" - ");
+    // Listed on Discogs beats the plan: a single copy that is listed reads "Listed £X" at its listing price, not "Keep"
+    var lk = listedKind(r), lp = lk === "lv" || lk === "dr" ? listingsFor(r).filter(function (l) { return lk === "dr" || l.st !== "Draft"; })[0] : null;
+    var plans = L ? L.plans.slice() : [];
+    if (lp && nCopies <= 1) plans = [];
+    var listedBit = lp ? (lk === "dr" ? "Draft " : "Listed ") + saleMoney(lp.v, lp.c) : "";
+    var logLine = [nCopies > 1 ? nCopies + " copies" : "", L ? L.locs.join(", ") : "", plans.join(", "), listedBit || (rowValue(r) ? money0(rowValue(r)) : "")].filter(Boolean).join(" - ");
     var tagLine = (r.s && r.s.length ? r.s : (r.g || [])).slice(0, 4).join(", ");
     var picking = coll.sel.on, picked = picking && coll.sel.ids[String(r.id)];
     var dbadge = digBadge(r);
@@ -5931,24 +5947,79 @@ html.standalone #splash { display:flex; }
     });
   }
 
+  // One picker for every drop-down in the app: our own list in a sheet, in place of the phone's menu. It sits above any
+  // other sheet, so a drop-down inside a record works too. Choosing sets the drop-down and tells the page, as the phone's menu would.
+  var pk = { sel: null, locked: false, y: 0 };
+  function pkLabel(sel) {
+    if (sel.id) { var l = document.querySelector('label[for="' + sel.id + '"]'); if (l) return l.textContent; }
+    var p = sel.previousElementSibling;
+    while (p && !(p.tagName === "LABEL")) p = p.previousElementSibling;
+    if (p) return p.textContent;
+    var box = sel.parentNode && sel.parentNode.querySelector ? sel.parentNode.querySelector("label") : null;
+    return box ? box.textContent : "";
+  }
   function openPicker(sel) {
-    coll.sheet.r = null;
-    $("sheetTitle").textContent = pickLabel(sel) || "Choose";
-    $("sheetBody").innerHTML = '<div class="pick-list" role="listbox">' + Array.prototype.map.call(sel.options, function (o, i) {
+    if (!sel || sel.disabled) return;
+    pk.sel = sel;
+    $("pkTitle").textContent = pkLabel(sel) || "Choose";
+    $("pkBody").innerHTML = '<div class="pick-list" role="listbox">' + Array.prototype.map.call(sel.options, function (o, i) {
       var on = i === sel.selectedIndex;
       return '<button type="button" class="pick-opt' + (on ? " on" : "") + (o.value === NEW_LOC ? " add" : "") + '" role="option" aria-selected="' + (on ? "true" : "false") +
-        '" data-act="pick" data-sel="' + esc(sel.id) + '" data-i="' + i + '"><span>' + esc(o.textContent) + '</span>' + (on ? CHECK : "") + '</button>';
+        '" data-pk="' + i + '"' + (o.disabled ? " disabled" : "") + '><span>' + esc(o.textContent) + '</span>' + (on ? CHECK : "") + '</button>';
     }).join("") + '</div>';
-    showSheet();
+    if (!document.body.classList.contains("modal-open")) {
+      pk.locked = true; pk.y = window.scrollY || 0;
+      document.body.style.top = "-" + pk.y + "px";
+      document.body.classList.add("modal-open");
+    } else pk.locked = false;
+    $("pkSheet").hidden = false; $("pkBack").hidden = false;
+    var on = $("pkBody").querySelector(".pick-opt.on");
+    $("pkBody").scrollTop = 0;
+    if (on && on.scrollIntoView) on.scrollIntoView({ block: "center" });
   }
-
-  function pickAction(el) {
-    var sel = $(el.getAttribute("data-sel"));
-    sel.selectedIndex = Number(el.getAttribute("data-i"));
-    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  function closePicker() {
+    if ($("pkSheet").hidden) return;
+    $("pkSheet").hidden = true; $("pkBack").hidden = true;
+    if (pk.locked) { document.body.classList.remove("modal-open"); document.body.style.top = ""; window.scrollTo(0, pk.y); }
+    pk.locked = false;
+    var sel = pk.sel; pk.sel = null;
+    if (sel && sel.focus && !sel.classList.contains("pick-native")) { try { sel.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  $("pkBody").addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("[data-pk]") : null;
+    if (!b || !pk.sel) return;
+    var sel = pk.sel, i = Number(b.getAttribute("data-pk"));
+    closePicker();
+    if (sel.selectedIndex !== i) {
+      sel.selectedIndex = i;
+      sel.dispatchEvent(new Event("input", { bubbles: true }));
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     syncPick(sel);
-    closeSheet();
+  });
+  $("pkDone").innerHTML = ico("x");
+  $("pkDone").addEventListener("click", closePicker);
+  $("pkBack").addEventListener("click", closePicker);
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !$("pkSheet").hidden) { ev.stopPropagation(); closePicker(); } }, true);
+  // Every ordinary drop-down opens our picker instead of the phone's menu. The tap is caught before the phone acts on it.
+  function pkTarget(ev) {
+    var t = ev.target;
+    return t && t.tagName === "SELECT" && !t.classList.contains("pick-native") && !t.multiple ? t : null;
   }
+  var pkTouch = null;
+  document.addEventListener("touchstart", function (ev) { var t = ev.touches && ev.touches[0]; pkTouch = t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true, capture: true });
+  document.addEventListener("touchend", function (ev) {
+    var sel = pkTarget(ev), t = ev.changedTouches && ev.changedTouches[0];
+    if (!sel) return;
+    ev.preventDefault();
+    if (!pkTouch || !t || Math.abs(t.clientX - pkTouch.x) > 10 || Math.abs(t.clientY - pkTouch.y) > 10) return;   // a scroll, not a tap
+    openPicker(sel);
+  }, { passive: false, capture: true });
+  document.addEventListener("mousedown", function (ev) { var sel = pkTarget(ev); if (sel) { ev.preventDefault(); openPicker(sel); } }, true);
+  document.addEventListener("keydown", function (ev) {
+    var sel = pkTarget(ev);
+    if (sel && (ev.key === "Enter" || ev.key === " " || ev.key === "ArrowDown") && $("pkSheet").hidden) { ev.preventDefault(); openPicker(sel); }
+  }, true);
 
   function syncDensity() {
     var v = $("collDensity").value;
