@@ -1,5 +1,5 @@
 {
-  "build": 238,
+  "build": 239,
   "date": "28 Dec 2026",
-  "notes": "Posted orders show their postage QR while it is kept, with Reload QR to fetch an older one from Gmail (now looks back 60 days)."
+  "notes": "Videos in Find a digital copy play in the app: tap one and it plays under its row."
 }
