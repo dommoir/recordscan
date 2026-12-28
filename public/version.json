@@ -1,5 +1,5 @@
 {
-  "build": 247,
+  "build": 248,
   "date": "28 Dec 2026",
-  "notes": "Picker no longer opens the phone's menu after closing. Adding missing records checks Discogs first, and Collection offers to remove copies that were added twice."
+  "notes": "Collection rows switch to Listed and the listing price as soon as your listings load, in step with the corner flag."
 }

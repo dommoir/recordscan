@@ -4624,7 +4624,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 247";
+  var PAGE_BUILD = "11 Dec 2026, build 248";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5012,6 +5012,18 @@ html.standalone #splash { display:flex; }
       (tagLine ? '<small class="tagline">' + esc(tagLine) + '</small>' : "") + '<small class="logline">' + esc(line) + '</small></span><span class="lstmark">Sold on Discogs</span></button></div></li>';
   }
 
+  // The orange line on a collection row: copies, shelf, plan and value. Listed on Discogs beats the plan: a single copy that
+  // is listed reads "Listed £X" at its listing price, not "Keep". Redrawn when the listings arrive (see markListed).
+  function rowLogLine(r) {
+    var L = coll.logIdx[String(r.id)], nCopies = coll.counts[String(r.id)] || 0;
+    var lk = listedKind(r), lp = lk === "lv" || lk === "dr" ? listingsFor(r).filter(function (l) { return lk === "dr" || l.st !== "Draft"; })[0] : null;
+    var plans = L ? L.plans.slice() : [];
+    if (lp && nCopies <= 1) plans = [];
+    else if (lp && plans.indexOf("Listed") === -1) plans.push("Listed");
+    var listedBit = lp && nCopies <= 1 ? (lk === "dr" ? "Draft " : "Listed ") + saleMoney(lp.v, lp.c) : "";
+    return [nCopies > 1 ? nCopies + " copies" : "", L ? L.locs.join(", ") : "", plans.join(", "), listedBit || (rowValue(r) ? money0(rowValue(r)) : "")].filter(Boolean).join(" - ");
+  }
+
   function rowHtml(r, i) {
     if (r.sold) return soldRowHtml(r, i);
     if (r.want) return wantRowHtml(r, i);
@@ -5019,12 +5031,7 @@ html.standalone #splash { display:flex; }
     var lab = [r.l, r.c].filter(Boolean).join(", ");
     var L = coll.logIdx[String(r.id)];
     var nCopies = coll.counts[String(r.id)] || 0;
-    // Listed on Discogs beats the plan: a single copy that is listed reads "Listed £X" at its listing price, not "Keep"
-    var lk = listedKind(r), lp = lk === "lv" || lk === "dr" ? listingsFor(r).filter(function (l) { return lk === "dr" || l.st !== "Draft"; })[0] : null;
-    var plans = L ? L.plans.slice() : [];
-    if (lp && nCopies <= 1) plans = [];
-    var listedBit = lp ? (lk === "dr" ? "Draft " : "Listed ") + saleMoney(lp.v, lp.c) : "";
-    var logLine = [nCopies > 1 ? nCopies + " copies" : "", L ? L.locs.join(", ") : "", plans.join(", "), listedBit || (rowValue(r) ? money0(rowValue(r)) : "")].filter(Boolean).join(" - ");
+    var logLine = rowLogLine(r);
     var tagLine = (r.s && r.s.length ? r.s : (r.g || [])).slice(0, 4).join(", ");
     var picking = coll.sel.on, picked = picking && coll.sel.ids[String(r.id)];
     var dbadge = digBadge(r);
@@ -8375,6 +8382,8 @@ html.standalone #splash { display:flex; }
       b.classList.toggle("dr", k === "dr");
       if (k && !m) { m = document.createElement("span"); m.className = "lstmark"; b.appendChild(m); }
       if (m) { if (k) m.textContent = markText(k); else m.parentNode.removeChild(m); }
+      var ll = b.querySelector("small.logline");
+      if (ll && r && !r.want) { var t = rowLogLine(r); if (t) ll.textContent = t; }
     });
   }
 
