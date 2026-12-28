@@ -1296,10 +1296,10 @@ html.standalone #splash { display:flex; }
 
   <section id="fieldsSec" class="identify-panel">
     <div class="grid2">
-      <div class="full"><label class="field" for="artist">Artist</label><input id="artist" autocomplete="off"></div>
-      <div class="full"><label class="field" for="title">Title</label><input id="title" autocomplete="off"></div>
-      <div><label class="field" for="label">Label</label><input id="label" autocomplete="off"></div>
-      <div><label class="field" for="catno">Catalogue number</label><input id="catno" autocomplete="off" autocapitalize="characters"></div>
+      <div class="full"><label class="field" for="artist">Artist</label><input id="artist" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+      <div class="full"><label class="field" for="title">Title</label><input id="title" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+      <div><label class="field" for="label">Label</label><input id="label" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+      <div><label class="field" for="catno">Catalogue number</label><input id="catno" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters"></div>
       <div class="full"><label class="field" for="barcode">Barcode</label><input id="barcode" inputmode="numeric" autocomplete="off" placeholder="Optional: the number under the bars"></div>
     </div>
     <div class="row-ib">
@@ -4600,7 +4600,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 239";
+  var PAGE_BUILD = "11 Dec 2026, build 240";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -9286,6 +9286,20 @@ html.standalone #splash { display:flex; }
   $("manualBtn").addEventListener("click", logAnyway);
   $("clearBtn").addEventListener("click", clearAction);
   ["artist", "title", "label", "catno", "barcode"].forEach(function (k) { $(k).addEventListener("input", paintClear); });
+  // iPhone scrolls a field only just into view when the keyboard opens, which can leave it (and its label) hidden at the top.
+  // Once the keyboard is up, bring the field and its label to the upper third of what is left of the screen.
+  function keepFieldInView(el) {
+    var box = el.parentNode || el, vv = window.visualViewport;
+    var h = vv ? vv.height : window.innerHeight, off = vv ? vv.offsetTop : 0;
+    var r = box.getBoundingClientRect(), top = r.top - off;
+    if (top >= 60 && top + r.height <= h - 8) return;
+    window.scrollBy({ top: top - Math.max(60, Math.round(h * 0.22)), behavior: calmMotion() ? "auto" : "smooth" });
+  }
+  document.addEventListener("focusin", function (ev) {
+    var el = ev.target;
+    if (!el || !el.closest || !el.closest("#fieldsSec")) return;
+    setTimeout(function () { if (document.activeElement === el) keepFieldInView(el); }, 350);
+  });
 
   $("csvlink").addEventListener("click", function (ev) {
     ev.preventDefault();
