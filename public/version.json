@@ -1,5 +1,5 @@
 {
-  "build": 248,
+  "build": 250,
   "date": "28 Dec 2026",
-  "notes": "Collection rows switch to Listed and the listing price as soon as your listings load, in step with the corner flag."
+  "notes": "Orders waiting in Click & Drop get Open Click & Drop, which copies the order number for their search."
 }
