@@ -695,6 +695,7 @@ h1, .pin-card h2, .view-intro h2 { font-weight:600; letter-spacing:-.03em; }
 .inset-field > .pickbtn { padding:24px 13px 6px; min-height:52px; align-items:flex-end; }
 .inset-field > .pickbtn .pick-chev { align-self:center; }
 .pick-list { display:grid; gap:6px; }
+.pk-sheet .pick-list { padding-bottom:4px; }
 .pick-opt {
   display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; padding:10px 14px;
   border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink);
@@ -747,6 +748,10 @@ input[type="checkbox"], input[type="radio"] { accent-color:var(--accent); }
 .vid svg { width:18px; height:18px; flex:none; fill:var(--accent); }
 .vid span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vid small { flex:none; color:var(--muted); font-size:13px; }
+  .sheet.top-sheet { top: 0; bottom: auto; border-radius: 0 0 16px 16px; padding-top: env(safe-area-inset-top, 0px); padding-bottom: 0; max-height: 75vh; max-height: 75dvh; animation: sheetDown 0.2s ease; }
+  @keyframes sheetDown { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .sheet.top-sheet { animation: none; } }
+  #hsBody #fieldsSec { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .vid.playing span { color:var(--accent); }
 .vid-player { position:relative; width:100%; aspect-ratio:16/9; margin:6px 0 8px; border-radius:10px; overflow:hidden; background:#000; }
 .vid-player iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
@@ -1005,6 +1010,8 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .sales-list li.sale.st-shipped { --flag:#3fae6a; }
 .sales-list li.sale.st-x { --flag:#d9534f; }
 #mktBack { z-index:42; }
+#pkBack { z-index:52; }
+#pkSheet { z-index:53; max-height:80vh; max-height:80dvh; }
 #mktSheet { z-index:43; max-height:80vh; max-height:80dvh; }
 .sell-top { align-items:stretch; gap:8px; }
 .sell-top #sellSync { min-height:44px; height:auto; }
@@ -1296,11 +1303,11 @@ html.standalone #splash { display:flex; }
 
   <section id="fieldsSec" class="identify-panel">
     <div class="grid2">
-      <div class="full"><label class="field" for="artist">Artist</label><input id="artist" autocomplete="off"></div>
-      <div class="full"><label class="field" for="title">Title</label><input id="title" autocomplete="off"></div>
-      <div><label class="field" for="label">Label</label><input id="label" autocomplete="off"></div>
-      <div><label class="field" for="catno">Catalogue number</label><input id="catno" autocomplete="off" autocapitalize="characters"></div>
-      <div class="full"><label class="field" for="barcode">Barcode</label><input id="barcode" inputmode="numeric" autocomplete="off" placeholder="Optional: the number under the bars"></div>
+      <div class="full"><label class="field" for="artist">Artist</label><input id="artist" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
+      <div class="full"><label class="field" for="title">Title</label><input id="title" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
+      <div><label class="field" for="label">Label</label><input id="label" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
+      <div><label class="field" for="catno">Catalogue number</label><input id="catno" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" enterkeyhint="search"></div>
+      <div class="full"><label class="field" for="barcode">Barcode</label><input id="barcode" inputmode="numeric" autocomplete="off" enterkeyhint="search" placeholder="Optional: the number under the bars"></div>
     </div>
     <div class="row-ib">
       <button class="btn primary withic" id="searchBtn" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><span class="lbl">Search Discogs</span></button>
@@ -1402,6 +1409,7 @@ html.standalone #splash { display:flex; }
     <input id="collSearch" type="search" placeholder="Search artist, title, label or style" aria-label="Search records" autocomplete="off">
     <div class="status" id="collStatus" role="status" aria-live="polite"></div>
     <div class="dup info" id="missBox" hidden></div>
+    <div class="dup info" id="dblBox" hidden></div>
 
     <div class="seg facet-seg" id="facetSeg" role="group" aria-label="View">
       <button class="seg-b on" type="button" data-facet="loc" aria-pressed="true">Locations</button>
@@ -1571,6 +1579,22 @@ html.standalone #splash { display:flex; }
     <button class="sheet-done" id="msgDone" type="button" aria-label="Close messages" title="Close"></button>
   </div>
   <div class="sheet-body" id="msgBody"></div>
+</div>
+<div class="sheet-back" id="pkBack" hidden></div>
+<div class="sheet pk-sheet" id="pkSheet" role="dialog" aria-modal="true" aria-labelledby="pkTitle" hidden>
+  <div class="sheet-head">
+    <div class="sheet-title" id="pkTitle">Choose</div>
+    <button class="sheet-done" id="pkDone" type="button" aria-label="Close" title="Close"></button>
+  </div>
+  <div class="sheet-body" id="pkBody"></div>
+</div>
+<div class="sheet-back" id="hsBack" hidden></div>
+<div class="sheet top-sheet" id="hsSheet" role="dialog" aria-modal="true" aria-labelledby="hsTitle" hidden>
+  <div class="sheet-head">
+    <div class="sheet-title" id="hsTitle">Search Discogs</div>
+    <button class="sheet-done" id="hsDone" type="button" aria-label="Done" title="Done"></button>
+  </div>
+  <div class="sheet-body" id="hsBody"></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -2765,7 +2789,7 @@ html.standalone #splash { display:flex; }
       coll.syncing = false;
       $("collRefresh").disabled = false;
       syncWants(true, true);   // Refresh from Discogs also refreshes your wants
-      try { renderMissing(); } catch (e) {}
+      try { renderMissing(); renderDoubles(); } catch (e) {}
     }
   }
 
@@ -4600,7 +4624,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 239";
+  var PAGE_BUILD = "11 Dec 2026, build 248";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -4817,7 +4841,7 @@ html.standalone #splash { display:flex; }
       renderColl();
       renderSell();
       paintSales();
-      try { renderMissing(); } catch (e2) {}
+      try { renderMissing(); renderDoubles(); } catch (e2) {}
     } catch (e) {
       coll.logError = true;
       renderFilters();
@@ -4988,6 +5012,18 @@ html.standalone #splash { display:flex; }
       (tagLine ? '<small class="tagline">' + esc(tagLine) + '</small>' : "") + '<small class="logline">' + esc(line) + '</small></span><span class="lstmark">Sold on Discogs</span></button></div></li>';
   }
 
+  // The orange line on a collection row: copies, shelf, plan and value. Listed on Discogs beats the plan: a single copy that
+  // is listed reads "Listed £X" at its listing price, not "Keep". Redrawn when the listings arrive (see markListed).
+  function rowLogLine(r) {
+    var L = coll.logIdx[String(r.id)], nCopies = coll.counts[String(r.id)] || 0;
+    var lk = listedKind(r), lp = lk === "lv" || lk === "dr" ? listingsFor(r).filter(function (l) { return lk === "dr" || l.st !== "Draft"; })[0] : null;
+    var plans = L ? L.plans.slice() : [];
+    if (lp && nCopies <= 1) plans = [];
+    else if (lp && plans.indexOf("Listed") === -1) plans.push("Listed");
+    var listedBit = lp && nCopies <= 1 ? (lk === "dr" ? "Draft " : "Listed ") + saleMoney(lp.v, lp.c) : "";
+    return [nCopies > 1 ? nCopies + " copies" : "", L ? L.locs.join(", ") : "", plans.join(", "), listedBit || (rowValue(r) ? money0(rowValue(r)) : "")].filter(Boolean).join(" - ");
+  }
+
   function rowHtml(r, i) {
     if (r.sold) return soldRowHtml(r, i);
     if (r.want) return wantRowHtml(r, i);
@@ -4995,7 +5031,7 @@ html.standalone #splash { display:flex; }
     var lab = [r.l, r.c].filter(Boolean).join(", ");
     var L = coll.logIdx[String(r.id)];
     var nCopies = coll.counts[String(r.id)] || 0;
-    var logLine = [nCopies > 1 ? nCopies + " copies" : "", L ? L.locs.join(", ") : "", L ? L.plans.join(", ") : "", rowValue(r) ? money0(rowValue(r)) : ""].filter(Boolean).join(" - ");
+    var logLine = rowLogLine(r);
     var tagLine = (r.s && r.s.length ? r.s : (r.g || [])).slice(0, 4).join(", ");
     var picking = coll.sel.on, picked = picking && coll.sel.ids[String(r.id)];
     var dbadge = digBadge(r);
@@ -5919,24 +5955,78 @@ html.standalone #splash { display:flex; }
     });
   }
 
+  // One picker for every drop-down in the app: our own list in a sheet, in place of the phone's menu. It sits above any
+  // other sheet, so a drop-down inside a record works too. Choosing sets the drop-down and tells the page, as the phone's menu would.
+  var pk = { sel: null, locked: false, y: 0 };
+  function pkLabel(sel) {
+    if (sel.id) { var l = document.querySelector('label[for="' + sel.id + '"]'); if (l) return l.textContent; }
+    var p = sel.previousElementSibling;
+    while (p && !(p.tagName === "LABEL")) p = p.previousElementSibling;
+    if (p) return p.textContent;
+    var box = sel.parentNode && sel.parentNode.querySelector ? sel.parentNode.querySelector("label") : null;
+    return box ? box.textContent : "";
+  }
   function openPicker(sel) {
-    coll.sheet.r = null;
-    $("sheetTitle").textContent = pickLabel(sel) || "Choose";
-    $("sheetBody").innerHTML = '<div class="pick-list" role="listbox">' + Array.prototype.map.call(sel.options, function (o, i) {
+    if (!sel || sel.disabled) return;
+    pk.sel = sel;
+    $("pkTitle").textContent = pkLabel(sel) || "Choose";
+    $("pkBody").innerHTML = '<div class="pick-list" role="listbox">' + Array.prototype.map.call(sel.options, function (o, i) {
       var on = i === sel.selectedIndex;
       return '<button type="button" class="pick-opt' + (on ? " on" : "") + (o.value === NEW_LOC ? " add" : "") + '" role="option" aria-selected="' + (on ? "true" : "false") +
-        '" data-act="pick" data-sel="' + esc(sel.id) + '" data-i="' + i + '"><span>' + esc(o.textContent) + '</span>' + (on ? CHECK : "") + '</button>';
+        '" data-pk="' + i + '"' + (o.disabled ? " disabled" : "") + '><span>' + esc(o.textContent) + '</span>' + (on ? CHECK : "") + '</button>';
     }).join("") + '</div>';
-    showSheet();
+    if (!document.body.classList.contains("modal-open")) {
+      pk.locked = true; pk.y = window.scrollY || 0;
+      document.body.style.top = "-" + pk.y + "px";
+      document.body.classList.add("modal-open");
+    } else pk.locked = false;
+    $("pkSheet").hidden = false; $("pkBack").hidden = false;
+    var on = $("pkBody").querySelector(".pick-opt.on");
+    $("pkBody").scrollTop = 0;
+    if (on && on.scrollIntoView) on.scrollIntoView({ block: "center" });
   }
-
-  function pickAction(el) {
-    var sel = $(el.getAttribute("data-sel"));
-    sel.selectedIndex = Number(el.getAttribute("data-i"));
-    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  function closePicker() {
+    if ($("pkSheet").hidden) return;
+    $("pkSheet").hidden = true; $("pkBack").hidden = true;
+    if (pk.locked) { document.body.classList.remove("modal-open"); document.body.style.top = ""; window.scrollTo(0, pk.y); }
+    pk.locked = false;
+    pk.sel = null;   // no focus back on the drop-down: on iPhone that opens the phone's own menu
+  }
+  $("pkBody").addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("[data-pk]") : null;
+    if (!b || !pk.sel) return;
+    var sel = pk.sel, i = Number(b.getAttribute("data-pk"));
+    closePicker();
+    if (sel.selectedIndex !== i) {
+      sel.selectedIndex = i;
+      sel.dispatchEvent(new Event("input", { bubbles: true }));
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     syncPick(sel);
-    closeSheet();
+  });
+  $("pkDone").innerHTML = ico("x");
+  $("pkDone").addEventListener("click", closePicker);
+  $("pkBack").addEventListener("click", closePicker);
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !$("pkSheet").hidden) { ev.stopPropagation(); closePicker(); } }, true);
+  // Every ordinary drop-down opens our picker instead of the phone's menu. The tap is caught before the phone acts on it.
+  function pkTarget(ev) {
+    var t = ev.target;
+    return t && t.tagName === "SELECT" && !t.classList.contains("pick-native") && !t.multiple ? t : null;
   }
+  var pkTouch = null;
+  document.addEventListener("touchstart", function (ev) { var t = ev.touches && ev.touches[0]; pkTouch = t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true, capture: true });
+  document.addEventListener("touchend", function (ev) {
+    var sel = pkTarget(ev), t = ev.changedTouches && ev.changedTouches[0];
+    if (!sel) return;
+    ev.preventDefault();
+    if (!pkTouch || !t || Math.abs(t.clientX - pkTouch.x) > 10 || Math.abs(t.clientY - pkTouch.y) > 10) return;   // a scroll, not a tap
+    openPicker(sel);
+  }, { passive: false, capture: true });
+  document.addEventListener("mousedown", function (ev) { var sel = pkTarget(ev); if (sel) { ev.preventDefault(); openPicker(sel); } }, true);
+  document.addEventListener("keydown", function (ev) {
+    var sel = pkTarget(ev);
+    if (sel && (ev.key === "Enter" || ev.key === " " || ev.key === "ArrowDown") && $("pkSheet").hidden) { ev.preventDefault(); openPicker(sel); }
+  }, true);
 
   function syncDensity() {
     var v = $("collDensity").value;
@@ -5992,16 +6082,54 @@ html.standalone #splash { display:flex; }
       miss.slice(0, 8).map(function (y) { return esc((y.artist || "") + " - " + (y.title || "") + " (" + (y.location || "") + ")"); }).join("<br>") + (miss.length > 8 ? "<br>and " + (miss.length - 8) + " more" : "") +
       '</p><button class="btn primary" type="button" id="missAdd">Add ' + (miss.length === 1 ? "it" : "them") + " to Discogs</button>";
     $("missAdd").onclick = async function () {
-      var b = this, all = missingFromDiscogs(), done = 0, bad = 0;
+      var b = this, all = missingFromDiscogs(), done = 0, bad = 0, already = 0;
       b.disabled = true;
       for (var i = 0; i < all.length; i += 15) {
         b.textContent = "Adding " + Math.min(i + 15, all.length) + " of " + all.length;
         try {
           var out = await api("/api/collection/addmissing", { items: all.slice(i, i + 15).map(function (y) { return { id: y.id, at: y.at }; }) });
-          (out.results || []).forEach(function (r) { if (r.status === "added") done++; else bad++; });
+          (out.results || []).forEach(function (r) { if (r.status === "added") done++; else if (r.status === "already") already++; else bad++; });
         } catch (e) { bad += Math.min(15, all.length - i); }
       }
-      toast(done + " added to Discogs." + (bad ? " " + bad + " could not be added." : ""));
+      toast((done ? done + " added to Discogs." : "Nothing needed adding.") + (already ? " " + already + " were already there." : "") + (bad ? " " + bad + " could not be added." : ""));
+      await syncCollection(true);
+    };
+  }
+  // Doubles: Discogs has more copies of a record than your shelves, and the extra ones were added in the last few days
+  // (the false "missing" list of 28 Dec added copies that were already there). Only the newest extras are taken off Discogs.
+  function doublesOnDiscogs() {
+    if (!coll.syncedAt) return [];
+    var since = Date.now() - 5 * 86400000, shelves = {}, out = [];
+    coll.log.forEach(function (y) { if (y.id && y.location !== "Wants" && y.status !== "sold" && !y.sold) shelves[y.id] = (shelves[y.id] || 0) + 1; });
+    var copies = {};
+    coll.items.forEach(function (c) { if (!isSoldCopy(c)) (copies[c.id] = copies[c.id] || []).push(c); });
+    Object.keys(copies).forEach(function (id) {
+      var list = copies[id], n = shelves[id] || 0;
+      if (!n || list.length <= n) return;
+      var fresh = list.filter(function (c) { return c.d && new Date(c.d).getTime() >= since; }).length;
+      var extra = Math.min(list.length - n, fresh);
+      if (extra > 0) out.push({ id: id, extra: extra, name: (list[0].a || "") + " - " + (list[0].t || "") });
+    });
+    return out;
+  }
+  function renderDoubles() {
+    var box = $("dblBox"), list = doublesOnDiscogs();
+    if (!list.length) { box.hidden = true; box.innerHTML = ""; return; }
+    var n = list.reduce(function (t, x) { return t + x.extra; }, 0);
+    box.hidden = false;
+    box.innerHTML = "<p><strong>" + plural(n, "copy is", "copies are") + " on Discogs twice.</strong> Your shelves have fewer copies than Discogs for these, and the extra ones were added in the last few days:</p><p class=\"coll-note\">" +
+      list.slice(0, 8).map(function (x) { return esc(x.name); }).join("<br>") + (list.length > 8 ? "<br>and " + (list.length - 8) + " more" : "") +
+      '</p><p class="coll-note">Your locations and conditions here stay as they are. Only the newest extra copies come off Discogs.</p><button class="btn primary" type="button" id="dblFix">Remove ' + (n === 1 ? "the extra copy" : "the " + n + " extra copies") + "</button>";
+    $("dblFix").onclick = async function () {
+      var b = this, all = doublesOnDiscogs(), gone = 0;
+      b.disabled = true; b.textContent = "Removing";
+      for (var i = 0; i < all.length; i += 20) {
+        try {
+          var out = await api("/api/collection/doubles", { ids: all.slice(i, i + 20).map(function (x) { return x.id; }) });
+          (out.results || []).forEach(function (r) { gone += r.removed || 0; });
+        } catch (e) {}
+      }
+      toast(gone ? plural(gone, "extra copy", "extra copies") + " taken off Discogs." : "Nothing was removed.");
       await syncCollection(true);
     };
   }
@@ -8254,6 +8382,8 @@ html.standalone #splash { display:flex; }
       b.classList.toggle("dr", k === "dr");
       if (k && !m) { m = document.createElement("span"); m.className = "lstmark"; b.appendChild(m); }
       if (m) { if (k) m.textContent = markText(k); else m.parentNode.removeChild(m); }
+      var ll = b.querySelector("small.logline");
+      if (ll && r && !r.want) { var t = rowLogLine(r); if (t) ll.textContent = t; }
     });
   }
 
@@ -9286,6 +9416,61 @@ html.standalone #splash { display:flex; }
   $("manualBtn").addEventListener("click", logAnyway);
   $("clearBtn").addEventListener("click", clearAction);
   ["artist", "title", "label", "catno", "barcode"].forEach(function (k) { $(k).addEventListener("input", paintClear); });
+  // Typing in the search fields happens in a panel pinned to the top of the screen. The page underneath is held still,
+  // so Safari has nothing to scroll when the keyboard opens. The fields themselves move into the panel and back, so
+  // whatever a scan filled in, and every button, keeps working as before.
+  var hs = { on: false, y: 0, mark: null };
+  function hsOpen(focusEl) {
+    if (hs.on) { if (focusEl) focusEl.focus(); return; }
+    var f = $("fieldsSec");
+    hs.mark = document.createComment("fields");
+    f.parentNode.insertBefore(hs.mark, f);
+    $("hsBody").appendChild(f);
+    hs.y = window.scrollY || 0;
+    document.body.style.top = "-" + hs.y + "px";
+    document.body.classList.add("modal-open");
+    $("hsSheet").hidden = false; $("hsBack").hidden = false;
+    hs.on = true;
+    if (focusEl) focusEl.focus();
+  }
+  function hsClose() {
+    if (!hs.on) return;
+    hs.on = false;
+    var a = document.activeElement;
+    if (a && a.blur && a.closest && a.closest("#fieldsSec")) a.blur();
+    var f = $("fieldsSec");
+    if (hs.mark && hs.mark.parentNode) { hs.mark.parentNode.insertBefore(f, hs.mark); hs.mark.remove(); }
+    hs.mark = null;
+    $("hsSheet").hidden = true; $("hsBack").hidden = true;
+    document.body.classList.remove("modal-open"); document.body.style.top = "";
+    window.scrollTo(0, hs.y);
+  }
+  // A tap on a field in the page opens the panel and puts the cursor in that field, in the same tap, so the keyboard comes up
+  var hsTouch = null;
+  document.addEventListener("touchstart", function (ev) { var t = ev.touches && ev.touches[0]; hsTouch = t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+  document.addEventListener("touchend", function (ev) {
+    var el = ev.target, t = ev.changedTouches && ev.changedTouches[0];
+    if (hs.on || !el || !el.closest || el.tagName !== "INPUT" || !el.closest("#fieldsSec")) return;
+    if (!hsTouch || !t || Math.abs(t.clientX - hsTouch.x) > 10 || Math.abs(t.clientY - hsTouch.y) > 10) return;   // a scroll, not a tap
+    ev.preventDefault();
+    hsOpen(el);
+  }, { passive: false });
+  // Anything else that lands in a field (a keyboard, a mouse) opens it too
+  document.addEventListener("focusin", function (ev) {
+    var el = ev.target;
+    if (hs.on || !el || !el.closest || el.tagName !== "INPUT" || !el.closest("#fieldsSec")) return;
+    hsOpen(el);
+  });
+  $("hsDone").innerHTML = ico("check");
+  $("hsDone").addEventListener("click", hsClose);
+  $("hsBack").addEventListener("click", hsClose);
+  // Search and Clear close the panel first, so the results show on the page
+  $("searchBtn").addEventListener("click", hsClose, true);
+  document.addEventListener("keydown", function (ev) {
+    if (!hs.on) return;
+    if (ev.key === "Escape") hsClose();
+    if (ev.key === "Enter" && ev.target && ev.target.closest && ev.target.closest("#fieldsSec")) { ev.preventDefault(); $("searchBtn").click(); }
+  });
 
   $("csvlink").addEventListener("click", function (ev) {
     ev.preventDefault();

@@ -1102,7 +1102,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 239";
+const SERVER_BUILD = "11 Dec 2026, build 248";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -1641,6 +1641,17 @@ async function updateLogRow(id, at, location) {
 }
 
 // Shelf entries the phone found missing from your Discogs collection: add each one, with its condition and notes.
+// The copies of a release in the Discogs collection that are not in the Sold folder, newest last
+async function liveCopies(rid) {
+  const user = await discogsUsername();
+  const found = await httpJson(`https://api.discogs.com/users/${user}/collection/releases/${rid}`, { headers: discogsHeaders() });
+  if (found.status === 404) return [];
+  if (found.status !== 200) return null;
+  const sold = await soldFolderId(false).catch(() => 0);
+  return (found.data.releases || []).filter((x) => !sold || Number(x.folder_id) !== Number(sold))
+    .sort((p, q) => String(p.date_added).localeCompare(String(q.date_added)));
+}
+
 async function addMissing(list) {
   const items = Array.isArray(list) ? list.slice(0, 15) : [];
   const rows = await readLog();
@@ -1648,6 +1659,10 @@ async function addMissing(list) {
   for (const it of items) {
     const row = rows.find((r) => r.discogs_id === str(it.id) && r.logged_at === str(it.at) && isOwned(r));
     if (!row) { out.push({ id: it.id, at: it.at, status: "not found" }); continue; }
+    // Ask Discogs itself before adding: the phone's copy of the collection can be out of date, which made false "missing" records
+    const have = await liveCopies(row.discogs_id);
+    const shelves = rows.filter((r) => r.discogs_id === row.discogs_id && isOwned(r)).length;
+    if (have && have.length >= shelves) { row.in_discogs_collection = "already"; out.push({ id: it.id, at: it.at, status: "already" }); continue; }
     try {
       const added = await addToCollection(row.discogs_id, { condition: str(row.condition), sleeve: str(row.sleeve_condition), notes: commentsOf(row.notes) });
       row.in_discogs_collection = added.status;
@@ -1655,6 +1670,30 @@ async function addMissing(list) {
     } catch (e) { out.push({ id: it.id, at: it.at, status: "failed (" + e.message + ")" }); }
   }
   await saveLog(rows);
+  return { ok: true, results: out };
+}
+
+// Undo doubles: where Discogs holds more copies of a release than your shelves do, take off the newest extra copies,
+// but only ones added in the last few days, so an older copy you keep on Discogs alone is never touched. The log is left as it is.
+async function removeDoubles(ids) {
+  const list = Array.isArray(ids) ? ids.slice(0, 20).map(str).filter(Boolean) : [];
+  const rows = await readLog();
+  const user = await discogsUsername();
+  const since = new Date(Date.now() - 5 * 86400000).toISOString();
+  const out = [];
+  for (const rid of list) {
+    const have = await liveCopies(rid);
+    if (!have) { out.push({ id: rid, removed: 0, status: "Discogs did not answer" }); continue; }
+    const shelves = rows.filter((r) => r.discogs_id === rid && isOwned(r)).length;
+    let extra = have.length - Math.max(shelves, 1), removed = 0;
+    for (let i = have.length - 1; i >= 0 && extra > 0; i--) {
+      const c = have[i];
+      if (String(c.date_added) < since) break;
+      const del = await httpJson(`https://api.discogs.com/users/${user}/collection/folders/${c.folder_id}/releases/${rid}/instances/${c.instance_id}`, { method: "DELETE", headers: discogsHeaders() });
+      if (del.status === 204 || del.status === 200) { removed++; extra--; }
+    }
+    out.push({ id: rid, removed, status: removed ? "removed" : "none" });
+  }
   return { ok: true, results: out };
 }
 
@@ -3456,6 +3495,7 @@ const handle = async (req) => {
       if (route === "/save") return reply(await saveRow(body));
       if (route === "/undo") return reply(await undoLast());
       if (route === "/collection/remove") return reply(await removeCopy(body.id, body.instance_id));
+      if (route === "/collection/doubles") return reply(await removeDoubles(body.ids));
       if (route === "/log/remove") return reply(await removeLogRow(body.id, body.at));
       if (route === "/log/sold") return reply(await markSold(body.id, body.at, body.order, body.thumb, body.folder));
       if (route === "/log/return") return reply(await returnSold(body.id, body.at, !!body.add));
