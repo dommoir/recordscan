@@ -1,5 +1,5 @@
 {
-  "build": 253,
+  "build": 254,
   "date": "29 Dec 2026",
-  "notes": "Settings, Camera: Use RecordScan's camera (on). Turn it off to go back to the iPhone camera."
+  "notes": "Camera light button just says Light, and lights up when it is on."
 }
