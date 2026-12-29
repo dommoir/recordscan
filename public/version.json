@@ -1,5 +1,5 @@
 {
-  "build": 250,
-  "date": "28 Dec 2026",
-  "notes": "Orders waiting in Click & Drop get Open Click & Drop, which copies the order number for their search."
+  "build": 254,
+  "date": "29 Dec 2026",
+  "notes": "Camera light button just says Light, and lights up when it is on."
 }
