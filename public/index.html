@@ -1017,6 +1017,9 @@ li.letter::after { content:""; flex:1; height:1px; background:var(--line); }
 .cam video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .cam-frame { position:absolute; left:50%; top:44%; width:min(86vw, 58vh); aspect-ratio:1/1; transform:translate(-50%, -50%); border:2px solid rgba(255,255,255,0.9); border-radius:14px; box-shadow:0 0 0 200vmax rgba(0,0,0,0.55); pointer-events:none; }
 .cam-hint { position:absolute; left:0; right:0; top:calc(env(safe-area-inset-top, 0px) + 18px); margin:0; text-align:center; font-size:15px; color:rgba(255,255,255,0.85); }
+.cam-tools { position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom, 0px) + 128px); display:flex; justify-content:center; gap:10px; }
+.cam-chip { background:rgba(0,0,0,0.55); color:#fff; border:1px solid rgba(255,255,255,0.35); border-radius:999px; font:inherit; font-size:14px; padding:8px 14px; min-height:40px; }
+.cam-chip.on { background:var(--accent); border-color:var(--accent); color:#111; }
 .cam-bar { position:absolute; left:0; right:0; bottom:0; padding:18px 22px calc(env(safe-area-inset-bottom, 0px) + 22px); display:grid; grid-template-columns:1fr auto 1fr; align-items:center; }
 .cam-side { background:none; border:0; color:#fff; font:inherit; font-size:16px; padding:12px 6px; min-height:44px; }
 .cam-side:first-child { justify-self:start; } .cam-side:last-child { justify-self:end; }
@@ -1599,6 +1602,10 @@ html.standalone #splash { display:flex; }
   <video id="camVid" playsinline muted autoplay></video>
   <div class="cam-frame" id="camFrame"></div>
   <p class="cam-hint" id="camHint">Fill the square with the label</p>
+  <div class="cam-tools">
+    <button class="cam-chip" id="camWide" type="button" hidden>0.5x</button>
+    <button class="cam-chip" id="camTorch" type="button" aria-pressed="false" hidden>Light off</button>
+  </div>
   <div class="cam-bar">
     <button class="cam-side" id="camLib" type="button">Photos</button>
     <button class="cam-shot" id="camShot" type="button" aria-label="Take the photo"></button>
@@ -4654,7 +4661,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 251";
+  var PAGE_BUILD = "11 Dec 2026, build 252";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -9022,7 +9029,37 @@ html.standalone #splash { display:flex; }
   // ---------- events
   // The snap button opens the app's own camera: a square to fill with the label, the photo cropped to that square, no flash.
   // Where the camera cannot open (no permission, an old phone), the iPhone's own camera is one tap away.
-  var cam = { stream: null, busy: false };
+  var cam = { stream: null, busy: false, wide: false, wideId: "", torch: false };
+  async function camStart(deviceId) {
+    camStop();
+    var video = { width: { ideal: 1920 }, height: { ideal: 1920 } };
+    if (deviceId) video.deviceId = { exact: deviceId }; else video.facingMode = { ideal: "environment" };
+    cam.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: video });
+    if ($("cam").hidden) { camStop(); return; }
+    var v = $("camVid");
+    v.srcObject = cam.stream;
+    await v.play().catch(function () {});
+    cam.torch = false;
+    $("camShot").disabled = false;
+  }
+  function camTrack() { return cam.stream ? cam.stream.getVideoTracks()[0] : null; }
+  // Light (the torch, on phones that let a page use it) and 0.5x (the ultra-wide lens, so a whole sleeve fits without
+  // holding the phone up high). Each button only shows where the phone offers it.
+  async function camTools() {
+    var t = camTrack(), caps = t && t.getCapabilities ? t.getCapabilities() : {};
+    $("camTorch").hidden = !caps.torch;
+    $("camTorch").classList.toggle("on", cam.torch); $("camTorch").textContent = cam.torch ? "Light on" : "Light off";
+    $("camTorch").setAttribute("aria-pressed", String(cam.torch));
+    if (!cam.wideId && navigator.mediaDevices.enumerateDevices) {
+      try {
+        var list = await navigator.mediaDevices.enumerateDevices();
+        var w = list.filter(function (d) { return d.kind === "videoinput" && /ultra ?wide/i.test(d.label) && !/front/i.test(d.label); })[0];
+        cam.wideId = w ? w.deviceId : "";
+      } catch (e) {}
+    }
+    $("camWide").hidden = !cam.wideId;
+    $("camWide").classList.toggle("on", cam.wide); $("camWide").textContent = cam.wide ? "0.5x" : "1x";
+  }
   function camStop() {
     if (cam.stream) cam.stream.getTracks().forEach(function (t) { t.stop(); });
     cam.stream = null;
@@ -9043,12 +9080,8 @@ html.standalone #splash { display:flex; }
     $("cam").hidden = false; $("camFail").hidden = true; $("camShot").disabled = true;
     document.body.classList.add("cam-open");
     try {
-      cam.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } } });
-      if ($("cam").hidden) { camStop(); return; }
-      var v = $("camVid");
-      v.srcObject = cam.stream;
-      await v.play().catch(function () {});
-      $("camShot").disabled = false;
+      await camStart(cam.wide && cam.wideId ? cam.wideId : "");
+      camTools();
     } catch (e) {
       camFail(e && e.name === "NotAllowedError" ? "RecordScan is not allowed to use the camera. You can allow it in Settings, Safari, Camera, or use the iPhone camera for now." : "The camera did not open. You can use the iPhone camera instead.");
     }
@@ -9076,6 +9109,18 @@ html.standalone #splash { display:flex; }
   }
   $("snap").addEventListener("click", camOpen);
   $("camShot").addEventListener("click", camShoot);
+  $("camTorch").addEventListener("click", async function () {
+    var t = camTrack(); if (!t) return;
+    var want = !cam.torch;
+    try { await t.applyConstraints({ advanced: [{ torch: want }] }); cam.torch = want; } catch (e) { toast("The light would not turn on here."); }
+    camTools();
+  });
+  $("camWide").addEventListener("click", async function () {
+    cam.wide = !cam.wide;
+    $("camShot").disabled = true;
+    try { await camStart(cam.wide ? cam.wideId : ""); } catch (e) { cam.wide = false; try { await camStart(""); } catch (e2) { camFail("The camera did not open. You can use the iPhone camera instead."); return; } }
+    camTools();
+  });
   $("camClose").addEventListener("click", camClose);
   $("camFailClose").addEventListener("click", camClose);
   $("camNative").addEventListener("click", function () { camClose(); $("file").click(); });

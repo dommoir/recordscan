@@ -1,5 +1,5 @@
 {
-  "build": 251,
+  "build": 252,
   "date": "29 Dec 2026",
-  "notes": "The app's own camera: a square to fill with the label, cropped to that square, no flash. Photos and the iPhone camera are one tap away."
+  "notes": "Camera: a Light button and a 1x / 0.5x lens switch, where the phone allows them."
 }
