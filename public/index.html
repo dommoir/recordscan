@@ -4668,7 +4668,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 256";
+  var PAGE_BUILD = "11 Dec 2026, build 257";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -5815,6 +5815,9 @@ html.standalone #splash { display:flex; }
       box("scan", "Scanning and logging", '<p>Hold the phone over the label in good light and take the photo. If the match looks wrong, pick another of the results Discogs offers.</p>' +
         '<p>Choose a location (a box, shelf or crate name) and the condition, then save. The record goes into your log and, if you chose, into your Discogs collection.</p>' +
         '<p>Two copies of the same record are fine. Each gets its own entry.</p>') +
+      box("scan", "What does a scan cost?", '<p>Reading a label uses your Claude key, which you pay for by the amount you use. One scan costs about <b>$0.0004</b>, so roughly <b>2,500 scans for £1</b>. Logging a whole collection usually comes to pennies.</p>' +
+        '<p>Searching Discogs, your listings, sales and messages cost nothing. Only reading a photo uses Claude.</p>' +
+        '<p>To be safe, set a monthly spend limit in the Claude Console, under Settings, then Limits. <b>Check my setup</b> in Settings shows your balance.</p>') +
       box("tag", "Selling a record", '<p>Open a record in Collection and choose <b>Sell</b>. Set the asking price and grades, then list it on Discogs from the app. It shows as Draft until you make it Live.</p>' +
         '<p>When an order arrives, the record is matched to it and marked sold.</p>') +
       box("tag", "What is a bulk lot?", '<p>A bulk lot is a batch of records you sell to one buyer as a single sale, like a job lot. It suits records worth too little to list one by one.</p>' +

@@ -40,6 +40,8 @@ Skip any you already have. Use the same email for all of them to keep life simpl
 3. Copy the key. It starts with `sk-ant-`. You only see it once, so copy it now.
 4. Set a monthly spend limit in the Console, under Settings, then Limits. This is your safety net.
 
+**What it costs:** reading a label is the only part that uses Claude. One scan costs about $0.0004, roughly 2,500 scans for £1, so £5 of credit lasts a long time. Searching Discogs, listings, sales and messages cost nothing.
+
 ## Step 3: Choose a passphrase
 
 This is what you type to open the app. Make it 12 or more characters. Three or four random words works well, for example `copper-tiger-lamp-orbit`. Write it down.
