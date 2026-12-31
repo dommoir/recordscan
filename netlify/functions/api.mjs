@@ -1102,7 +1102,7 @@ async function refreshPrices(ids) {
 // { "123": { s: 9.99, g: [M, NM, VG+, VG, G+, G, F, P], t: 1780000000000 } }. s is the VG+ price and g has every grade in that order.
 // Zeros mean Discogs had no price for that grade, so a release with all zeros is not asked again.
 // Shown at the foot of the app so you can see which deploy is live. Change it with each release.
-const SERVER_BUILD = "11 Dec 2026, build 254";
+const SERVER_BUILD = "11 Dec 2026, build 255";
 
 const PRICE_GRADES = ["(M)", "(NM", "(VG+)", "(VG)", "(G+)", "(G)", "(F)", "(P)"];
 async function readPrices() {
@@ -2377,6 +2377,21 @@ export function cdOrder(id, d, a, cc) {
     specialInstructions: str(d.instr).slice(0, 500),
   });
 }
+// Your Discogs seller and buyer ratings, for the line at the top of Sales. Asked at most every 6 hours, or on Check now.
+async function readRating(force) {
+  let doc = null;
+  try { doc = await store().get("rating", { type: "json" }); } catch (e) { doc = null; }
+  if (doc && !force && Date.now() - (doc.at || 0) < 6 * 3600000) return doc;
+  try {
+    const user = await discogsUsername();
+    const { status, data } = await httpJson(`https://api.discogs.com/users/${encodeURIComponent(user)}`, { headers: discogsHeaders() });
+    if (status !== 200) return doc;
+    const fresh = { at: Date.now(), user, seller: Number(data.seller_rating) || 0, sn: Number(data.seller_num_ratings) || 0, buyer: Number(data.buyer_rating) || 0, bn: Number(data.buyer_num_ratings) || 0 };
+    await store().setJSON("rating", fresh);
+    return fresh;
+  } catch (e) { return doc; }
+}
+
 async function readCdSent() {
   const d = await store().get("cdsent", { type: "json" });
   return d && typeof d === "object" && !Array.isArray(d) ? d : {};
@@ -3439,7 +3454,7 @@ const handle = async (req) => {
       if (route === "/hello/state") { const h = await helloState(); return reply({ on: !!h.on, email: h.email || "", scans: !!h.scans }); }
       if (route === "/installs") return reply(await installsView());
       if (route === "/prices") return reply({ map: await readPrices(), v: 2, build: SERVER_BUILD });
-      if (route === "/sales") { await qrSweep(false); return reply({ ...salesView(await readSales(), await readLog()), cdSent: Object.keys(await readCdSent()) }); }
+      if (route === "/sales") { await qrSweep(false); return reply({ ...salesView(await readSales(), await readLog()), cdSent: Object.keys(await readCdSent()), rating: await readRating(false) }); }
       if (route === "/listings") return reply(listingsView(await readListings()));
       if (route === "/push/key") return reply({ key: vapidPublic(await pushKeys()) });
       if (route === "/collection") return reply(await collectionPage(url.searchParams.get("page")));
@@ -3515,7 +3530,7 @@ const handle = async (req) => {
       if (route === "/listings/price") return reply(await setListingPrice(body.id, body.price, body.rel));
       if (route === "/listings/create") return reply(await createListingFromLog(body.id, body.at, body.status, body.offers));
       if (route === "/listings/update") return reply(await updateListing(body.id, { price: body.price, condition: body.condition, sleeve_condition: body.sleeve_condition, status: body.status, allow_offers: body.allow_offers, from_log: body.from_log }, body.rel));
-      if (route === "/sales/check") return reply(await runSalesCheck({ push: false }));
+      if (route === "/sales/check") { const done = await runSalesCheck({ push: false }); return reply({ ...done, rating: await readRating(true) }); }
       if (route === "/sales/messages") return reply(await orderMessages(body.order));
       if (route === "/sales/messages/send") return reply(await orderMessages(body.order, body.message));
       if (route === "/sales/order") return reply(await orderDetail(body.order));

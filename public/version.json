@@ -1,5 +1,5 @@
 {
-  "build": 254,
-  "date": "29 Dec 2026",
-  "notes": "Camera light button just says Light, and lights up when it is on."
+  "build": 255,
+  "date": "31 Dec 2026",
+  "notes": "Sales shows your Discogs seller rating (and buyer rating) in one line. Tap it for your feedback on Discogs."
 }
