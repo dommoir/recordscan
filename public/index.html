@@ -4668,7 +4668,7 @@ html.standalone #splash { display:flex; }
   }
 
   // Which version of the page and the server is live. Change the date and build number with each release.
-  var PAGE_BUILD = "11 Dec 2026, build 255";
+  var PAGE_BUILD = "11 Dec 2026, build 256";
   (function () { var v = document.getElementById("splashVer"), m = /build\s+(\d+)/i.exec(PAGE_BUILD); if (v && m) v.textContent = "Build " + m[1]; })();
   function paintStamp(server) {
     var el = $("buildStamp");
@@ -7979,15 +7979,15 @@ html.standalone #splash { display:flex; }
       if (out.added && ord.open) qrLoad(ord.open);
     } catch (e) { /* the timer on the Gmail side still catches it */ }
   }
-  // Your Discogs ratings, one quiet line under the Sales heading. Tap it for your feedback page on Discogs.
+  // Your Discogs ratings, one quiet line under the Sales heading. Tap it for your public profile on Discogs.
   function paintRating() {
     var r = sales.rating, a = $("salesRating");
     if (!r || !r.sn) { a.hidden = true; return; }
     var pc = function (n) { return (Math.round(n * 10) / 10).toString().replace(/\.0$/, "") + "%"; };
-    a.href = "https://www.discogs.com/sell/seller_feedback/" + encodeURIComponent(r.user);
+    a.href = "https://www.discogs.com/user/" + encodeURIComponent(r.user);   // your public profile, with the ratings
     a.innerHTML = ico("star") + "<span><b>" + pc(r.seller) + "</b> seller rating</span><span class=\"rt-n\">- " + r.sn + (r.sn === 1 ? " rating" : " ratings") + "</span>" +
       (r.bn ? '<span class="rt-b">Buyer ' + pc(r.buyer) + "</span>" : "");
-    a.setAttribute("aria-label", "Seller rating " + pc(r.seller) + " from " + r.sn + " ratings" + (r.bn ? ", buyer rating " + pc(r.buyer) : "") + ". Opens your feedback on Discogs.");
+    a.setAttribute("aria-label", "Seller rating " + pc(r.seller) + " from " + r.sn + " ratings" + (r.bn ? ", buyer rating " + pc(r.buyer) : "") + ". Opens your Discogs profile.");
     a.hidden = false;
   }
   async function loadSales(check, force) {
